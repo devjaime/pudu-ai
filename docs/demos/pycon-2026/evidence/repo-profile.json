@@ -1,0 +1,627 @@
+{
+  "complexity": {
+    "histogram": [
+      {
+        "bucket": "1-5",
+        "functions": 31713
+      },
+      {
+        "bucket": "6-10",
+        "functions": 3155
+      },
+      {
+        "bucket": "11-20",
+        "functions": 1342
+      },
+      {
+        "bucket": "21-50",
+        "functions": 264
+      },
+      {
+        "bucket": "51+",
+        "functions": 26
+      }
+    ],
+    "hotspots": [
+      {
+        "complexity": 87,
+        "line": 212,
+        "path": "src/transformers/models/whisper/english_normalizer.py",
+        "qualname": "EnglishNumberNormalizer.process_words"
+      },
+      {
+        "complexity": 78,
+        "line": 676,
+        "path": "src/transformers/models/auto/tokenization_auto.py",
+        "qualname": "AutoTokenizer.from_pretrained"
+      },
+      {
+        "complexity": 72,
+        "line": 652,
+        "path": "src/transformers/generation/configuration_utils.py",
+        "qualname": "GenerationConfig.validate"
+      },
+      {
+        "complexity": 70,
+        "line": 1999,
+        "path": "src/transformers/processing_utils.py",
+        "qualname": "ProcessorMixin.apply_chat_template"
+      },
+      {
+        "complexity": 69,
+        "line": 1493,
+        "path": "src/transformers/training_args.py",
+        "qualname": "TrainingArguments.__post_init__"
+      },
+      {
+        "complexity": 67,
+        "line": 642,
+        "path": "src/transformers/integrations/accelerate.py",
+        "qualname": "infer_auto_device_map"
+      },
+      {
+        "complexity": 64,
+        "line": 2861,
+        "path": "src/transformers/trainer.py",
+        "qualname": "Trainer.evaluation_loop"
+      },
+      {
+        "complexity": 63,
+        "line": 2569,
+        "path": "src/transformers/generation/utils.py",
+        "qualname": "GenerationMixin.generate"
+      },
+      {
+        "complexity": 63,
+        "line": 2547,
+        "path": "src/transformers/utils/import_utils.py",
+        "qualname": "_LazyModule.__getattr__"
+      },
+      {
+        "complexity": 61,
+        "line": 3241,
+        "path": "src/transformers/modeling_utils.py",
+        "qualname": "PreTrainedModel.save_pretrained"
+      }
+    ]
+  },
+  "focus": {
+    "generation": {
+      "classes": 121,
+      "files": 25,
+      "functions": 633,
+      "largest_files": [
+        {
+          "lines": 4434,
+          "path": "src/transformers/generation/utils.py"
+        },
+        {
+          "lines": 3252,
+          "path": "src/transformers/generation/logits_process.py"
+        },
+        {
+          "lines": 1920,
+          "path": "src/transformers/generation/configuration_utils.py"
+        },
+        {
+          "lines": 1770,
+          "path": "src/transformers/generation/candidate_generator.py"
+        },
+        {
+          "lines": 1480,
+          "path": "src/transformers/generation/continuous_batching/continuous_api.py"
+        },
+        {
+          "lines": 843,
+          "path": "src/transformers/generation/continuous_batching/input_outputs.py"
+        },
+        {
+          "lines": 711,
+          "path": "src/transformers/generation/continuous_batching/cache.py"
+        },
+        {
+          "lines": 643,
+          "path": "src/transformers/generation/stopping_criteria.py"
+        }
+      ],
+      "lines": 19912
+    },
+    "generation_mixin": {
+      "defined_in": "src/transformers/generation/utils.py",
+      "direct_subclasses_in_src": 408,
+      "line": 495,
+      "sample": [
+        {
+          "class": "AfmoeForCausalLM",
+          "line": 590,
+          "path": "src/transformers/models/afmoe/modeling_afmoe.py"
+        },
+        {
+          "class": "AfmoeForCausalLM",
+          "line": 394,
+          "path": "src/transformers/models/afmoe/modular_afmoe.py"
+        },
+        {
+          "class": "ApertusForCausalLM",
+          "line": 404,
+          "path": "src/transformers/models/apertus/modeling_apertus.py"
+        },
+        {
+          "class": "ArceeForCausalLM",
+          "line": 406,
+          "path": "src/transformers/models/arcee/modeling_arcee.py"
+        },
+        {
+          "class": "AriaTextForCausalLM",
+          "line": 701,
+          "path": "src/transformers/models/aria/modeling_aria.py"
+        },
+        {
+          "class": "AriaForConditionalGeneration",
+          "line": 979,
+          "path": "src/transformers/models/aria/modeling_aria.py"
+        },
+        {
+          "class": "AudioFlamingo3ForConditionalGeneration",
+          "line": 566,
+          "path": "src/transformers/models/audioflamingo3/modeling_audioflamingo3.py"
+        },
+        {
+          "class": "_BaseModelWithGenerate",
+          "line": 35,
+          "path": "src/transformers/models/auto/modeling_auto.py"
+        }
+      ]
+    }
+  },
+  "import_edges": [
+    {
+      "count": 8213,
+      "source": "models",
+      "target": "(top-level)"
+    },
+    {
+      "count": 4281,
+      "source": "models",
+      "target": "utils"
+    },
+    {
+      "count": 370,
+      "source": "models",
+      "target": "generation"
+    },
+    {
+      "count": 283,
+      "source": "models",
+      "target": "integrations"
+    },
+    {
+      "count": 175,
+      "source": "(top-level)",
+      "target": "utils"
+    },
+    {
+      "count": 70,
+      "source": "quantizers",
+      "target": "integrations"
+    },
+    {
+      "count": 68,
+      "source": "integrations",
+      "target": "utils"
+    },
+    {
+      "count": 68,
+      "source": "quantizers",
+      "target": "utils"
+    },
+    {
+      "count": 65,
+      "source": "(top-level)",
+      "target": "integrations"
+    },
+    {
+      "count": 65,
+      "source": "integrations",
+      "target": "(top-level)"
+    },
+    {
+      "count": 59,
+      "source": "(top-level)",
+      "target": "generation"
+    },
+    {
+      "count": 41,
+      "source": "pipelines",
+      "target": "(top-level)"
+    },
+    {
+      "count": 39,
+      "source": "quantizers",
+      "target": "(top-level)"
+    },
+    {
+      "count": 33,
+      "source": "generation",
+      "target": "(top-level)"
+    },
+    {
+      "count": 31,
+      "source": "(top-level)",
+      "target": "pipelines"
+    },
+    {
+      "count": 31,
+      "source": "pipelines",
+      "target": "utils"
+    },
+    {
+      "count": 29,
+      "source": "pipelines",
+      "target": "models"
+    },
+    {
+      "count": 22,
+      "source": "cli",
+      "target": "utils"
+    },
+    {
+      "count": 22,
+      "source": "integrations",
+      "target": "quantizers"
+    },
+    {
+      "count": 20,
+      "source": "exporters",
+      "target": "utils"
+    },
+    {
+      "count": 20,
+      "source": "generation",
+      "target": "utils"
+    },
+    {
+      "count": 20,
+      "source": "utils",
+      "target": "(top-level)"
+    },
+    {
+      "count": 16,
+      "source": "cli",
+      "target": "(top-level)"
+    },
+    {
+      "count": 15,
+      "source": "(top-level)",
+      "target": "distributed"
+    },
+    {
+      "count": 15,
+      "source": "(top-level)",
+      "target": "models"
+    },
+    {
+      "count": 14,
+      "source": "distributed",
+      "target": "utils"
+    },
+    {
+      "count": 12,
+      "source": "(top-level)",
+      "target": "data"
+    },
+    {
+      "count": 12,
+      "source": "exporters",
+      "target": "(top-level)"
+    },
+    {
+      "count": 11,
+      "source": "cli",
+      "target": "models"
+    },
+    {
+      "count": 11,
+      "source": "loss",
+      "target": "utils"
+    },
+    {
+      "count": 10,
+      "source": "utils",
+      "target": "models"
+    },
+    {
+      "count": 8,
+      "source": "integrations",
+      "target": "models"
+    },
+    {
+      "count": 8,
+      "source": "loss",
+      "target": "(top-level)"
+    },
+    {
+      "count": 8,
+      "source": "pipelines",
+      "target": "generation"
+    },
+    {
+      "count": 5,
+      "source": "(top-level)",
+      "target": "quantizers"
+    },
+    {
+      "count": 5,
+      "source": "integrations",
+      "target": "distributed"
+    },
+    {
+      "count": 5,
+      "source": "integrations",
+      "target": "generation"
+    },
+    {
+      "count": 4,
+      "source": "generation",
+      "target": "distributed"
+    },
+    {
+      "count": 3,
+      "source": "cli",
+      "target": "generation"
+    },
+    {
+      "count": 3,
+      "source": "distributed",
+      "target": "(top-level)"
+    },
+    {
+      "count": 2,
+      "source": "(top-level)",
+      "target": "loss"
+    },
+    {
+      "count": 2,
+      "source": "cli",
+      "target": "integrations"
+    },
+    {
+      "count": 2,
+      "source": "loss",
+      "target": "distributed"
+    },
+    {
+      "count": 2,
+      "source": "quantizers",
+      "target": "models"
+    },
+    {
+      "count": 2,
+      "source": "utils",
+      "target": "integrations"
+    },
+    {
+      "count": 1,
+      "source": "data",
+      "target": "(top-level)"
+    },
+    {
+      "count": 1,
+      "source": "data",
+      "target": "utils"
+    },
+    {
+      "count": 1,
+      "source": "distributed",
+      "target": "quantizers"
+    },
+    {
+      "count": 1,
+      "source": "exporters",
+      "target": "generation"
+    },
+    {
+      "count": 1,
+      "source": "exporters",
+      "target": "models"
+    },
+    {
+      "count": 1,
+      "source": "generation",
+      "target": "integrations"
+    },
+    {
+      "count": 1,
+      "source": "pipelines",
+      "target": "distributed"
+    },
+    {
+      "count": 1,
+      "source": "utils",
+      "target": "distributed"
+    }
+  ],
+  "largest_models": [
+    {
+      "files": 5,
+      "lines": 8869,
+      "name": "qwen2_5_omni"
+    },
+    {
+      "files": 10,
+      "lines": 8481,
+      "name": "auto"
+    },
+    {
+      "files": 5,
+      "lines": 8183,
+      "name": "qwen3_omni_moe"
+    },
+    {
+      "files": 14,
+      "lines": 7340,
+      "name": "esm"
+    },
+    {
+      "files": 9,
+      "lines": 6946,
+      "name": "gemma4"
+    },
+    {
+      "files": 6,
+      "lines": 6594,
+      "name": "sam2_video"
+    },
+    {
+      "files": 8,
+      "lines": 6430,
+      "name": "maskformer"
+    },
+    {
+      "files": 8,
+      "lines": 6358,
+      "name": "glm5_next"
+    },
+    {
+      "files": 8,
+      "lines": 6110,
+      "name": "whisper"
+    },
+    {
+      "files": 6,
+      "lines": 6003,
+      "name": "esmfold2"
+    }
+  ],
+  "method": {
+    "complexity": "approximate McCabe: 1 + branch points per function",
+    "line_count": "newline count",
+    "parser": "python ast (stdlib)"
+  },
+  "repository": {
+    "name": "huggingface/transformers",
+    "revision": "18329f1065382e54db698e242cf98bd3f3e5a766",
+    "tag": "v5.20.2"
+  },
+  "schema": "pudu.transformers-repo-profile/v1",
+  "subpackages": [
+    {
+      "classes": 13953,
+      "files": 2464,
+      "functions": 30611,
+      "lines": 997777,
+      "max_complexity": 87,
+      "mean_complexity": 2.81,
+      "name": "models"
+    },
+    {
+      "classes": 313,
+      "files": 62,
+      "functions": 2259,
+      "lines": 68069,
+      "max_complexity": 70,
+      "mean_complexity": 4.36,
+      "name": "(top-level)"
+    },
+    {
+      "classes": 168,
+      "files": 41,
+      "functions": 794,
+      "lines": 21475,
+      "max_complexity": 63,
+      "mean_complexity": 3.56,
+      "name": "utils"
+    },
+    {
+      "classes": 106,
+      "files": 60,
+      "functions": 678,
+      "lines": 21080,
+      "max_complexity": 67,
+      "mean_complexity": 3.89,
+      "name": "integrations"
+    },
+    {
+      "classes": 121,
+      "files": 25,
+      "functions": 633,
+      "lines": 19912,
+      "max_complexity": 72,
+      "mean_complexity": 4.07,
+      "name": "generation"
+    },
+    {
+      "classes": 54,
+      "files": 28,
+      "functions": 349,
+      "lines": 10734,
+      "max_complexity": 60,
+      "mean_complexity": 4.53,
+      "name": "pipelines"
+    },
+    {
+      "classes": 29,
+      "files": 15,
+      "functions": 384,
+      "lines": 8339,
+      "max_complexity": 22,
+      "mean_complexity": 3.32,
+      "name": "exporters"
+    },
+    {
+      "classes": 43,
+      "files": 16,
+      "functions": 208,
+      "lines": 6042,
+      "max_complexity": 24,
+      "mean_complexity": 3.49,
+      "name": "cli"
+    },
+    {
+      "classes": 30,
+      "files": 30,
+      "functions": 293,
+      "lines": 4955,
+      "max_complexity": 22,
+      "mean_complexity": 2.72,
+      "name": "quantizers"
+    },
+    {
+      "classes": 15,
+      "files": 12,
+      "functions": 106,
+      "lines": 3517,
+      "max_complexity": 20,
+      "mean_complexity": 2.95,
+      "name": "loss"
+    },
+    {
+      "classes": 25,
+      "files": 9,
+      "functions": 155,
+      "lines": 3232,
+      "max_complexity": 20,
+      "mean_complexity": 3.88,
+      "name": "distributed"
+    },
+    {
+      "classes": 9,
+      "files": 2,
+      "functions": 30,
+      "lines": 1402,
+      "max_complexity": 22,
+      "mean_complexity": 6.57,
+      "name": "data"
+    }
+  ],
+  "totals": {
+    "classes": 14866,
+    "functions": 36500,
+    "model_directories": 531,
+    "parse_failures": 0,
+    "source_files": 2764,
+    "source_lines": 1166534,
+    "test_files": 1709,
+    "test_lines": 473187
+  }
+}
