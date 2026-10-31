@@ -324,6 +324,16 @@ class LocalModelChapterTests(unittest.TestCase):
         self.assertIn("Math.min(window.devicePixelRatio || 1, 2)", self.script)
         self.assertIn("sessionStorage", self.script)
 
+    def test_scenes_frame_their_content_and_the_mobile_label_rule_can_win_the_cascade(self):
+        for needle in ("fitCamera", "labelAnchor", "measureLabels", "framedCamera"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, self.script)
+        mobile = re.search(r"@media\(max-width:760px\)\{[\s\S]*?\n\}", self.css).group(0)
+        base = re.search(r"\n\.scene-label\{[^}]*\}", self.css).group(0)
+        self.assertIn("font-size:.9rem", base)
+        # A bare `.scene-label` rule inside the media block loses to the later base rule; it must be more specific.
+        self.assertRegex(mobile, r"\.scene-labels \.scene-label\{font-size:")
+
     def test_stat_counters_never_wrap(self):
         rule = re.search(r"\.stat-value\{[^}]*\}", self.css).group(0)
         self.assertIn("white-space:nowrap", rule)

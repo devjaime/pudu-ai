@@ -5,7 +5,7 @@ import {
   CHAPTERS, formatInt, formatDecimal, formatPercent, formatNum, rampColor, displayName, layoutNodes, layoutHalo,
   pickLargestIndices, buildEdges, quadBezier, projectIso, compositionShares, histogramBars, tooltipRows,
   navigate, navigateIn, parseHash, hashFor, dedent, highlightCode, matchLines, buildTranscripts, buildPuduTranscripts,
-  buildSceneSpecs, createSpecState, applySpec, stepSpec, streamParticles, cameraDistance, projectOblique, shadeColor,
+  buildSceneSpecs, createSpecState, applySpec, stepSpec, streamParticles, cameraDistance, fitCamera, labelAnchor, projectOblique, shadeColor,
   FIXTURE_GRAPH, WORKER_FLOW, DISCLAIMER, TALK_MODES, DEFAULT_TALK_MODE, normalizeTalkMode, visibleChapterIndices,
   talkPlan, chapterPosition,
 } from "/web/journey-model.mjs";
@@ -1205,8 +1205,35 @@ class SpecScene3D extends SceneBase {
   }
 
   setSpec(spec, { instant = false } = {}) {
-    applySpec(this.state, spec, { instant: instant || reduceMotion });
+    this.spec = spec;
+    applySpec(this.state, { ...spec, camera: this.framedCamera(spec) }, { instant: instant || reduceMotion });
     this.dirty = true;
+  }
+
+  // Pixel footprint of one label line, measured from the real stylesheet so the framing matches what is drawn.
+  measureLabels() {
+    const probe = el("div", "scene-label", "abcdefghijklmnopqrstuvwxyz0123456789");
+    probe.style.visibility = "hidden";
+    this.labelsHost.append(probe);
+    const width = probe.offsetWidth;
+    const height = probe.offsetHeight;
+    probe.remove();
+    return { charPx: width > 0 ? (width / probe.textContent.length) * 1.1 : 9, linePx: height > 0 ? height : 20 };
+  }
+
+  // Camera that keeps every box and label of the beat inside the canvas at the current size.
+  framedCamera(spec) {
+    const width = this.host.clientWidth || this.width || 600;
+    const height = this.host.clientHeight || this.height || 400;
+    return fitCamera(spec, { width, height, fov: this.camera.fov, ...this.measureLabels() });
+  }
+
+  resize() {
+    super.resize();
+    if (!this.spec) return;
+    const camera = this.framedCamera(this.spec);
+    this.state.cameraTarget = { ...camera, center: [...camera.center] };
+    this.state.camera = { ...camera, center: [...camera.center] };
   }
 
   createItem(box) {
@@ -1273,7 +1300,7 @@ class SpecScene3D extends SceneBase {
     const sway = reduceMotion ? 0 : Math.sin(this.time * 0.35) * 0.05;
     const yaw = camera.yaw + this.yawUser + sway;
     const pitch = clamp(camera.pitch + this.pitchUser, 0.05, 1.3);
-    const distance = cameraDistance(camera.span, this.camera.aspect, this.camera.fov);
+    const distance = Number.isFinite(camera.distance) ? camera.distance : cameraDistance(camera.span, this.camera.aspect, this.camera.fov);
     const [cx, cy, cz] = camera.center;
     this.camera.position.set(
       cx + Math.sin(yaw) * Math.cos(pitch) * distance,
@@ -1323,8 +1350,9 @@ class SpecScene3D extends SceneBase {
   syncLabels() {
     for (const item of this.items.values()) {
       if (!item.label || !item.text) continue;
+      const anchor = labelAnchor(item.box);
       const box = item.box;
-      this.vector.set(box.anchor === "start" ? box.x + box.w / 2 : box.x, box.y + (box.kind === "tag" ? 0 : box.h / 2), -box.z).project(this.camera);
+      this.vector.set(anchor.point[0], anchor.point[1], -anchor.point[2]).project(this.camera);
       const x = (this.vector.x * 0.5 + 0.5) * this.width;
       const y = (-this.vector.y * 0.5 + 0.5) * this.height;
       item.label.style.transform = `translate(${Math.round(x)}px, ${Math.round(y - 6)}px)`;

@@ -253,7 +253,7 @@ code{font-family:var(--mono);font-size:.92em;color:var(--mint)}
   .journey-chrome{grid-template-columns:auto minmax(0,1fr)}.journey-controls{gap:.25rem;min-width:0}.journey-counter{min-width:2.5rem;font-size:.75rem}.icon-button{min-width:2.2rem;min-height:2.2rem}
   .talk-mode{padding:.1rem .2rem;margin-right:0}.talk-mode-label{display:none}.talk-mode-button{padding:.1rem .45rem;min-height:1.9rem;font-size:.74rem}
   .journey-footer{flex-wrap:wrap;row-gap:.2rem}.talk-timing{flex:1 1 100%;order:2}
-  .scene-frame{height:clamp(260px,72vw,380px)}.scene-label{font-size:.6rem}
+  .scene-frame{height:clamp(260px,72vw,380px)}.scene-labels .scene-label{font-size:.64rem}
   .tui-badge{margin-left:0;font-size:.68rem}.bytes-row{grid-template-columns:minmax(0,1fr)}.bytes-value{text-align:left}.pips{display:none}
 }
 

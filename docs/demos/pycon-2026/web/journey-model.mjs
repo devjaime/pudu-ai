@@ -1043,6 +1043,9 @@ export function stepSpec(state, dt) {
       yaw: ease(from.yaw, to.yaw), pitch: ease(from.pitch, to.pitch), span: ease(from.span, to.span),
       center: from.center.map((value, i) => ease(value, to.center[i])),
     };
+    if (Number.isFinite(to.distance)) {
+      state.camera.distance = ease(Number.isFinite(from.distance) ? from.distance : to.distance, to.distance);
+    }
   }
   return { boxes, camera: state.camera, streams: state.streams, animating };
 }
@@ -1050,6 +1053,122 @@ export function stepSpec(state, dt) {
 export function cameraDistance(span, aspect, fovDegrees = 42) {
   const wide = Math.min(Math.max(Number(aspect) || 1, 0.3), 2.2);
   return (span / 2) / (Math.tan((fovDegrees * Math.PI) / 360) * wide) * 1.12;
+}
+
+// Where a box label is pinned (spec space) and how the text hangs from that point: centered above the box, or from
+// its right edge growing to the left ("end") or to the right ("start"). The 3D view and the framing share this rule.
+export function labelAnchor(box) {
+  const x = box.anchor === "start" || box.anchor === "end" ? box.x + box.w / 2 : box.x;
+  const y = box.y + (box.kind === "tag" ? 0 : box.h / 2);
+  return { point: [x, y, box.z], align: box.anchor === "start" || box.anchor === "end" ? box.anchor : "center" };
+}
+
+const FIT_MARGIN = { left: 16, right: 16, top: 16, bottom: 28 };
+const LABEL_GAP_PX = 6;
+const LABEL_NUDGE_PX = 6;
+
+// Camera that frames the whole content of one scene beat (every visible box corner plus the pixel footprint of its
+// labels) inside a width x height canvas. Yaw and pitch stay as authored; the distance is bisected on the real
+// perspective projection and the look-at point is re-centered on the content, so no row or label is clipped on any
+// aspect ratio. Returns a camera ready for applySpec: { yaw, pitch, span, center (spec space), distance }.
+export function fitCamera(spec, viewport = {}) {
+  const width = Math.max(1, Number(viewport.width) || 600);
+  const height = Math.max(1, Number(viewport.height) || 400);
+  const fov = Number(viewport.fov) || 30;
+  const charPx = Number(viewport.charPx) || 8.4;
+  const linePx = Number(viewport.linePx) || 18;
+  const margin = { ...FIT_MARGIN, ...(viewport.margin || {}) };
+  const base = spec.camera;
+  const fallback = () => ({ ...base, center: [...base.center], distance: cameraDistance(base.span, width / height, fov) });
+  const boxes = spec.boxes.filter((box) => box.opacity > 0.05);
+  if (!boxes.length) return fallback();
+
+  const corners = [];
+  const labels = [];
+  for (const box of boxes) {
+    for (const dx of [-1, 1]) for (const dy of [-1, 1]) for (const dz of [-1, 1]) {
+      corners.push([box.x + (dx * box.w) / 2, box.y + (dy * box.h) / 2, -(box.z + (dz * box.d) / 2)]);
+    }
+    if (box.label) {
+      const anchor = labelAnchor(box);
+      labels.push({ point: [anchor.point[0], anchor.point[1], -anchor.point[2]], align: anchor.align, width: box.label.length * charPx });
+    }
+  }
+  const lo = [0, 1, 2].map((axis) => Math.min(...corners.map((point) => point[axis])));
+  const hi = [0, 1, 2].map((axis) => Math.max(...corners.map((point) => point[axis])));
+  let target = lo.map((value, axis) => (value + hi[axis]) / 2);
+
+  const cosPitch = Math.cos(base.pitch);
+  const dir = [Math.sin(base.yaw) * cosPitch, Math.sin(base.pitch), Math.cos(base.yaw) * cosPitch];
+  const forward = dir.map((value) => -value);
+  const rightRaw = [-forward[2], 0, forward[0]];
+  const rightLen = Math.hypot(...rightRaw) || 1;
+  const right = rightRaw.map((value) => value / rightLen);
+  const up = [
+    right[1] * forward[2] - right[2] * forward[1],
+    right[2] * forward[0] - right[0] * forward[2],
+    right[0] * forward[1] - right[1] * forward[0],
+  ];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const tanV = Math.tan((fov * Math.PI) / 360);
+  const tanH = tanV * (width / height);
+  const limits = { left: margin.left, right: width - margin.right, top: margin.top, bottom: height - margin.bottom };
+
+  // Pixel bounding box of everything at a given look-at point and distance; null when something is behind the camera.
+  const extents = (at, distance) => {
+    const position = at.map((value, axis) => value + dir[axis] * distance);
+    const project = (point) => {
+      const rel = [point[0] - position[0], point[1] - position[1], point[2] - position[2]];
+      const depth = dot(rel, forward);
+      if (depth < 0.1) return null;
+      return { x: (dot(rel, right) / (depth * tanH) * 0.5 + 0.5) * width, y: (-dot(rel, up) / (depth * tanV) * 0.5 + 0.5) * height };
+    };
+    const box = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
+    const take = (x, y) => {
+      box.minX = Math.min(box.minX, x); box.maxX = Math.max(box.maxX, x);
+      box.minY = Math.min(box.minY, y); box.maxY = Math.max(box.maxY, y);
+    };
+    for (const point of corners) {
+      const pixel = project(point);
+      if (!pixel) return null;
+      take(pixel.x, pixel.y);
+    }
+    for (const label of labels) {
+      const pixel = project(label.point);
+      if (!pixel) return null;
+      const [left, rightEdge] = label.align === "end" ? [pixel.x - label.width, pixel.x]
+        : label.align === "start" ? [pixel.x + LABEL_NUDGE_PX, pixel.x + LABEL_NUDGE_PX + label.width]
+          : [pixel.x - label.width / 2, pixel.x + label.width / 2];
+      take(left, pixel.y - LABEL_GAP_PX - linePx);
+      take(rightEdge, pixel.y - LABEL_GAP_PX);
+    }
+    return box;
+  };
+  const fits = (found) => Boolean(found) && found.minX >= limits.left && found.maxX <= limits.right && found.minY >= limits.top && found.maxY <= limits.bottom;
+  // Labels hang to one side of their anchor, so the box center is not the footprint center: at every candidate
+  // distance the look-at point is re-centered on the pixel footprint (a few passes converge) before testing the fit.
+  const centered = (distance) => {
+    let at = target;
+    for (let pass = 0; pass < 3; pass += 1) {
+      const found = extents(at, distance);
+      if (!found) return null;
+      const shiftX = ((found.minX + found.maxX) / 2 - (limits.left + limits.right) / 2) / (width / 2) * tanH * distance;
+      const shiftY = ((found.minY + found.maxY) / 2 - (limits.top + limits.bottom) / 2) / (height / 2) * tanV * distance;
+      at = at.map((value, axis) => value + right[axis] * shiftX - up[axis] * shiftY);
+    }
+    const found = extents(at, distance);
+    return found && fits(found) ? at : null;
+  };
+  let near = 1;
+  let far = 400;
+  if (!centered(far)) return fallback();
+  for (let step = 0; step < 40; step += 1) {
+    const middle = (near + far) / 2;
+    if (centered(middle)) far = middle; else near = middle;
+  }
+  const distance = far;
+  target = centered(distance);
+  return { yaw: base.yaw, pitch: base.pitch, span: base.span, center: [target[0], target[1], -target[2]], distance };
 }
 
 // ---------------------------------------------------------------- scene specs (what the 3D and SVG views draw)
@@ -1197,7 +1316,7 @@ function compareSpecs(snapshot) {
     }
     tgBoxes.push(tag(`name:${row.tag}`, x, -0.9, -1.8, row.tag));
   });
-  tgBoxes.push(tag("unit", -9.5, 7.2, 0, "valores en tokens por segundo", { anchor: "end" }));
+  tgBoxes.push(tag("unit", 0, 7.2, 0, "valores en tokens por segundo"));
   const tgView = {
     camera: { yaw: -0.12, pitch: 0.2, span: 23, center: [0, 3, 0] },
     legend: [{ color: EST_COLOR, label: "estimado" }, { color: MEAS_COLOR, label: "medido (promedio de corridas)" }],
@@ -1217,7 +1336,7 @@ function compareSpecs(snapshot) {
       memBoxes.push(solid(`rss:${row.tag}`, -half + row.measured.peakRssMax / 2, 0, z, row.measured.peakRssMax, 0.7, 0.9, MEAS_COLOR,
         { label: `proceso ${formatNum(row.measured.peakRssMax)} GB`, anchor: "start" }));
       memBoxes.push(solid(`sys:${row.tag}`, -half + row.measured.peakMemoryMax / 2, 0, z + 1.4, row.measured.peakMemoryMax, 0.7, 0.9, "#ff9f8a",
-        { label: `sistema ${formatNum(row.measured.peakMemoryMax)} GB`, anchor: "start" }));
+        { label: `sistema ${formatNum(row.measured.peakMemoryMax)} GB`, anchor: "end" }));
       memBoxes.push(solid(`swap:${row.tag}`, half + row.measured.peakSwapMax / 2, 0, z + 1.4, row.measured.peakSwapMax, 0.7, 0.9, SWAP_COLOR,
         { label: `swap ${formatNum(row.measured.peakSwapMax)} GB`, opacity: 0.95, anchor: "start" }));
     } else {
