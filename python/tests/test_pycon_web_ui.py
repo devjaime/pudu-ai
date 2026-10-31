@@ -226,7 +226,7 @@ class JourneyShellTests(unittest.TestCase):
     def test_step_chapters_follow_the_journey_order_and_close_with_the_build_recap(self):
         html = (WEB / "index.html").read_text(encoding="utf-8")
         order = ["portada", "maquina", "estimar", "medir", "variacion", "contraste", "puntaje", "elegir",
-                 "lanzamiento", "agentlab", "trabajador", "repositorio", "impacto", "metodo", "identidad", "ast",
+                 "lanzamiento", "gemma", "agentlab", "trabajador", "repositorio", "impacto", "metodo", "identidad", "ast",
                  "ubicaciones", "medicion", "estados", "demostracion", "cierre"]
         self.assertEqual(re.findall(r'<section class="chapter[^"]*"[^>]*data-chapter="([a-z]+)"', html), order)
         for chapter in ("identidad", "ast", "ubicaciones", "medicion", "estados"):
@@ -277,9 +277,9 @@ class JourneyShellTests(unittest.TestCase):
 
 
 class LocalModelChapterTests(unittest.TestCase):
-    NEW = ("maquina", "estimar", "medir", "variacion", "contraste", "puntaje", "elegir", "lanzamiento", "agentlab",
-           "trabajador")
-    OPTIONAL = ("variacion", "puntaje", "lanzamiento", "trabajador")
+    NEW = ("maquina", "estimar", "medir", "variacion", "contraste", "puntaje", "elegir", "lanzamiento", "gemma",
+           "agentlab", "trabajador")
+    OPTIONAL = ("variacion", "puntaje", "lanzamiento", "gemma", "trabajador")
 
     def setUp(self):
         self.html = (WEB / "index.html").read_text(encoding="utf-8")
@@ -352,6 +352,19 @@ class LocalModelChapterTests(unittest.TestCase):
         self.assertIn("font-size:.9rem", base)
         # A bare `.scene-label` rule inside the media block loses to the later base rule; it must be more specific.
         self.assertRegex(mobile, r"\.scene-labels \.scene-label\{font-size:")
+
+    def test_gemma_chapter_loads_the_smoke_evidence_and_renders_the_vision_input_safely(self):
+        self.assertIn("/api/presentation/gemma4-e4b-smoke.json", self.script)
+        self.assertIn("pudu.gemma4-smoke/v1", self.script)
+        self.assertIn("/api/presentation/${image.file}", self.model)
+        self.assertIn('createElement("img")', self.script)
+        self.assertIn("vision-thumb", self.css)
+        self.assertIn("senses", self.model)
+        for phrase in ("audio · declarado, no probado", "una corrida de humo", "lo que inventó", "el modelo propone, el código ejecuta"):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, self.model)
+        self.assertIn("Un modelo local, varios sentidos", self.html)
+        self.assertIn('data-nav="gemma"', self.html)
 
     def test_stat_counters_never_wrap(self):
         rule = re.search(r"\.stat-value\{[^}]*\}", self.css).group(0)

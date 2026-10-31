@@ -563,13 +563,14 @@ class JourneyCodeSpecTests(unittest.TestCase):
                   "context-measurement", "report-stages", "repo-profile-complexity", "ollama-fixture-guard"]
     PUDU_IDS = ["fit-formula", "llama-bench-invocation", "bench-presets", "score-weights", "measured-origin",
                 "intent-router", "rg-search", "code-graph"]
-    EXPECTED_IDS = PYTHON_IDS + PUDU_IDS
+    GEMMA_IDS = ["gemma-probe-payload", "gemma-tokens-per-second"]
+    EXPECTED_IDS = PYTHON_IDS + PUDU_IDS + GEMMA_IDS
     ALLOWED_PATHS = {
         "python/pudu_agent/transformers_evidence.py", "python/pudu_agent/transformers_report.py",
         "python/pudu_agent/transformers_repo_profile.py", "python/pudu_agent/transformers_ollama_demo.py",
         "python/pudu_agent/protocol.py", "python/pudu_agent/search.py", "python/pudu_agent/graph.py",
         "src/compatibility/local.ts", "src/benchmark/engine.ts", "src/benchmark/presets.ts",
-        "src/benchmark/score.ts", "src/storage/benchmarks.ts",
+        "src/benchmark/score.ts", "src/storage/benchmarks.ts", "python/pudu_agent/gemma4_smoke.py",
     }
 
     def setUp(self):
@@ -600,7 +601,7 @@ class JourneyCodeSpecTests(unittest.TestCase):
             with self.subTest(snippet=item["id"]):
                 self.assertEqual(item["language"], "typescript" if item["path"].endswith(".ts") else "python")
         self.assertEqual([item["language"] for item in self.snippets.values()],
-                         ["python"] * len(self.PYTHON_IDS) + ["typescript"] * 5 + ["python"] * 3)
+                         ["python"] * len(self.PYTHON_IDS) + ["typescript"] * 5 + ["python"] * 3 + ["python"] * len(self.GEMMA_IDS))
 
     def test_snippets_show_the_code_the_chapters_describe(self):
         expectations = {
@@ -622,6 +623,8 @@ class JourneyCodeSpecTests(unittest.TestCase):
             "intent-router": ("def classify_intent", "RELATIONSHIP", "IMPACT", '"TEXT"'),
             "rg-search": ('"--json"', "subprocess.run", "rg not found"),
             "code-graph": ("def visit_Call", "calls", "RESOLVED"),
+            "gemma-probe-payload": ("def _payload", '"images"', '"think"', '"tools"'),
+            "gemma-tokens-per-second": ("def tokens_per_second", "eval_count", "eval_duration"),
         }
         for snippet_id, needles in expectations.items():
             for needle in needles:
@@ -635,7 +638,7 @@ class JourneyCodeSpecTests(unittest.TestCase):
         self.assertEqual({spec["path"] for spec in pycon_web.JOURNEY_CODE_SPEC}, self.ALLOWED_PATHS)
         for spec in pycon_web.JOURNEY_CODE_SPEC:
             with self.subTest(snippet=spec["id"]):
-                self.assertRegex(spec["path"], r"^(python/pudu_agent/[a-z_]+\.py|src/[a-z]+/[a-z-]+\.ts)$")
+                self.assertRegex(spec["path"], r"^(python/pudu_agent/[a-z0-9_]+\.py|src/[a-z]+/[a-z-]+\.ts)$")
                 self.assertIn(spec["language"], {"python", "typescript"})
 
 

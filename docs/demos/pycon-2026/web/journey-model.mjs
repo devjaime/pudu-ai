@@ -11,15 +11,16 @@ export const CHAPTERS = [
   { id: "portada", domId: "inicio", title: "Portada", short: "Portada", anchors: ["titulo"], minutes: [1, 1] },
   { id: "maquina", domId: "maquina", title: "IA local en su máquina", short: "Su máquina", anchors: ["machine-title"], minutes: [3, 4] },
   { id: "estimar", domId: "estimar", title: "Estimar antes de medir", short: "Estimar", anchors: ["estimate-title"], minutes: [2, 3] },
-  { id: "medir", domId: "medir", title: "Medir de verdad", short: "Medir", anchors: ["measure-title"], minutes: [3, 5] },
+  { id: "medir", domId: "medir", title: "Medir de verdad", short: "Medir", anchors: ["measure-title"], minutes: [3, 4] },
   { id: "variacion", domId: "variacion", title: "Variación entre corridas y presets", short: "Variación", anchors: ["variation-title"], minutes: [0, 3], optional: true },
   { id: "contraste", domId: "contraste", title: "Estimado frente a medido", short: "Estimado/medido", anchors: ["contrast-title"], minutes: [3, 4] },
   { id: "puntaje", domId: "puntaje", title: "Cómo se calcula el puntaje", short: "Puntaje", anchors: ["score-title"], minutes: [0, 3], optional: true },
   { id: "elegir", domId: "elegir", title: "Elegir un modelo para una tarea", short: "Elegir", anchors: ["choose-title"], minutes: [2, 3] },
   { id: "lanzamiento", domId: "lanzamiento", title: "Agentes y lanzamiento", short: "Agentes", anchors: ["launch-title"], minutes: [0, 2], optional: true },
+  { id: "gemma", domId: "gemma", title: "Un modelo local, varios sentidos", short: "Gemma 4", anchors: ["gemma-title"], minutes: [0, 4], optional: true },
   { id: "agentlab", domId: "agentlab", title: "De modelos a repositorios", short: "Agent Lab", anchors: ["agentlab-title"], minutes: [3, 4] },
   { id: "trabajador", domId: "trabajador", title: "Trabajador local de tareas", short: "Trabajador", anchors: ["worker-title"], minutes: [0, 3], optional: true },
-  { id: "repositorio", domId: "repositorio", title: "El repositorio", short: "Repositorio", anchors: ["repository-title"], minutes: [3, 4] },
+  { id: "repositorio", domId: "repositorio", title: "El repositorio", short: "Repositorio", anchors: ["repository-title"], minutes: [3, 3] },
   { id: "impacto", domId: "impacto", title: "La pregunta de cambio", short: "Pregunta", anchors: ["impact-title"], minutes: [1, 2] },
   { id: "metodo", domId: "metodo", title: "Método", short: "Método", anchors: ["method-title"], minutes: [1, 1] },
   { id: "identidad", domId: "identidad", title: "Identidad del fixture", short: "Identidad", anchors: [], minutes: [1, 2] },
@@ -27,7 +28,7 @@ export const CHAPTERS = [
   { id: "ubicaciones", domId: "ubicaciones", title: "Ubicaciones candidatas", short: "Ubicaciones", anchors: [], minutes: [1, 2] },
   { id: "medicion", domId: "medicion", title: "Medición del contexto", short: "Medición", anchors: [], minutes: [1, 2] },
   { id: "estados", domId: "estados", title: "Estados y límites", short: "Límites", anchors: ["evidencia", "evidence-title"], minutes: [1, 2] },
-  { id: "demostracion", domId: "demostracion", title: "Modelo local en vivo", short: "Modelo local", anchors: ["demo-title"], minutes: [2, 6] },
+  { id: "demostracion", domId: "demostracion", title: "Modelo local en vivo", short: "Modelo local", anchors: ["demo-title"], minutes: [2, 4] },
   { id: "cierre", domId: "artifacts", title: "Cierre y material", short: "Cierre", anchors: ["artifact-title"], minutes: [1, 2] },
 ];
 
@@ -1354,8 +1355,120 @@ function compareSpecs(snapshot) {
   return [tgView, memView];
 }
 
-export function buildSceneSpecs(snapshot) {
-  return { memory: memorySpecs(snapshot), stream: streamSpecs(snapshot), compare: compareSpecs(snapshot) };
+
+// ---------------------------------------------------------------- Gemma 4 smoke evidence (scene "senses" and the gemma chapter)
+
+export const GEMMA_SMOKE_SCHEMA = "pudu.gemma4-smoke/v1";
+const GEMMA_COLOR = "#d6a6ff";
+const GEMMA_SENSES = [
+  { probe: "text", label: "texto", color: "#56b4e9" },
+  { probe: "vision", label: "imagen", color: "#9de0bd" },
+  { probe: "tools", label: "tools", color: "#ffd18b" },
+  { probe: "thinking", label: "thinking", color: "#ff9f8a" },
+];
+
+// Slips of the recorded vision answer that the chapter calls out. A slip is shown only while the committed evidence
+// still contains its claim, so the callout can never describe an answer that is no longer in the data.
+export const GEMMA_VISION_SLIPS = [
+  { claim: "validación de axiomas", truth: "El código que muestra la captura (_validate_fixture) comprueba la identidad del fixture, no axiomas: si el repositorio no coincide con lo esperado, lanza «fixture identity mismatch»." },
+  { claim: "valida_fixture", truth: "La función real se llama _validate_fixture, con guion bajo inicial y en inglés; el modelo escribió otro nombre." },
+];
+
+// Everything the Gemma 4 chapter shows, derived once from the smoke document; null when the document is unusable.
+export function gemmaFacts(snapshot, smoke) {
+  if (smoke?.schema !== GEMMA_SMOKE_SCHEMA || !smoke.model || !smoke.probes) return null;
+  const params = Number.parseFloat(smoke.model.parameter_size);
+  const factor = snapshot?.formulas?.fit?.quantization_gb_per_billion?.[smoke.model.quantization];
+  const probes = smoke.probes;
+  const generated = GEMMA_SENSES.reduce((sum, sense) => sum + (probes[sense.probe]?.eval_count ?? Number.NaN), 0);
+  const gb = round2(params * factor);
+  if (![params, factor, gb, generated, smoke.model.context_length].every(Number.isFinite)) return null;
+  if (GEMMA_SENSES.some((sense) => !Number.isFinite(probes[sense.probe]?.tokens_per_second))) return null;
+  return { model: smoke.model, probes, params, factor, gb, generated, context: smoke.model.context_length, totalGb: snapshot.machine.memoryGb };
+}
+
+function sensesSpecs(snapshot, smoke) {
+  const facts = gemmaFacts(snapshot, smoke);
+  if (!facts) return null;
+  const { model: info, probes, params, factor, gb, generated, context, totalGb } = facts;
+  const half = totalGb / 2;
+  const tagName = info.tag;
+  const rateOf = (probe) => probes[probe].tokens_per_second;
+
+  const memoryCamera = { yaw: -0.4, pitch: 0.34, span: 19, center: [0, 0, 0] };
+  const memoryLegend = [{ color: VOLUME_COLOR, label: "memoria unificada" }, { color: GEMMA_COLOR, label: `${tagName} (peso estimado)` }];
+  const weights = {
+    camera: memoryCamera,
+    legend: memoryLegend,
+    boxes: [
+      outline("volume", 0, 0, 0, totalGb, 3.3, 3.3, VOLUME_COLOR, { label: `Memoria unificada · ${formatNum(totalGb)} GB` }),
+      solid(`block:${tagName}`, -half + gb / 2, 0, 0, gb, 3, 3, GEMMA_COLOR,
+        { label: `${tagName} · ${formatNum(params)} × ${formatNum(factor)} = ${formatNum(gb)} GB · estimado` }),
+    ],
+    streams: [],
+    caption: `${tagName}: ${formatNum(params)} mil millones de parámetros en ${info.quantization} × ${formatNum(factor)} GB por mil millones = ${formatNum(gb)} GB estimados, un ${formatNum((gb / totalGb) * 100, 1)} % de los ${formatNum(totalGb)} GB. Es el mismo cálculo del capítulo de estimación, no un tamaño medido en disco.`,
+  };
+
+  const laneZ = [-6.4, -3.2, 0, 3.2, 6.4];
+  const sourceX = -10;
+  const gpuLeft = 4;
+  const streams = [];
+  const lanes = [];
+  GEMMA_SENSES.forEach((sense, index) => {
+    const z = laneZ[index];
+    const tps = rateOf(sense.probe);
+    lanes.push(solid(`in:${sense.probe}`, sourceX, 0, z, 1.6, 1.6, 1.6, sense.color, { opacity: 0.9 }),
+      tag(`rate:${sense.probe}`, -3.2, 1.5, z, `${sense.label} · ${formatNum(tps, 1)} t/s`));
+    streams.push({ id: `sense:${sense.probe}`, from: [sourceX + 0.8, 0, z], to: [gpuLeft, 0, z], rate: particleRate(tps), travel: 1.8, color: sense.color, spread: 0.4 });
+  });
+  lanes.push(
+    outline("in:audio", sourceX, 0, laneZ[4], 1.6, 1.6, 1.6, "#ffffff", { opacity: 0.4 }),
+    outline("lane:audio", (sourceX + 0.8 + gpuLeft) / 2, 0, laneZ[4], gpuLeft - sourceX - 0.8, 0.9, 0.9, "#ffffff", { opacity: 0.25 }),
+    tag("rate:audio", -3.2, 1.5, laneZ[4], "audio · declarado, no probado"),
+  );
+  const flows = {
+    camera: { yaw: -0.15, pitch: 0.9, span: 24, center: [-2, 0, 0] },
+    legend: [...GEMMA_SENSES.map((sense) => ({ color: sense.color, label: sense.label })), { color: GEMMA_COLOR, label: tagName },
+      { color: "#ffffff", label: "contorno = declarado, no probado" }],
+    boxes: [
+      solid(`block:${tagName}`, gpuLeft + 2, 0, 0, 4, 3.2, 14.4, GEMMA_COLOR, { opacity: 0.6, label: `${tagName} · ${formatNum(gb)} GB estimado` }),
+      ...lanes,
+    ],
+    streams,
+    caption: `Cuatro sentidos medidos en este equipo, en una corrida de humo, hacia el mismo modelo: texto ${formatNum(rateOf("text"), 1)}, imagen ${formatNum(rateOf("vision"), 1)}, tools ${formatNum(rateOf("tools"), 1)} y thinking ${formatNum(rateOf("thinking"), 1)} t/s de generación. El audio figura en las capacidades declaradas, pero no se probó.`,
+  };
+
+  const unit = 24 / Math.max(context, ...snapshot.models.map((entry) => entry.context_length));
+  const rows = [{ tag: tagName, ctx: context, color: GEMMA_COLOR, declared: true }, ...snapshot.models.map((entry) => ({ tag: entry.tag, ctx: entry.context_length, color: EST_COLOR }))];
+  const contextBoxes = [];
+  rows.forEach((row, index) => {
+    const z = ((rows.length - 1) / 2 - index) * 3.4;
+    const width = row.ctx * unit;
+    contextBoxes.push(
+      outline(`ctx:${row.tag}`, -12 + width / 2, 0, z, width, 1.2, 1.2, row.color, { opacity: row.declared ? 0.35 : 0.2 }),
+      tag(`name:${row.tag}`, -12.6, 0.2, z, row.tag, { anchor: "end" }),
+      tag(`size:${row.tag}`, -12 + width + 0.6, 0.2, z, `${formatInt(row.ctx)} tokens`, { anchor: "start" }),
+    );
+    if (row.declared) {
+      contextBoxes.push(solid("used", -12 + (generated * unit) / 2, 0, z, generated * unit, 1.2, 1.2, MEAS_COLOR, { opacity: 1 }),
+        tag("used-tag", -12 + generated * unit, 1.3, z, `${formatInt(generated)} tokens generados (a escala)`, { anchor: "start" }));
+    }
+  });
+  const contextView = {
+    camera: { yaw: -0.12, pitch: 0.95, span: 27, center: [2, 0, 0] },
+    legend: [{ color: GEMMA_COLOR, label: `${tagName} (declarado)` }, { color: EST_COLOR, label: "modelos instalados (declarado)" },
+      { color: MEAS_COLOR, label: "tokens generados en la corrida" }],
+    boxes: contextBoxes,
+    streams: [],
+    caption: `Contexto declarado por el modelo (no medido): ${formatInt(context)} tokens, dibujado junto al de los modelos instalados. Las cuatro pruebas generaron ${formatInt(generated)} tokens, un ${formatNum((generated / context) * 100, 2)} % de la ventana; esa cifra no incluye los tokens del prompt ni de la imagen.`,
+  };
+  return [weights, flows, contextView];
+}
+
+export function buildSceneSpecs(snapshot, smoke = null) {
+  const specs = { memory: memorySpecs(snapshot), stream: streamSpecs(snapshot), compare: compareSpecs(snapshot) };
+  const senses = smoke ? sensesSpecs(snapshot, smoke) : null;
+  return senses ? { ...specs, senses } : specs;
 }
 
 // amount in [-1, 1]: negative darkens toward black, positive lightens toward white.
@@ -1443,7 +1556,135 @@ function pbeat(partial) {
 const sceneBeat = (kind, step, note) =>
   pbeat({ view: "scene", scene: { kind, step }, note, status: null });
 
-export function buildPuduTranscripts(snapshot, profile = null) {
+// ---------------------------------------------------------------- recorded playback for the Gemma 4 chapter
+
+const answerLines = (answer) => String(answer).split("\n").filter((line) => line.trim()).map((line) => out(line));
+const SMOKE_LABEL = "medido en este equipo · una corrida de humo";
+
+function buildGemmaTranscript(snapshot, smoke) {
+  const facts = gemmaFacts(snapshot, smoke);
+  if (!facts) return null;
+  const { model: info, probes, params, factor, gb, generated, context, totalGb } = facts;
+  const tps = (probe) => formatNum(probes[probe].tokens_per_second, 1);
+  const seconds = (probe) => `${formatNum(probes[probe].wall_seconds, 1)} s`;
+  const stats = (probe) => `${tps(probe)} t/s · ${formatInt(probes[probe].eval_count)} tokens · ${seconds(probe)} de pared`;
+  const slips = GEMMA_VISION_SLIPS.filter((slip) => String(probes.vision.answer).includes(slip.claim));
+  const call = probes.tools.tool_calls?.[0] || null;
+  const callJson = call ? JSON.stringify({ name: call.name, arguments: { pattern: call.arguments.pattern, path: call.arguments.path } }) : "";
+  const image = smoke.image || {};
+  const capabilities = (info.capabilities || []).join(", ");
+
+  return {
+    id: "gemma",
+    title: "Un modelo local, varios sentidos",
+    concept: {
+      title: "Un solo modelo, varias entradas",
+      text: `${info.tag} es multimodal: además de texto, sus capacidades declaradas incluyen imagen, llamadas a herramientas, thinking y audio. Aquí se prueban cuatro, en una corrida de humo en este equipo; el audio no se probó.`,
+    },
+    snippets: ["gemma-probe-payload", "gemma-tokens-per-second"],
+    beats: [
+      sceneBeat("senses", 0,
+        `El peso de ${info.tag} se estima como en el capítulo de estimación: ${formatNum(params)} mil millones de parámetros en ${info.quantization} × ${formatNum(factor)} GB por mil millones = ${formatNum(gb)} GB, un ${formatNum((gb / totalGb) * 100, 1)} % de la memoria. Es un estimado, no un tamaño medido en disco.`),
+      sceneBeat("senses", 1,
+        `Texto, imagen, tools y thinking entran al mismo modelo; cada flujo se anima a su velocidad de generación (${SMOKE_LABEL}). El audio aparece como contorno: declarado, no probado (las capacidades lo listan, pero no se ejercitó).`),
+      sceneBeat("senses", 2,
+        `La ventana de contexto declarada es de ${formatInt(context)} tokens. Las cuatro pruebas generaron ${formatInt(generated)} tokens, un ${formatNum((generated / context) * 100, 2)} % de la ventana, sin contar los tokens del prompt ni de la imagen. Es un dato declarado y un conteo de esta corrida, no una prueba de contexto largo.`),
+      pbeat({
+        command: `PYTHONPATH=python python3 -m pudu_agent.gemma4_smoke --model ${info.tag}`,
+        lines: [
+          dim(`captura del ${smoke.captured} · ${smoke.machine} · Ollama ${smoke.ollama_version}`),
+          dim(`capacidades declaradas: ${capabilities}`),
+          out(`prompt (texto): ${probes.text.prompt}`),
+          ...answerLines(probes.text.answer),
+          ok(stats("text")),
+          dim(SMOKE_LABEL),
+        ],
+        snippet: "gemma-tokens-per-second", find: ["eval_count", "eval_duration"],
+        status: { state: "ok", text: "texto: una respuesta local" },
+        note: `Texto: ${formatNum(probes.text.tokens_per_second, 1)} t/s y ${seconds("text")} de pared, ${SMOKE_LABEL}. La velocidad sale de eval_count entre eval_duration, que Ollama devuelve con cada respuesta. Es una sola corrida, no un benchmark.`,
+      }),
+      pbeat({
+        lines: [
+          out(`prompt (imagen ${formatInt(image.width)} × ${formatInt(image.height)} px): ${probes.vision.prompt}`),
+          ...answerLines(probes.vision.answer),
+          ok(stats("vision")),
+          ...slips.map((slip) => warn(`lo que inventó: «${slip.claim}»`)),
+          dim(SMOKE_LABEL),
+        ],
+        visual: {
+          type: "vision",
+          title: "La captura que recibió el modelo",
+          src: `/api/presentation/${image.file}`,
+          alt: "Captura de pantalla de esta misma presentación: el capítulo del modelo local en vivo, con un panel de código a la derecha.",
+          width: image.width,
+          height: image.height,
+          slips,
+          caption: "A la izquierda, la captura que recibió el modelo; a la derecha, lo que inventó al describirla.",
+        },
+        status: { state: "warn", text: "visión: describe, pero inventa" },
+        note: `Visión: ${formatNum(probes.vision.tokens_per_second, 1)} t/s y ${seconds("vision")}, ${SMOKE_LABEL}. La descripción es razonable en conjunto, pero el modelo inventó detalles que la captura contradice. Es la misma idea de Validez estructural ≠ veracidad: una respuesta bien formada no es una respuesta correcta.`,
+      }),
+      pbeat({
+        lines: [
+          out(`prompt (tools): ${probes.tools.prompt}`),
+          dim("herramienta ofrecida: search_code(pattern, path), definida por el programa"),
+          ...(call
+            ? [ok(probes.tools.answer ? "respuesta de texto y una llamada a herramienta" : "respuesta de texto: vacía; el modelo respondió con una llamada a herramienta"),
+              out(callJson),
+              ok("el modelo propone, el código ejecuta"),
+              out(`el programa ejecutaría: rg -n "${call.arguments.pattern}" ${call.arguments.path}`),
+              warn("no se ejecutó nada en esta corrida: el modelo nunca ejecuta comandos")]
+            : [warn("el modelo no propuso ninguna llamada a herramienta en esta corrida")]),
+          dim(`${stats("tools")} · ${SMOKE_LABEL}`),
+        ],
+        snippet: "gemma-probe-payload", find: ['payload["tools"]'],
+        status: { state: "ok", text: "tools: propone, no ejecuta" },
+        note: `Tools: ${formatNum(probes.tools.tokens_per_second, 1)} t/s y ${seconds("tools")}, ${SMOKE_LABEL}. El modelo devuelve el nombre de la herramienta y sus argumentos; es el programa el que decide si ejecuta algo, como la búsqueda con ripgrep del capítulo de Agent Lab.`,
+      }),
+      pbeat({
+        lines: [
+          out(`prompt (thinking): ${probes.thinking.prompt}`),
+          ...answerLines(probes.thinking.answer),
+          dim(`pensamiento previo: ${formatInt(probes.thinking.thinking_chars)} caracteres (el texto no se guarda ni se muestra, solo su longitud)`),
+          ok(stats("thinking")),
+          warn(`costo: ${seconds("thinking")} frente a ${seconds("text")} de la prueba de texto; otro prompt y más tokens generados (${formatInt(probes.thinking.eval_count)} frente a ${formatInt(probes.text.eval_count)}), así que no es una comparación controlada`),
+          dim(SMOKE_LABEL),
+        ],
+        status: { state: "warn", text: "thinking: más lento a cambio de razonar" },
+        note: `Thinking: el modelo razona antes de responder y esa espera se paga en tiempo: ${seconds("thinking")} en esta corrida. La velocidad por token (${formatNum(probes.thinking.tokens_per_second, 1)} frente a ${formatNum(probes.text.tokens_per_second, 1)} t/s) es parecida; el tiempo extra viene de generar más tokens.`,
+      }),
+      pbeat({
+        lines: [
+          ok("usos que se desprenden de lo mostrado (no se midieron aquí):"),
+          out("· capturas de error: describir lo que se ve en pantalla (imagen)"),
+          out("· agente local: proponer llamadas a herramientas con argumentos válidos (tools)"),
+          out("· documentos privados: resumir texto sin que salga del equipo (texto)"),
+          out("· listas de revisión: enumerar riesgos de un cambio (thinking)"),
+          warn("límites: la visión puede equivocarse al leer texto (OCR) y alucinar detalles; esto es una sola corrida de humo, no es un benchmark; el audio no se probó"),
+        ],
+        visual: {
+          type: "cards",
+          title: "Para qué sirve en la práctica",
+          cards: [
+            { title: "Capturas de error", badge: "imagen", text: "Describir una pantalla o un error visible antes de buscar el código. Nombres y cifras exactas se verifican a mano: la descripción de esta captura inventó detalles." },
+            { title: "Agente local", badge: "tools", text: "Proponer una llamada a herramientas con argumentos válidos; el programa decide si la ejecuta, sin enviar el repositorio fuera del equipo." },
+            { title: "Documentos privados", badge: "texto", text: "Resumir o explicar texto que no debe salir del equipo. Una respuesta fluida no prueba que sea correcta." },
+            { title: "Listas de revisión", badge: "thinking", text: "Enumerar riesgos de un cambio razonando antes de responder, a cambio de más tiempo de espera." },
+            { title: "Límites de esta evidencia", badge: "límite", text: "La visión puede fallar al leer texto (OCR) y alucinar detalles. Es una sola corrida de humo en un equipo, no un benchmark, y el audio no se probó." },
+          ],
+        },
+        status: { state: "warn", text: "usos plausibles, con límites" },
+        note: "Cada uso sale de una capacidad que se vio funcionar una vez; ninguno se midió como tarea completa. Antes de confiar en un modelo para una tarea concreta, esa tarea se mide, como en el capítulo de elección.",
+      }),
+    ],
+    concepts: [
+      { title: "Medido y declarado", text: "Texto, imagen, tools y thinking se probaron en esta máquina, una vez cada uno. El audio y la ventana de contexto vienen de las capacidades declaradas por el modelo y no se probaron." },
+      { title: "Validez estructural ≠ veracidad", text: "Una llamada a herramienta con JSON válido o una descripción bien escrita muestran que la forma es correcta. La corrección se verifica con el código y con revisión humana." },
+    ],
+  };
+}
+
+export function buildPuduTranscripts(snapshot, profile = null, smoke = null) {
   const machine = snapshot.machine;
   const totalGb = machine.memoryGb;
   const volume = memoryVolume(snapshot);
@@ -1904,6 +2145,10 @@ export function buildPuduTranscripts(snapshot, profile = null) {
     ],
   };
 
+
+  // ------------------------------------------------ Gemma 4: un modelo local, varios sentidos (opcional)
+  const gemma4 = buildGemmaTranscript(snapshot, smoke);
+
   // ------------------------------------------------ De modelos a repositorios (Agent Lab)
   const lab = snapshot.agent_lab;
   const search = lab.search;
@@ -2042,7 +2287,7 @@ export function buildPuduTranscripts(snapshot, profile = null) {
     ],
   };
 
-  const all = { maquina, estimar, medir, variacion, contraste, puntaje, elegir, lanzamiento, agentlab, trabajador };
+  const all = { maquina, estimar, medir, variacion, contraste, puntaje, elegir, lanzamiento, ...(gemma4 ? { gemma: gemma4 } : {}), agentlab, trabajador };
   for (const item of Object.values(all)) {
     item.disclaimer = DISCLAIMER;
     item.concepts = item.concepts || [item.concept];

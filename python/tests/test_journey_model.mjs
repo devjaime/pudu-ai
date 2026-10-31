@@ -203,7 +203,7 @@ const PUDU_IDS = ["maquina", "estimar", "medir", "variacion", "contraste", "punt
 
 test("the journey has the step chapters between the method and the live model", () => {
   const ids = model.CHAPTERS.map((chapter) => chapter.id);
-  assert.deepEqual(ids, ["portada", ...PUDU_IDS, "repositorio", "impacto", "metodo", ...STEP_IDS, "demostracion", "cierre"]);
+  assert.deepEqual(ids, ["portada", ...PUDU_IDS.flatMap((id) => (id === "lanzamiento" ? [id, "gemma"] : [id])), "repositorio", "impacto", "metodo", ...STEP_IDS, "demostracion", "cierre"]);
   assert.equal(model.parseHash("#evidencia", model.CHAPTERS).chapter, ids.indexOf("estados"));
   assert.equal(model.parseHash("#artifacts", model.CHAPTERS).chapter, ids.indexOf("cierre"));
 });
@@ -340,7 +340,7 @@ test("transcript beats feed the navigation reducer as beat counts", () => {
 
 const WORKER_FLOW = JSON.parse(await readFile(new URL("../../../diagrams/local-task-worker-flow.json", EVIDENCE), "utf8"));
 const SNIPPET_IDS = ["fit-formula", "llama-bench-invocation", "bench-presets", "score-weights", "measured-origin",
-  "intent-router", "rg-search", "code-graph"];
+  "intent-router", "rg-search", "code-graph", "gemma-probe-payload", "gemma-tokens-per-second"];
 const visibleIds = (mode) => model.visibleChapterIndices(mode).map((index) => model.CHAPTERS[index].id);
 
 test("talk-length modes hide optional chapters in 30 min and keep the registry order in 60 min", () => {
@@ -350,7 +350,7 @@ test("talk-length modes hide optional chapters in 30 min and keep the registry o
   assert.equal(model.normalizeTalkMode("45"), "30");
   assert.equal(model.normalizeTalkMode(null), "30");
   const optional = model.CHAPTERS.filter((chapter) => chapter.optional).map((chapter) => chapter.id);
-  assert.deepEqual(optional, ["variacion", "puntaje", "lanzamiento", "trabajador"]);
+  assert.deepEqual(optional, ["variacion", "puntaje", "lanzamiento", "gemma", "trabajador"]);
   assert.equal(visibleIds("60").length, model.CHAPTERS.length);
   assert.equal(visibleIds("30").length, model.CHAPTERS.length - optional.length);
   for (const id of optional) assert.ok(!visibleIds("30").includes(id), id);
@@ -653,8 +653,7 @@ const FRAME_VIEWPORTS = [
   { name: "390x844", width: 345, height: 361, charPx: 5.9, linePx: 14 },
 ];
 
-test("fitCamera frames every box and label of every scene beat inside the canvas at the three target viewports", () => {
-  const specs = model.buildSceneSpecs(snapshot);
+function assertScenesFramed(specs) {
   const fov = 30;
   for (const viewport of FRAME_VIEWPORTS) {
     for (const [kind, list] of Object.entries(specs)) {
@@ -691,6 +690,10 @@ test("fitCamera frames every box and label of every scene beat inside the canvas
       }
     }
   }
+}
+
+test("fitCamera frames every box and label of every scene beat inside the canvas at the three target viewports", () => {
+  assertScenesFramed(model.buildSceneSpecs(snapshot));
 });
 
 test("fitCamera keeps the authored angles, pulls back for narrower canvases and survives an empty scene", () => {
@@ -926,4 +929,221 @@ test("the oblique projection recedes up and to the right with depth", () => {
   assert.deepEqual(near, { x: 2, y: -1 });
   assert.ok(far.x > near.x && far.y < near.y);
   assert.deepEqual(model.projectOblique([2, 1, 4]), far);
+});
+
+// ---------------------------------------------------------------- GH-002: the Gemma 4 chapter
+
+const smoke = JSON.parse(await readFile(new URL("gemma4-e4b-smoke.json", EVIDENCE), "utf8"));
+const GEMMA_TPS = { text: 18.7, vision: 16.7, tools: 32.0, thinking: 19.1 };
+
+test("the gemma chapter sits after lanzamiento, only in the 60-minute talk, and the budgets still add up", () => {
+  const ids = model.CHAPTERS.map((chapter) => chapter.id);
+  const at = ids.indexOf("gemma");
+  assert.equal(ids[at - 1], "lanzamiento");
+  assert.equal(ids[at + 1], "agentlab");
+  const chapter = model.CHAPTERS[at];
+  assert.deepEqual({ domId: chapter.domId, short: chapter.short, optional: chapter.optional, minutes: chapter.minutes, title: chapter.title },
+    { domId: "gemma", short: "Gemma 4", optional: true, minutes: [0, 4], title: "Un modelo local, varios sentidos" });
+  assert.equal(chapter.anchors[0], "gemma-title");
+  assert.ok(!visibleIds("30").includes("gemma"));
+  assert.equal(visibleIds("30").length, 17);
+  assert.equal(visibleIds("60").length, 22);
+  assert.equal(model.talkPlan("30").total, 30);
+  assert.equal(model.talkPlan("60").total, 60);
+  assert.equal(model.parseHash("#cap-gemma.2", model.CHAPTERS).chapter, at);
+  for (const item of model.talkPlan("60").items) assert.ok(item.minutes >= (item.optional ? 2 : 1), item.id);
+});
+
+test("the senses scene is built only from the smoke evidence and keeps the other scenes untouched", () => {
+  assert.deepEqual(Object.keys(model.buildSceneSpecs(snapshot)), ["memory", "stream", "compare"]);
+  assert.deepEqual(Object.keys(model.buildSceneSpecs(snapshot, { schema: "other" })), ["memory", "stream", "compare"]);
+  const specs = model.buildSceneSpecs(snapshot, smoke);
+  assert.deepEqual(Object.keys(specs), ["memory", "stream", "compare", "senses"]);
+  assert.deepEqual(specs.memory, model.buildSceneSpecs(snapshot).memory);
+  assert.equal(specs.senses.length, 3);
+  for (const [step, spec] of specs.senses.entries()) {
+    const ids = spec.boxes.map((item) => item.id);
+    assert.equal(new Set(ids).size, ids.length, `senses:${step} has unique ids`);
+    assert.ok(spec.legend.length >= 2 && spec.caption.length > 20);
+    for (const item of spec.boxes) for (const key of ["x", "y", "z", "w", "h", "d", "opacity"]) assert.ok(Number.isFinite(item[key]), `senses:${step}:${item.id}.${key}`);
+  }
+});
+
+test("senses view 0 sizes the weights with parameters times GB per billion and labels them as estimated", () => {
+  const view = model.buildSceneSpecs(snapshot, smoke).senses[0];
+  const factor = snapshot.formulas.fit.quantization_gb_per_billion[smoke.model.quantization];
+  const gb = Math.round(Number.parseFloat(smoke.model.parameter_size) * factor * 100) / 100;
+  assert.equal(gb, 4.88);
+  assert.equal(view.boxes.find((item) => item.id === "volume").w, snapshot.machine.memoryGb);
+  const block = view.boxes.find((item) => item.id === `block:${smoke.model.tag}`);
+  assert.equal(block.w, gb);
+  assert.ok(block.label.includes("estimado") && block.label.includes("7,5") && block.label.includes("0,65"), block.label);
+  assert.ok(Math.abs(block.x - block.w / 2 - -snapshot.machine.memoryGb / 2) < 1e-9, "the block starts at the left edge of the volume");
+  assert.ok(view.caption.includes("estimado"));
+});
+
+test("senses view 1 draws one stream per probed sense at its measured rate and audio as declared only", () => {
+  const view = model.buildSceneSpecs(snapshot, smoke).senses[1];
+  assert.deepEqual(view.streams.map((stream) => stream.id), ["text", "vision", "tools", "thinking"].map((name) => `sense:${name}`));
+  for (const [name, tps] of Object.entries(GEMMA_TPS)) {
+    assert.equal(smoke.probes[name].tokens_per_second, tps, `the fixture still says ${name} ${tps}`);
+    assert.equal(view.streams.find((stream) => stream.id === `sense:${name}`).rate, model.particleRate(tps));
+    const label = view.boxes.find((item) => item.id === `rate:${name}`).label;
+    assert.ok(label.includes(model.formatNum(tps, 1)) && label.includes("t/s"), label);
+  }
+  assert.ok(view.boxes.find((item) => item.id === "rate:text").label.startsWith("texto"));
+  assert.ok(view.boxes.find((item) => item.id === "rate:vision").label.startsWith("imagen"));
+  assert.ok(view.boxes.find((item) => item.id === "rate:tools").label.startsWith("tools"));
+  assert.ok(view.boxes.find((item) => item.id === "rate:thinking").label.startsWith("thinking"));
+  const audio = view.boxes.filter((item) => item.id.includes("audio"));
+  assert.ok(audio.length >= 2);
+  assert.ok(audio.some((item) => item.label === "audio · declarado, no probado"));
+  assert.ok(audio.filter((item) => item.kind !== "tag").every((item) => item.wire), "audio is drawn as an outline, never as a solid");
+  assert.ok(!view.streams.some((stream) => stream.id.includes("audio")), "no particles flow for audio");
+  assert.ok(smoke.model.capabilities.includes("audio"));
+  assert.ok(view.caption.includes("una corrida de humo"));
+});
+
+test("senses view 2 compares the declared context window with the installed models and the tokens the run used", () => {
+  const view = model.buildSceneSpecs(snapshot, smoke).senses[2];
+  const widthOf = (id) => view.boxes.find((item) => item.id === id).w;
+  const unit = widthOf(`ctx:${snapshot.models[1].tag}`) / snapshot.models[1].context_length;
+  assert.ok(unit > 0);
+  assert.ok(Math.abs(widthOf(`ctx:${smoke.model.tag}`) - smoke.model.context_length * unit) < 1e-9);
+  for (const entry of snapshot.models) assert.ok(Math.abs(widthOf(`ctx:${entry.tag}`) - entry.context_length * unit) < 1e-9, entry.tag);
+  const generated = Object.values(smoke.probes).reduce((sum, probe) => sum + probe.eval_count, 0);
+  assert.equal(generated, 902);
+  assert.ok(Math.abs(widthOf("used") - generated * unit) < 1e-9, "the used sliver is drawn to scale");
+  const text = view.boxes.map((item) => item.label).join(" ") + view.caption;
+  assert.ok(text.includes(model.formatInt(smoke.model.context_length)));
+  assert.ok(text.includes("declarado") && text.includes("902") && text.includes("0,69"));
+  assert.ok(text.includes("no incluye"), "the sliver says that prompt and image tokens are not counted");
+});
+
+test("every senses view stays inside the canvas at the three target viewports", () => {
+  const { senses } = model.buildSceneSpecs(snapshot, smoke);
+  assertScenesFramed({ senses });
+});
+
+test("the gemma transcript only exists with the smoke evidence and sits right after lanzamiento", () => {
+  assert.ok(!("gemma" in model.buildPuduTranscripts(snapshot, profile)));
+  assert.ok(!("gemma" in model.buildPuduTranscripts(snapshot, profile, { schema: "other" })));
+  const transcripts = model.buildPuduTranscripts(snapshot, profile, smoke);
+  assert.deepEqual(Object.keys(transcripts), [...PUDU_IDS.flatMap((id) => (id === "lanzamiento" ? [id, "gemma"] : [id]))]);
+  const gemma = transcripts.gemma;
+  assert.equal(gemma.id, "gemma");
+  assert.equal(gemma.disclaimer, model.DISCLAIMER);
+  assert.deepEqual(gemma.snippets, ["gemma-probe-payload", "gemma-tokens-per-second"]);
+  assert.deepEqual(gemma.beats.slice(0, 3).map((item) => item.scene), [0, 1, 2].map((step) => ({ kind: "senses", step })));
+  assert.equal(gemma.beats.length, 8);
+  const specs = model.buildSceneSpecs(snapshot, smoke);
+  for (const item of gemma.beats) {
+    assert.ok(item.note.length > 10);
+    assert.ok(["terminal", "scene"].includes(item.view));
+    if (item.view === "scene") assert.ok(specs[item.scene.kind][item.scene.step]);
+    if (item.snippet) assert.ok(gemma.snippets.includes(item.snippet));
+    for (const line of item.lines) assert.ok(["out", "ok", "warn", "dim"].includes(line.kind));
+  }
+  for (const id of Object.keys(transcripts)) if (id !== "gemma") assert.deepEqual(transcripts[id], model.buildPuduTranscripts(snapshot, profile)[id]);
+});
+
+test("the gemma practical beats show the recorded prompts, answers and numbers from the evidence", () => {
+  const gemma = model.buildPuduTranscripts(snapshot, profile, smoke).gemma;
+  const [text, vision, tools, thinking, uses] = gemma.beats.slice(3);
+  const beatText = (item) => [item.note, item.command || "", ...item.lines.map((line) => line.text), ...(item.visual ? [leaves(item.visual).join(" ")] : [])].join("\n");
+  const kinds = (item) => item.lines.map((line) => line.kind);
+  // text
+  assert.match(text.command, /pudu_agent\.gemma4_smoke/);
+  assert.ok(beatText(text).includes(smoke.probes.text.prompt) && beatText(text).includes(smoke.probes.text.answer.slice(0, 60)));
+  assert.ok(beatText(text).includes("18,7 t/s") && beatText(text).includes("4,4 s"));
+  assert.ok(beatText(text).includes("medido en este equipo · una corrida de humo"));
+  assert.equal(text.snippet, "gemma-tokens-per-second");
+  // vision: thumbnail data, the description and the explicit callout
+  const image = vision.visual;
+  assert.equal(image.type, "vision");
+  assert.equal(image.src, `/api/presentation/${smoke.image.file}`);
+  assert.equal(image.src, "/api/presentation/gemma4-vision-input.png");
+  assert.deepEqual([image.width, image.height], [smoke.image.width, smoke.image.height]);
+  assert.ok(image.alt.length > 20 && !image.alt.includes("axiomas"));
+  assert.ok(beatText(vision).includes(smoke.probes.vision.prompt) && beatText(vision).includes("16,7 t/s") && beatText(vision).includes("12,5 s"));
+  assert.ok(beatText(vision).includes("lo que inventó"));
+  assert.ok(kinds(vision).includes("warn"));
+  assert.match(beatText(vision), /Validez estructural ≠ veracidad/);
+  assert.ok(image.slips.length >= 2);
+  for (const slip of image.slips) assert.ok(smoke.probes.vision.answer.includes(slip.claim), `the answer still contains ${slip.claim}`);
+  assert.ok(image.slips.some((slip) => slip.truth.includes("_validate_fixture")));
+  assert.ok(image.slips.some((slip) => slip.truth.includes("fixture identity mismatch")));
+  // tools
+  const call = smoke.probes.tools.tool_calls[0];
+  assert.equal(smoke.probes.tools.answer, "");
+  assert.ok(beatText(tools).includes(`"name":"${call.name}"`) && beatText(tools).includes(`"pattern":"${call.arguments.pattern}"`));
+  assert.ok(beatText(tools).includes(`rg -n "${call.arguments.pattern}" ${call.arguments.path}`));
+  assert.ok(beatText(tools).includes("el modelo propone, el código ejecuta"));
+  assert.ok(beatText(tools).includes("no se ejecutó nada"));
+  assert.ok(beatText(tools).includes("32 t/s") && beatText(tools).includes("1,6 s"));
+  assert.equal(tools.snippet, "gemma-probe-payload");
+  // thinking: only the character count, never text; wall time against the text probe
+  assert.ok(beatText(thinking).includes("2.326 caracteres"));
+  assert.ok(beatText(thinking).includes(smoke.probes.thinking.answer.split("\n")[0].slice(0, 40)));
+  assert.ok(beatText(thinking).includes("32,2 s") && beatText(thinking).includes("4,4 s") && beatText(thinking).includes("604") && beatText(thinking).includes("70"));
+  assert.ok(beatText(thinking).includes("no se guarda ni se muestra"));
+  assert.ok(beatText(thinking).includes("no es una comparación controlada"));
+  // practical uses and limits
+  assert.equal(uses.visual.type, "cards");
+  assert.ok(uses.visual.cards.length >= 5);
+  const useText = beatText(uses);
+  for (const needle of ["capturas de error", "herramientas", "documentos privados", "revisión", "OCR", "una sola corrida de humo", "no es un benchmark", "audio"]) {
+    assert.ok(useText.includes(needle), needle);
+  }
+});
+
+test("every gemma number is backed by the smoke evidence, the snapshot or an explicit derivation", () => {
+  const gemma = model.buildPuduTranscripts(snapshot, profile, smoke).gemma;
+  const derived = [
+    4.88, 4.875, 4.875 / 16 * 100, 902, 902 / 131072 * 100, ...snapshot.models.map((item) => item.context_length),
+    smoke.model.context_length, ...Object.values(smoke.probes).map((probe) => probe.thinking_chars),
+    ...Object.values(smoke.probes).map((probe) => probe.eval_count), 7.5 * 0.65, 1440, 900, smoke.image.bytes,
+  ];
+  const backed = ({ value, decimals }) => [...numbersIn(smoke), ...numbersIn(snapshot), ...derived, 0, 1, 2, 3, 4]
+    .some((known) => Math.abs(known - value) <= 0.5 * 10 ** -decimals + 1e-9);
+  for (const item of tokensOf(allText(gemma))) assert.ok(backed(item), `gemma: number ${item.value} is not backed by the data`);
+  const text = allText(gemma);
+  assert.ok(text.includes("medido en este equipo · una corrida de humo"));
+  assert.ok(text.includes("declarado, no probado"));
+  assert.ok(text.includes("estimado"));
+  assert.ok(!/https?:/.test(text));
+});
+
+test("the vision slips the chapter calls out cannot drift away from the committed evidence", () => {
+  assert.ok(smoke.probes.vision.answer.includes("validación de axiomas"), "the model still said validación de axiomas");
+  assert.ok(smoke.probes.vision.answer.includes("valida_fixture"), "the model still named valida_fixture");
+  const claims = model.GEMMA_VISION_SLIPS.map((slip) => slip.claim);
+  assert.ok(claims.includes("validación de axiomas") && claims.includes("valida_fixture"));
+  assert.equal(model.GEMMA_VISION_SLIPS.length, claims.length);
+  const trimmed = structuredClone(smoke);
+  trimmed.probes.vision.answer = "Una captura de una página web.";
+  const gemma = model.buildPuduTranscripts(snapshot, profile, trimmed).gemma;
+  assert.deepEqual(gemma.beats[4].visual.slips, [], "a slip is only shown when the recorded answer contains it");
+});
+
+test("the gemma copy uses usted and never voseo or tuteo", () => {
+  // The recorded model answers are evidence, shown verbatim, so they are not part of the interface copy.
+  let copy = allText(model.buildPuduTranscripts(snapshot, profile, smoke).gemma);
+  for (const probe of Object.values(smoke.probes)) for (const line of probe.answer.split("\n")) if (line) copy = copy.replace(line, "");
+  const joined = copy.toLowerCase();
+  for (const word of ["pulsá", "validá", "mirá", "tenés", "podés", "elegí", "avanzá", "hacé", "seleccioná", "fijate", "tienes", "puedes", "mira "]) {
+    assert.ok(!joined.includes(word), word);
+  }
+});
+
+test("the gemma beats feed the navigation reducer in the 60-minute talk", () => {
+  const transcripts = { ...model.buildTranscripts(report, profile), ...model.buildPuduTranscripts(snapshot, profile, smoke) };
+  const counts = model.CHAPTERS.map((chapter) => transcripts[chapter.id]?.beats.length ?? 1);
+  const visible = model.visibleChapterIndices("60");
+  const at = model.CHAPTERS.findIndex((chapter) => chapter.id === "gemma");
+  assert.equal(counts[at], 8);
+  let state = { chapter: at, beat: 0 };
+  for (let step = 0; step < 7; step += 1) state = model.navigateIn(state, { type: "next" }, counts, visible);
+  assert.deepEqual(state, { chapter: at, beat: 7 });
+  assert.equal(model.navigateIn(state, { type: "next" }, counts, visible).chapter, at + 1);
 });

@@ -176,25 +176,26 @@ Los minutos salen del registro de capítulos de `web/journey-model.mjs` (`CHAPTE
 | 1 | `portada` | Portada | 1 | 1 | |
 | 2 | `maquina` | IA local en su máquina | 3 | 4 | |
 | 3 | `estimar` | Estimar antes de medir | 2 | 3 | |
-| 4 | `medir` | Medir de verdad | 3 | 5 | |
+| 4 | `medir` | Medir de verdad | 3 | 4 | |
 | 5 | `variacion` | Variación entre corridas y presets | — | 3 | solo en 60 min (opcional) |
 | 6 | `contraste` | Estimado frente a medido | 3 | 4 | |
 | 7 | `puntaje` | Cómo se calcula el puntaje | — | 3 | solo en 60 min (opcional) |
 | 8 | `elegir` | Elegir un modelo para una tarea | 2 | 3 | |
 | 9 | `lanzamiento` | Agentes y lanzamiento | — | 2 | solo en 60 min (opcional) |
-| 10 | `agentlab` | De modelos a repositorios | 3 | 4 | |
-| 11 | `trabajador` | Trabajador local de tareas | — | 3 | solo en 60 min (opcional) |
-| 12 | `repositorio` | El repositorio | 3 | 4 | |
-| 13 | `impacto` | La pregunta de cambio | 1 | 2 | |
-| 14 | `metodo` | Método | 1 | 1 | |
-| 15 | `identidad` | Identidad del fixture | 1 | 2 | |
-| 16 | `ast` | Recolección acotada con AST | 1 | 2 | |
-| 17 | `ubicaciones` | Ubicaciones candidatas | 1 | 2 | |
-| 18 | `medicion` | Medición del contexto | 1 | 2 | |
-| 19 | `estados` | Estados y límites | 1 | 2 | |
-| 20 | `demostracion` | Modelo local en vivo | 2 | 6 | requiere Ollama y un modelo instalados |
-| 21 | `cierre` | Cierre y material | 1 | 2 | |
-| | | **Total** | **30** | **60** | 17 capítulos en 30 min; 21 en 60 min |
+| 10 | `gemma` | Un modelo local, varios sentidos | — | 4 | solo en 60 min (opcional); Gemma 4 E4B, una corrida de humo |
+| 11 | `agentlab` | De modelos a repositorios | 3 | 4 | |
+| 12 | `trabajador` | Trabajador local de tareas | — | 3 | solo en 60 min (opcional) |
+| 13 | `repositorio` | El repositorio | 3 | 3 | |
+| 14 | `impacto` | La pregunta de cambio | 1 | 2 | |
+| 15 | `metodo` | Método | 1 | 1 | |
+| 16 | `identidad` | Identidad del fixture | 1 | 2 | |
+| 17 | `ast` | Recolección acotada con AST | 1 | 2 | |
+| 18 | `ubicaciones` | Ubicaciones candidatas | 1 | 2 | |
+| 19 | `medicion` | Medición del contexto | 1 | 2 | |
+| 20 | `estados` | Estados y límites | 1 | 2 | |
+| 21 | `demostracion` | Modelo local en vivo | 2 | 4 | requiere Ollama y un modelo instalados |
+| 22 | `cierre` | Cierre y material | 1 | 2 | |
+| | | **Total** | **30** | **60** | 17 capítulos en 30 min; 22 en 60 min |
 
 ### Qué decir en cada capítulo
 
@@ -211,6 +212,7 @@ Una línea por capítulo, coherente con el texto en pantalla. Las reglas que no 
 | `puntaje` | «El puntaje sale de grados por dimensión, puntos por grado y pesos; podemos reproducir la cuenta completa de dos modelos.» |
 | `elegir` | «Con estimados y mediciones por separado ya se puede elegir: recomendaciones por caso de uso y un plan para tareas de código.» |
 | `lanzamiento` | «Estos son los agentes de código detectados en este equipo. El lanzamiento no se ejecuta en esta presentación.» |
+| `gemma` | «Un solo modelo local, varios sentidos: texto, imagen, llamadas a herramientas y razonamiento, medidos en este equipo en una corrida de humo, no en un benchmark. El audio figura como capacidad declarada, pero no se probó. El modelo describió la captura con errores («validación de axiomas», `valida_fixture`): validez estructural no es veracidad. Con tools, el modelo propone y el código ejecuta.» |
 | `agentlab` | «Un modelo local no ve un repositorio. Agent Lab le da contexto con búsqueda de texto, búsqueda estructural y un grafo de código. En este equipo ast-grep no está instalado, así que la búsqueda estructural figura como no disponible; es intencional y no se instala nada ahora.» |
 | `trabajador` | «Contexto de solo lectura, un modelo local y una respuesta verificable en su forma, no en su verdad. Se muestra registrado; no se ejecuta en vivo.» |
 | `repositorio` | «Transformers no es un solo modelo, es el punto de integración Python de familias completas; estas cifras salen de un perfil determinista con `ast`.» |
@@ -370,24 +372,25 @@ Con el selector en «30 min» (17 capítulos, sin los opcionales). Los minutos s
 
 ## Secuencia completa de charla — 60 minutos
 
-Con el selector en «60 min» (21 capítulos): se añaden los cuatro capítulos opcionales y se amplían los demás. Los capítulos opcionales se pueden omitir sin perder el hilo; si falta tiempo, vuelva al modo de 30 minutos.
+Con el selector en «60 min» (22 capítulos): se añaden los cinco capítulos opcionales y se amplían los demás. Los capítulos opcionales se pueden omitir sin perder el hilo; si falta tiempo, vuelva al modo de 30 minutos. Para dejar sitio a Gemma 4 se recortaron 4 minutos en este modo: `medir` (5 a 4), `repositorio` (4 a 3) y `demostracion` (6 a 4); el modo de 30 minutos no cambia.
 
 | Minutos | Bloque | Capítulos | Objetivo |
 |---|---|---|---|
 | 0–1 | Apertura | `portada` | Presentar la pregunta de la charla. |
-| 1–13 | Modelos locales en esta máquina | `maquina`, `estimar`, `medir` | Equipo, estimación y las cinco mediciones registradas. |
-| 13–16 | Opcional: variación | `variacion` | Cuánto varían corridas del mismo modelo y qué cambia cada preset. |
-| 16–20 | Estimado frente a medido | `contraste` | Velocidad acertada, memoria y swap no vistos por el estimado. |
-| 20–23 | Opcional: puntaje | `puntaje` | Cómo los grados y los pesos se convierten en el puntaje (53 y 81). |
-| 23–26 | Elegir | `elegir` | Recomendaciones y plan de tareas para código. |
-| 26–28 | Opcional: agentes | `lanzamiento` | Agentes de código detectados; el lanzamiento no se ejecuta en esta presentación. |
-| 28–32 | De modelos a repositorios | `agentlab` | Búsqueda de texto, estructural y grafo con el fixture pequeño. |
-| 32–35 | Opcional: trabajador | `trabajador` | Cómo se junta todo en una tarea acotada, mostrada como registro. |
-| 35–42 | El caso Transformers | `repositorio`, `impacto`, `metodo` | Escala, pregunta y método. |
-| 42–52 | Evidencia paso a paso | `identidad`, `ast`, `ubicaciones`, `medicion`, `estados` | Cada etapa con más tiempo para el código y la terminal registrada. |
-| 52–58 | Modelo local en vivo | `demostracion` | Corrida con Ollama aislado y modelo ya instalado, con tiempo para preguntas. |
+| 1–12 | Modelos locales en esta máquina | `maquina`, `estimar`, `medir` | Equipo, estimación y las cinco mediciones registradas. |
+| 12–15 | Opcional: variación | `variacion` | Cuánto varían corridas del mismo modelo y qué cambia cada preset. |
+| 15–19 | Estimado frente a medido | `contraste` | Velocidad acertada, memoria y swap no vistos por el estimado. |
+| 19–22 | Opcional: puntaje | `puntaje` | Cómo los grados y los pesos se convierten en el puntaje (53 y 81). |
+| 22–25 | Elegir | `elegir` | Recomendaciones y plan de tareas para código. |
+| 25–27 | Opcional: agentes | `lanzamiento` | Agentes de código detectados; el lanzamiento no se ejecuta en esta presentación. |
+| 27–31 | Opcional: Gemma 4 | `gemma` | Qué hace un modelo multimodal local: texto, imagen, tools y thinking en una corrida de humo; audio declarado, no probado. |
+| 31–35 | De modelos a repositorios | `agentlab` | Búsqueda de texto, estructural y grafo con el fixture pequeño. |
+| 35–38 | Opcional: trabajador | `trabajador` | Cómo se junta todo en una tarea acotada, mostrada como registro. |
+| 38–44 | El caso Transformers | `repositorio`, `impacto`, `metodo` | Escala, pregunta y método. |
+| 44–54 | Evidencia paso a paso | `identidad`, `ast`, `ubicaciones`, `medicion`, `estados` | Cada etapa con más tiempo para el código y la terminal registrada. |
+| 54–58 | Modelo local en vivo | `demostracion` | Corrida con Ollama aislado y modelo ya instalado; si falta tiempo, use el respaldo y deje las preguntas para el cierre. |
 | 58–60 | Cierre | `cierre` | Resumen y materiales. |
-| 0–60 | **Total** | **60** minutos | 21 capítulos |
+| 0–60 | **Total** | **60** minutos | 22 capítulos |
 
 ## Narración por etapa
 

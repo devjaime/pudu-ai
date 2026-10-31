@@ -144,6 +144,12 @@ JOURNEY_CODE_SPEC = (
     {"id": "code-graph", "title": "El visitante AST que crea las aristas de llamadas",
      "language": "python", "path": "python/pudu_agent/graph.py", "function": "visit_Call", "nested": True,
      "start": None, "end": None},
+    {"id": "gemma-probe-payload", "title": "Qué se envía al modelo local: imagen, tools y thinking",
+     "language": "python", "path": "python/pudu_agent/gemma4_smoke.py", "function": "_payload",
+     "start": None, "end": None},
+    {"id": "gemma-tokens-per-second", "title": "Velocidad de generación a partir de los contadores de Ollama",
+     "language": "python", "path": "python/pudu_agent/gemma4_smoke.py", "function": "tokens_per_second",
+     "start": None, "end": None},
 )
 
 

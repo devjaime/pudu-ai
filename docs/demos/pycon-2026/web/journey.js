@@ -1912,7 +1912,7 @@ function workerVisual(host, visual, animate) {
 
 // ---------------------------------------------------------------- recorded playback (steps 4 to 8)
 
-const journeyData = { profile: null, report: null, snapshot: null, snippets: new Map(), transcripts: null };
+const journeyData = { profile: null, report: null, snapshot: null, smoke: null, snippets: new Map(), transcripts: null };
 
 function astVisual(host, animate) {
   const frame = el("div", "visual-frame");
@@ -2005,6 +2005,42 @@ function stagesVisual(host, visual, animate) {
   host.replaceChildren(frame);
 }
 
+function visionVisual(host, visual) {
+  const frame = el("div", "visual-frame");
+  frame.append(el("p", "visual-title", visual.title));
+  const body = el("div", "vision-body");
+  const figure = el("figure", "vision-figure");
+  const image = doc.createElement("img");
+  image.className = "vision-thumb";
+  image.src = visual.src;
+  image.alt = visual.alt;
+  image.width = visual.width;
+  image.height = visual.height;
+  image.decoding = "async";
+  image.addEventListener("error", () => {
+    image.hidden = true;
+    figure.append(el("p", "notice error", "No se pudo cargar la captura de la corrida de humo."));
+  });
+  figure.append(image, el("figcaption", "vision-caption", "Entrada de la prueba de imagen"));
+  const callout = el("aside", "vision-callout");
+  callout.append(el("h4", "", "Lo que inventó"));
+  if (visual.slips.length) {
+    const list = el("ul", "vision-slips");
+    for (const slip of visual.slips) {
+      const item = el("li", "vision-slip");
+      item.append(el("span", "vision-claim", `«${slip.claim}»`), el("span", "vision-truth", slip.truth));
+      list.append(item);
+    }
+    callout.append(list);
+  } else {
+    callout.append(el("p", "muted", "La respuesta registrada no contiene los errores señalados."));
+  }
+  body.append(figure, callout);
+  frame.append(body);
+  if (visual.caption) frame.append(el("p", "visual-caption", visual.caption));
+  host.replaceChildren(frame);
+}
+
 function renderVisual(host, visual, animate) {
   host.hidden = !visual;
   if (!visual) { host.replaceChildren(); return; }
@@ -2017,6 +2053,7 @@ function renderVisual(host, visual, animate) {
   else if (visual.type === "cards") cardsVisual(host, visual);
   else if (visual.type === "graph") graphVisual(host, visual, animate);
   else if (visual.type === "worker") workerVisual(host, visual, animate);
+  else if (visual.type === "vision") visionVisual(host, visual);
 }
 
 function conceptCard(concept) {
@@ -2272,8 +2309,8 @@ function createStepPlayer(chapterIndex, transcript, rootEl, specs = null) {
 
 function buildSteps(data) {
   const caseSteps = data.report && data.profile ? buildTranscripts(data.report, data.profile) : null;
-  const puduSteps = data.snapshot ? buildPuduTranscripts(data.snapshot, data.profile) : null;
-  const specs = data.snapshot ? buildSceneSpecs(data.snapshot) : null;
+  const puduSteps = data.snapshot ? buildPuduTranscripts(data.snapshot, data.profile, data.smoke) : null;
+  const specs = data.snapshot ? buildSceneSpecs(data.snapshot, data.smoke) : null;
   const transcripts = { ...(caseSteps || {}), ...(puduSteps || {}) };
   journeyData.transcripts = transcripts;
   CHAPTERS.forEach((chapter, chapterIndex) => {
@@ -2281,7 +2318,10 @@ function buildSteps(data) {
     if (!rootEl) return;
     const transcript = transcripts[chapter.id];
     if (!transcript) {
-      rootEl.replaceChildren(el("p", "notice error", "No se pudo cargar el informe, el perfil o los datos locales; esta reproducción no está disponible."));
+      const message = chapter.id === "gemma"
+        ? "No se pudo cargar la evidencia de la corrida de humo de Gemma 4; esta reproducción no está disponible."
+        : "No se pudo cargar el informe, el perfil o los datos locales; esta reproducción no está disponible.";
+      rootEl.replaceChildren(el("p", "notice error", message));
       return;
     }
     const player = createStepPlayer(chapterIndex, transcript, rootEl, specs);
@@ -2328,6 +2368,7 @@ async function boot() {
   const reportRequest = getJson("/api/presentation/report.json");
   const codeRequest = getJson("/api/journey/code");
   const snapshotRequest = getJson("/api/presentation/pudu-ai-snapshot.json");
+  const smokeRequest = getJson("/api/presentation/gemma4-e4b-smoke.json");
   setupRepository(profileRequest);
 
   const initial = parseHash(location.hash);
@@ -2341,10 +2382,11 @@ async function boot() {
     : { chapter: 0, beat: 0 };
   show(first, { scrollTo: anchor });
 
-  const [profile, report, code, snapshot] = await Promise.allSettled([profileRequest, reportRequest, codeRequest, snapshotRequest]);
+  const [profile, report, code, snapshot, smoke] = await Promise.allSettled([profileRequest, reportRequest, codeRequest, snapshotRequest, smokeRequest]);
   journeyData.profile = profile.status === "fulfilled" ? profile.value : null;
   journeyData.report = report.status === "fulfilled" ? report.value : null;
   journeyData.snapshot = snapshot.status === "fulfilled" && snapshot.value?.schema === "pudu.talk-snapshot/v1" ? snapshot.value : null;
+  journeyData.smoke = smoke.status === "fulfilled" && smoke.value?.schema === "pudu.gemma4-smoke/v1" ? smoke.value : null;
   const snippets = code.status === "fulfilled" && Array.isArray(code.value?.snippets) ? code.value.snippets : [];
   for (const snippet of snippets) journeyData.snippets.set(snippet.id, snippet);
   buildSteps(journeyData);
