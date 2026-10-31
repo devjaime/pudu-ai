@@ -48,7 +48,7 @@ Add two optional chapters to the 60-minute talk mode of the PyCon journey web:
 ## Tasks
 
 - [x] GH-001 — Gemma 4 smoke evidence: `pudu_agent.gemma4_smoke` (stdlib only, loopback Ollama only) and the committed `docs/demos/pycon-2026/evidence/gemma4-e4b-smoke.json`, served through the presentation asset allowlist. Route: delegated writer.
-- [ ] GH-002 — Chapter "Gemma 4" (60-min, optional): a "senses" scene (text, image, tools, thinking into the memory volume; audio drawn as declared but not measured), plus example beats from the evidence JSON. Route: delegated writer.
+- [x] GH-002 — Chapter "Gemma 4" (60-min, optional): a "senses" scene (text, image, tools, thinking into the memory volume; audio drawn as declared but not measured), plus example beats from the evidence JSON. Route: delegated writer.
 - [ ] GH-003 — Chapter "Local + cloud" (60-min, optional): a routing scene showing a task, local triage and redaction, cloud escalation with redacted evidence only, and local verification. Labeled illustrative. Route: delegated writer.
 - [ ] GH-004 — Runbook and closing: minutes tables, "Qué decir", the 60-minute sequence, visual QA at desktop and mobile widths, and a fast-forward of `main`. Route: inline plus a browser check.
 
@@ -64,6 +64,8 @@ Add two optional chapters to the 60-minute talk mode of the PyCon journey web:
 - 2026-10-31: `gemma4:e4b` pulled and smoke-tested (see evidence above). Feature document created.
 - 2026-10-31: GH-001 done in `c132803` (route: delegated writer, writer trigger: 3+ non-trivial files). Evidence JSON `gemma4-e4b-smoke.json` (warm model, load 0.2-0.3 s): text 18.7 tok/s (4.4 s wall), vision 16.7 tok/s (12.5 s), tools 32.0 tok/s with a correct `search_code(pattern="def generate", path="src/transformers/generation")` call (1.6 s), thinking 19.1 tok/s (32.2 s, 2326 thinking chars). Served as `gemma4-e4b-smoke.json` and `gemma4-vision-input.png` through the presentation allowlist. Python suite 239 tests OK (1 skipped), node 50/50. The earlier 21.2 tok/s cold-load text number is not in the committed JSON.
 
+- 2026-10-31: GH-002 done in `2650f9a` (route: delegated writer, writer trigger: 2+ non-trivial files). Chapter `gemma` (60-min only, optional, 4 min) inserted between `lanzamiento` and `agentlab`: 22 chapters in 60 min, 17 in 30 min unchanged. 60-minute trims to keep the total at 60: `medir` 5 to 4, `repositorio` 4 to 3, `demostracion` 6 to 4. New `senses` scene (weights estimated as 7.5 x 0.65 = 4.88 GB, four measured input streams plus audio drawn as an outline labeled "declarado, no probado", declared context window against the installed models), a `vision` visual with the screenshot thumbnail and a "lo que inventó" callout (slips derived from the recorded answer, pinned by a test), and snippets `gemma-probe-payload` and `gemma-tokens-per-second`. RED first (node 14 failing, Python 7 failures and 8 errors), then GREEN: Python 240 tests OK (1 skipped), node 62/62. Runbook table, "Qué decir" and the 60-minute sequence updated. Note: a pycon_web process started before GH-001 returns 404 for `gemma4-e4b-smoke.json`; restart it to see the chapter.
+
 ## Next step
 
-GH-002.
+GH-003.
