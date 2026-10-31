@@ -1,0 +1,640 @@
+{
+  "agent_lab": {
+    "graph": {
+      "backend": "python-ast",
+      "calls_into_validate_user": [
+        {
+          "file": "auth.py",
+          "from": "authenticate",
+          "line": 7
+        },
+        {
+          "file": "auth.py",
+          "from": "check",
+          "line": 12
+        }
+      ],
+      "edge_count": 9,
+      "edge_kinds": {
+        "calls": 4,
+        "definitions": 5
+      },
+      "effort": {
+        "label": "LOW",
+        "origin": "DERIVED",
+        "score": 3
+      },
+      "node_count": 8,
+      "token_estimate": {
+        "origin": "ESTIMATED",
+        "value": 80
+      }
+    },
+    "search": {
+      "engine": "rg",
+      "intent": "TEXT",
+      "match_count": 4,
+      "matches": [
+        "auth.py:1",
+        "auth.py:7",
+        "auth.py:12",
+        "notes.txt:2"
+      ],
+      "query": "validate_user"
+    },
+    "structural_available": false
+  },
+  "agents_detected": [
+    "Antigravity",
+    "Hermes",
+    "OpenClaw",
+    "OpenCode"
+  ],
+  "benchmarks": [
+    {
+      "elapsed_seconds": 36.35,
+      "gen_tokens": 128,
+      "grades": {
+        "memory": "C",
+        "speed": "C",
+        "swap": "D"
+      },
+      "measured_on": "2026-09-07",
+      "model": "qwen3:8b",
+      "origin": "measured",
+      "peak_memory_gb": 14.34,
+      "peak_rss_gb": 4.94,
+      "peak_swap_gb": 2.78,
+      "pp_tps": 228.93,
+      "preset": "quick",
+      "prompt_tokens": 512,
+      "repetitions": 3,
+      "score": 53,
+      "tg_tps": 19.93
+    },
+    {
+      "elapsed_seconds": 34.74,
+      "gen_tokens": 128,
+      "grades": {
+        "memory": "C",
+        "speed": "C",
+        "swap": "D"
+      },
+      "measured_on": "2026-09-07",
+      "model": "qwen3:8b",
+      "origin": "measured",
+      "peak_memory_gb": 14.31,
+      "peak_rss_gb": 4.43,
+      "peak_swap_gb": 3.2,
+      "pp_tps": 229.47,
+      "preset": "quick",
+      "prompt_tokens": 512,
+      "repetitions": 3,
+      "score": 53,
+      "tg_tps": 20.25
+    },
+    {
+      "elapsed_seconds": 38.68,
+      "gen_tokens": 128,
+      "grades": {
+        "memory": "C",
+        "speed": "C",
+        "swap": "D"
+      },
+      "measured_on": "2026-09-07",
+      "model": "qwen3:8b",
+      "origin": "measured",
+      "peak_memory_gb": 13.77,
+      "peak_rss_gb": 4.94,
+      "peak_swap_gb": 2.91,
+      "pp_tps": 218.72,
+      "preset": "quick",
+      "prompt_tokens": 512,
+      "repetitions": 3,
+      "score": 53,
+      "tg_tps": 17.78
+    },
+    {
+      "elapsed_seconds": 6.68,
+      "gen_tokens": 128,
+      "grades": {
+        "memory": "B",
+        "speed": "S",
+        "swap": "D"
+      },
+      "measured_on": "2026-09-07",
+      "model": "gemma3:1b",
+      "origin": "measured",
+      "peak_memory_gb": 11.53,
+      "peak_rss_gb": 0.88,
+      "peak_swap_gb": 2.74,
+      "pp_tps": 2053.13,
+      "preset": "quick",
+      "prompt_tokens": 512,
+      "repetitions": 3,
+      "score": 81,
+      "tg_tps": 99.9
+    },
+    {
+      "elapsed_seconds": 5.21,
+      "gen_tokens": 128,
+      "grades": {
+        "memory": "B",
+        "speed": "S",
+        "swap": "D"
+      },
+      "measured_on": "2026-09-07",
+      "model": "gemma3:1b",
+      "origin": "measured",
+      "peak_memory_gb": 11.47,
+      "peak_rss_gb": 0.91,
+      "peak_swap_gb": 2.74,
+      "pp_tps": 2052.34,
+      "preset": "quick",
+      "prompt_tokens": 512,
+      "repetitions": 3,
+      "score": 81,
+      "tg_tps": 102.74
+    }
+  ],
+  "capture_conditions": {
+    "memory_available_gb": 5.8,
+    "memory_pressure": "Nominal",
+    "note": "These values describe the moment of capture, not a fixed property of the machine.",
+    "swap_used_gb": 3.05
+  },
+  "captured_on": "2026-10-31",
+  "estimate_vs_measured": [
+    {
+      "estimated": {
+        "grade": "S",
+        "required_gb": 0.65,
+        "tokens_per_second": 100
+      },
+      "measured": {
+        "grades": {
+          "memory": "B",
+          "speed": "S",
+          "swap": "D"
+        },
+        "peak_memory_gb": {
+          "max": 11.53,
+          "min": 11.47
+        },
+        "peak_rss_gb": {
+          "max": 0.91,
+          "min": 0.88
+        },
+        "peak_swap_gb": {
+          "max": 2.74,
+          "min": 2.74
+        },
+        "tg_tps": {
+          "max": 102.74,
+          "min": 99.9
+        }
+      },
+      "model": "gemma3:1b"
+    },
+    {
+      "estimated": {
+        "grade": "S",
+        "required_gb": 5.2,
+        "tokens_per_second": 19.2
+      },
+      "measured": {
+        "grades": {
+          "memory": "C",
+          "speed": "C",
+          "swap": "D"
+        },
+        "peak_memory_gb": {
+          "max": 14.34,
+          "min": 13.77
+        },
+        "peak_rss_gb": {
+          "max": 4.94,
+          "min": 4.43
+        },
+        "peak_swap_gb": {
+          "max": 3.2,
+          "min": 2.78
+        },
+        "tg_tps": {
+          "max": 20.25,
+          "min": 17.78
+        }
+      },
+      "model": "qwen3:8b"
+    }
+  ],
+  "formulas": {
+    "fit": {
+      "default_quantization": "Q4_K_M",
+      "grade_bands": [
+        {
+          "grade": "S",
+          "max_ratio": 0.35
+        },
+        {
+          "grade": "A",
+          "max_ratio": 0.5
+        },
+        {
+          "grade": "B",
+          "max_ratio": 0.7
+        },
+        {
+          "grade": "C",
+          "max_ratio": 0.9
+        },
+        {
+          "grade": "D",
+          "max_ratio": 1.15
+        },
+        {
+          "grade": "F",
+          "min_ratio_exclusive": 1.15
+        }
+      ],
+      "quantization_gb_per_billion": {
+        "F16": 2.0,
+        "Q2_K": 0.4,
+        "Q3_K_M": 0.5,
+        "Q4_K_M": 0.65,
+        "Q5_K_M": 0.8,
+        "Q6_K": 0.9,
+        "Q8_0": 1.1
+      },
+      "ratio": "required_gb / total_memory_gb",
+      "required_gb": "paramsBillions * quantization_gb_per_billion",
+      "tokens_per_second": {
+        "bandwidth_guess_apple_silicon": 100,
+        "bandwidth_guess_other": 40,
+        "expression": "max(minimum, bandwidth_guess / max(required_gb, required_gb_floor))",
+        "minimum": 4,
+        "none_for_grade_f": true,
+        "required_gb_floor": 1
+      }
+    },
+    "presets": {
+      "quick": {
+        "generation_tokens": 128,
+        "prompt_tokens": 512,
+        "repetitions": 3
+      },
+      "standard": {
+        "generation_tokens": 256,
+        "prompt_tokens": 2048,
+        "repetitions": 5
+      },
+      "stress": {
+        "generation_tokens": 512,
+        "prompt_tokens": 4096,
+        "repetitions": 10
+      }
+    },
+    "score": {
+      "dimensions": [
+        {
+          "dimension": "speed",
+          "input": "generationTokensPerSecond",
+          "thresholds": {
+            "A": 40,
+            "B": 25,
+            "C": 12,
+            "D": 5,
+            "F": 0,
+            "S": 60
+          },
+          "weight": 35
+        },
+        {
+          "dimension": "memory",
+          "input": "100 - (resources.peakMemoryGb / totalMemoryGb) * 100",
+          "thresholds": {
+            "A": 30,
+            "B": 15,
+            "C": 5,
+            "D": 0,
+            "F": -100,
+            "S": 50
+          },
+          "weight": 25
+        },
+        {
+          "dimension": "energy",
+          "input": "tps / watts",
+          "thresholds": {
+            "A": 2,
+            "B": 1.2,
+            "C": 0.6,
+            "D": 0.3,
+            "F": 0,
+            "S": 3
+          },
+          "weight": 20
+        },
+        {
+          "dimension": "thermal",
+          "input": "100 - resources.peakTemperatureC",
+          "thresholds": {
+            "A": 20,
+            "B": 10,
+            "C": 0,
+            "D": -10,
+            "F": -100,
+            "S": 30
+          },
+          "weight": 10
+        },
+        {
+          "dimension": "swap",
+          "input": "4 - resources.peakSwapGb",
+          "thresholds": {
+            "A": 3.75,
+            "B": 3,
+            "C": 2,
+            "D": 0,
+            "F": -100,
+            "S": 4
+          },
+          "weight": 10
+        }
+      ],
+      "grade_points": {
+        "A": 85,
+        "B": 70,
+        "C": 55,
+        "D": 40,
+        "F": 20,
+        "S": 100
+      },
+      "total": "sum(grade_points * weight / sum of measured weights), rounded"
+    },
+    "sources": {
+      "fit": "src/compatibility/local.ts",
+      "grade_points": "src/compatibility/grades.ts",
+      "presets": "src/benchmark/presets.ts",
+      "score": "src/benchmark/score.ts"
+    }
+  },
+  "machine": {
+    "arch": "arm64",
+    "cpu": {
+      "efficiencyCores": 6,
+      "logicalCores": 10,
+      "name": "Apple M4",
+      "performanceCores": 4,
+      "physicalCores": 10
+    },
+    "gpu": "Apple M4",
+    "machineModel": "Mac mini",
+    "memoryGb": 16.0,
+    "metal": true,
+    "os": "macos",
+    "osVersion": "26.3.1",
+    "unified": true
+  },
+  "method": {
+    "benchmark_run_during_capture": false,
+    "commands": [
+      "pudu-ai hardware --json --no-network",
+      "pudu-ai models --json --no-network",
+      "pudu-ai doctor --json --no-network",
+      "pudu-ai history --json --no-network",
+      "pudu-ai recommend --json --no-network",
+      "pudu-ai tasks --for code --json --no-network",
+      "ollama show <installed model tag>",
+      "pudu-ai repo search validate_user --repo tests/fixtures/repos/python-small --json",
+      "pudu-ai repo graph --repo <temporary copy of tests/fixtures/repos/python-small> --json"
+    ],
+    "note": "Read-only commands only; benchmark values were measured earlier and keep their own dates."
+  },
+  "models": [
+    {
+      "architecture": "gemma3",
+      "catalog_params_billions": 1,
+      "context_length": 32768,
+      "estimate": {
+        "est_tokens_per_second": 100,
+        "grade": "S",
+        "required_gb": 0.65,
+        "source": "estimated"
+      },
+      "measured": {
+        "latest": {
+          "grades": {
+            "memory": "B",
+            "speed": "S",
+            "swap": "D"
+          },
+          "score": 81
+        },
+        "measured_on": [
+          "2026-09-07"
+        ],
+        "peak_memory_gb": {
+          "max": 11.53,
+          "min": 11.47
+        },
+        "peak_rss_gb": {
+          "max": 0.91,
+          "min": 0.88
+        },
+        "peak_swap_gb": {
+          "max": 2.74,
+          "min": 2.74
+        },
+        "pp_tps": {
+          "max": 2053.13,
+          "min": 2052.34
+        },
+        "runs": 2,
+        "tg_tps": {
+          "max": 102.74,
+          "min": 99.9
+        }
+      },
+      "ollama_show": {
+        "status": "ok"
+      },
+      "parameters": "999.89M",
+      "quantization": "Q4_K_M",
+      "size_bytes": 815000000,
+      "tag": "gemma3:1b"
+    },
+    {
+      "architecture": "qwen35",
+      "catalog_params_billions": 4,
+      "context_length": 262144,
+      "estimate": {
+        "est_tokens_per_second": 38.5,
+        "grade": "S",
+        "required_gb": 2.6,
+        "source": "estimated"
+      },
+      "measured": null,
+      "ollama_show": {
+        "status": "ok"
+      },
+      "parameters": "4.7B",
+      "quantization": "Q4_K_M",
+      "size_bytes": 3400000000,
+      "tag": "qwen3.5:4b"
+    },
+    {
+      "architecture": "qwen3",
+      "catalog_params_billions": 8,
+      "context_length": 40960,
+      "estimate": {
+        "est_tokens_per_second": 19.2,
+        "grade": "S",
+        "required_gb": 5.2,
+        "source": "estimated"
+      },
+      "measured": {
+        "latest": {
+          "grades": {
+            "memory": "C",
+            "speed": "C",
+            "swap": "D"
+          },
+          "score": 53
+        },
+        "measured_on": [
+          "2026-09-07"
+        ],
+        "peak_memory_gb": {
+          "max": 14.34,
+          "min": 13.77
+        },
+        "peak_rss_gb": {
+          "max": 4.94,
+          "min": 4.43
+        },
+        "peak_swap_gb": {
+          "max": 3.2,
+          "min": 2.78
+        },
+        "pp_tps": {
+          "max": 229.47,
+          "min": 218.72
+        },
+        "runs": 3,
+        "tg_tps": {
+          "max": 20.25,
+          "min": 17.78
+        }
+      },
+      "ollama_show": {
+        "status": "ok"
+      },
+      "parameters": "8.2B",
+      "quantization": "Q4_K_M",
+      "size_bytes": 5200000000,
+      "tag": "qwen3:8b"
+    }
+  ],
+  "recommendations": [
+    {
+      "est_tokens_per_second": 11,
+      "grade": "B",
+      "model_id": "phi-4-14b",
+      "model_name": "Phi-4 14B",
+      "params_billions": 14,
+      "source": "estimated",
+      "use_case": "Coding"
+    },
+    {
+      "est_tokens_per_second": 12.8,
+      "grade": "A",
+      "model_id": "gemma3-12b",
+      "model_name": "Gemma 3 12B",
+      "params_billions": 12,
+      "source": "estimated",
+      "use_case": "General"
+    },
+    {
+      "est_tokens_per_second": 12.8,
+      "grade": "A",
+      "model_id": "gemma4-12b-it",
+      "model_name": "Gemma 4 12B IT",
+      "params_billions": 12,
+      "source": "estimated",
+      "use_case": "Reasoning"
+    },
+    {
+      "est_tokens_per_second": 100,
+      "grade": "S",
+      "model_id": "llama3.2-1b",
+      "model_name": "Llama 3.2 1B",
+      "params_billions": 1,
+      "source": "estimated",
+      "use_case": "Lightweight"
+    }
+  ],
+  "runtimes": {
+    "docker": {
+      "detected": true,
+      "version": null
+    },
+    "llama-bench": {
+      "detected": true,
+      "version": null
+    },
+    "llamacpp": {
+      "detected": true,
+      "version": null
+    },
+    "lmstudio": {
+      "detected": false,
+      "version": null
+    },
+    "mlx": {
+      "detected": false,
+      "version": null
+    },
+    "ollama": {
+      "detected": true,
+      "version": "0.40.13"
+    }
+  },
+  "schema": "pudu.talk-snapshot/v1",
+  "task_plans": {
+    "answers": {
+      "kinds": [
+        "code"
+      ],
+      "priority": "balanced",
+      "scope": "installed"
+    },
+    "plans": [
+      {
+        "grade": "S",
+        "installed": true,
+        "kinds": [
+          "code"
+        ],
+        "model": "qwen3:8b",
+        "origin": "measured",
+        "tasks": [
+          {
+            "harness_id": "H-CODE-REVIEW",
+            "id": "code-review",
+            "kind": "code",
+            "prompt": "In OpenCode: open a git diff and ask this model to list bugs, missing tests, and a 5-line summary. Do not apply patches unless you ask.",
+            "title": "Review a local diff"
+          },
+          {
+            "harness_id": "H-CODE-TESTS",
+            "id": "code-tests",
+            "kind": "code",
+            "prompt": "Pick one function. Ask the model for a single Vitest/Jest test that fails on the current bug. Do not generate extra files.",
+            "title": "Write one failing test"
+          }
+        ]
+      }
+    ]
+  }
+}
