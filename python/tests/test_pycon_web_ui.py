@@ -204,6 +204,42 @@ class JourneyShellTests(unittest.TestCase):
         self.assertIn(":focus-visible", css)
         self.assertNotRegex(css, r"https?://|@import|url\(\s*[\"']?(?!data:)")
 
+    def test_step_chapters_follow_the_journey_order_and_close_with_the_build_recap(self):
+        html = (WEB / "index.html").read_text(encoding="utf-8")
+        order = ["portada", "repositorio", "impacto", "metodo", "identidad", "ast", "ubicaciones", "medicion",
+                 "estados", "demostracion", "cierre"]
+        self.assertEqual(re.findall(r'<section class="chapter[^"]*"[^>]*data-chapter="([a-z]+)"', html), order)
+        for chapter in ("identidad", "ast", "ubicaciones", "medicion", "estados"):
+            with self.subTest(chapter=chapter):
+                self.assertRegex(html, rf'data-chapter="{chapter}"[\s\S]*?data-step-root="{chapter}"')
+        self.assertLess(html.index('data-chapter="estados"'), html.index('id="evidencia"'))
+        self.assertLess(html.index('id="evidencia"'), html.index('data-chapter="demostracion"'))
+        self.assertIn('id="demo-code-root"', html)
+        visible = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html)).casefold()
+        self.assertIn("automatizar la recolección trazable", visible)
+        self.assertIn("conclusiones quedan bajo control humano", visible)
+        self.assertIn("cómo se construyó", visible)
+        for module in ("transformers_evidence", "transformers_report", "transformers_repo_profile", "pycon_web"):
+            with self.subTest(module=module):
+                self.assertIn(module, html)
+        self.assertEqual(html.count('class="journey-dot"'), len(order))
+
+    def test_playback_labels_every_terminal_as_a_recorded_reproduction(self):
+        model = (WEB / "journey-model.mjs").read_text(encoding="utf-8")
+        script = (WEB / "journey.js").read_text(encoding="utf-8")
+        self.assertIn("Reproducción de una corrida registrada — no se ejecuta en vivo", model)
+        self.assertIn("DISCLAIMER", script)
+        self.assertIn("/api/journey/code", script)
+        self.assertIn("/api/presentation/report.json", script)
+        self.assertIn("buildTranscripts", script)
+        for needle in ('"ArrowRight"', '"ArrowLeft"', '"PageDown"', '"PageUp"', '"Home"', '"End"', 'case " "'):
+            with self.subTest(key=needle):
+                self.assertIn(needle, script)
+        css = (WEB / "journey.css").read_text(encoding="utf-8")
+        for selector in (".tui-screen", ".code-body", ".playbar", ".step-layout"):
+            with self.subTest(selector=selector):
+                self.assertIn(selector, css)
+
     def test_html_has_no_inline_styles_or_style_blocks(self):
         html = (WEB / "index.html").read_text(encoding="utf-8")
         self.assertNotRegex(html, r"\sstyle\s*=")

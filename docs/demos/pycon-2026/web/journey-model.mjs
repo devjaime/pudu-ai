@@ -1,11 +1,20 @@
 // Pure logic for the PyCon journey: formatting, deterministic layout, navigation and hash routing.
 // This module never touches the DOM, the network or randomness without a fixed seed.
 
+import { presentStage } from "./run-state.mjs";
+
+export const DISCLAIMER = "Reproducción de una corrida registrada — no se ejecuta en vivo";
+
 export const CHAPTERS = [
   { id: "portada", domId: "inicio", title: "Portada", short: "Portada", anchors: ["titulo"] },
   { id: "repositorio", domId: "repositorio", title: "El repositorio", short: "Repositorio", anchors: ["repository-title"] },
   { id: "impacto", domId: "impacto", title: "La pregunta de cambio", short: "Pregunta", anchors: ["impact-title"] },
-  { id: "metodo", domId: "metodo", title: "Método y registro", short: "Método", anchors: ["evidencia", "method-title"] },
+  { id: "metodo", domId: "metodo", title: "Método", short: "Método", anchors: ["method-title"] },
+  { id: "identidad", domId: "identidad", title: "Identidad del fixture", short: "Identidad", anchors: [] },
+  { id: "ast", domId: "recoleccion", title: "Recolección acotada con AST", short: "AST", anchors: [] },
+  { id: "ubicaciones", domId: "ubicaciones", title: "Ubicaciones candidatas", short: "Ubicaciones", anchors: [] },
+  { id: "medicion", domId: "medicion", title: "Medición del contexto", short: "Medición", anchors: [] },
+  { id: "estados", domId: "estados", title: "Estados y límites", short: "Límites", anchors: ["evidencia", "evidence-title"] },
   { id: "demostracion", domId: "demostracion", title: "Modelo local en vivo", short: "Modelo local", anchors: ["demo-title"] },
   { id: "cierre", domId: "artifacts", title: "Cierre y material", short: "Cierre", anchors: ["artifact-title"] },
 ];
@@ -283,4 +292,374 @@ export function parseHash(hash, chapters = CHAPTERS) {
   }
   const index = find(text);
   return index < 0 ? null : { chapter: index, beat: 0 };
+}
+
+// ---------------------------------------------------------------- code panel helpers
+
+export function dedent(code) {
+  const lines = String(code ?? "").replace(/\s+$/, "").split("\n");
+  const indents = lines.filter((line) => line.trim()).map((line) => /^[ \t]*/.exec(line)[0]);
+  if (!indents.length) return lines.join("\n");
+  let common = indents[0];
+  for (const indent of indents) {
+    let length = 0;
+    while (length < common.length && length < indent.length && common[length] === indent[length]) length += 1;
+    common = common.slice(0, length);
+  }
+  return lines.map((line) => (line.trim() ? line.slice(common.length) : "")).join("\n");
+}
+
+const PY_KEYWORDS = new Set(("and as assert async await break class continue def del elif else except finally for from global " +
+  "if import in is lambda nonlocal not or pass raise return try while with yield match case").split(" "));
+const PY_CONSTANTS = new Set(["True", "False", "None"]);
+const PY_BUILTINS = new Set(("len sorted list dict set tuple str int float bool isinstance any all min max sum range enumerate " +
+  "zip map filter print open round super type getattr hasattr").split(" "));
+
+function pushToken(tokens, type, text) {
+  if (!text) return;
+  const last = tokens[tokens.length - 1];
+  if (last && last.type === type && type !== "string") last.text += text;
+  else tokens.push({ type, text });
+}
+
+export function highlightPython(code) {
+  const result = [];
+  let triple = null;
+  for (const line of String(code ?? "").split("\n")) {
+    const tokens = [];
+    let index = 0;
+    let expectName = false;
+    if (triple) {
+      const end = line.indexOf(triple);
+      if (end < 0) {
+        pushToken(tokens, "string", line);
+        result.push(tokens);
+        continue;
+      }
+      pushToken(tokens, "string", line.slice(0, end + 3));
+      index = end + 3;
+      triple = null;
+    }
+    while (index < line.length) {
+      const char = line[index];
+      const rest = line.slice(index);
+      if (char === "#") {
+        pushToken(tokens, "comment", rest);
+        break;
+      }
+      const prefix = /^[rRbBuUfF]{1,2}(?=["'])/.exec(rest);
+      const quoteAt = prefix ? index + prefix[0].length : index;
+      if (prefix || char === '"' || char === "'") {
+        const quote = line[quoteAt];
+        const isTriple = line.startsWith(quote.repeat(3), quoteAt);
+        if (isTriple) {
+          const end = line.indexOf(quote.repeat(3), quoteAt + 3);
+          if (end < 0) {
+            pushToken(tokens, "string", line.slice(index));
+            triple = quote.repeat(3);
+            index = line.length;
+          } else {
+            pushToken(tokens, "string", line.slice(index, end + 3));
+            index = end + 3;
+          }
+          continue;
+        }
+        let cursor = quoteAt + 1;
+        while (cursor < line.length && line[cursor] !== quote) cursor += line[cursor] === "\\" ? 2 : 1;
+        pushToken(tokens, "string", line.slice(index, Math.min(cursor + 1, line.length)));
+        index = Math.min(cursor + 1, line.length);
+        continue;
+      }
+      const number = /^(?:0[xX][0-9a-fA-F_]+|\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?)/.exec(rest);
+      if (number && !/[A-Za-z_]/.test(line[index - 1] || "")) {
+        pushToken(tokens, "number", number[0]);
+        index += number[0].length;
+        continue;
+      }
+      const word = /^[A-Za-z_][A-Za-z0-9_]*/.exec(rest);
+      if (word) {
+        const text = word[0];
+        let type = "plain";
+        if (expectName) type = "def";
+        else if (PY_KEYWORDS.has(text)) type = "keyword";
+        else if (PY_CONSTANTS.has(text)) type = "const";
+        else if (PY_BUILTINS.has(text)) type = "builtin";
+        expectName = !expectName && (text === "def" || text === "class");
+        pushToken(tokens, type, text);
+        index += text.length;
+        continue;
+      }
+      if (!/\s/.test(char)) expectName = false;
+      pushToken(tokens, "plain", char);
+      index += 1;
+    }
+    result.push(tokens);
+  }
+  return result;
+}
+
+export function matchLines(lines, needles) {
+  if (!needles?.length) return [];
+  const matches = [];
+  lines.forEach((line, index) => {
+    if (needles.some((needle) => line.includes(needle))) matches.push(index);
+  });
+  return matches;
+}
+
+// ---------------------------------------------------------------- recorded playback (transcripts)
+
+const FIXTURE = '"$DEMO_ROOT/transformers"';
+const REPORT_JSON = "docs/demos/pycon-2026/evidence/report.json";
+
+function range(source) {
+  const end = source.line_end !== source.line_start ? `–${source.line_end}` : "";
+  return `${source.path}:${source.line_start}${end}`;
+}
+
+function beat(partial) {
+  return { command: null, lines: [], snippet: null, find: [], status: null, visual: null, ...partial };
+}
+
+const out = (text) => ({ kind: "out", text });
+const ok = (text) => ({ kind: "ok", text });
+const warn = (text) => ({ kind: "warn", text });
+const dim = (text) => ({ kind: "dim", text });
+
+export function buildTranscripts(report, profile) {
+  const repository = report.repository;
+  const totals = profile.totals;
+  const claim = (id) => report.claims.find((item) => item.id === id);
+  const sourcesOf = (id) => claim(id)?.sources || [];
+  const claimQuery = (id) => `jq -r '.claims[] | select(.id=="${id}") | .sources[] | "\\(.path):\\(.line_start)-\\(.line_end)"' ${REPORT_JSON}`;
+  const maxFiles = /max (\d+) files/.exec((report.collector_commands || []).join("\n"))?.[1] || "";
+  const models = profile.subpackages.find((item) => item.name === "models");
+  const reduction = report.context_reduction;
+  const subclasses = profile.focus.generation_mixin.direct_subclasses_in_src;
+  const stages = report.stages.map((stage) => ({ name: stage.name, ...presentStage(stage) }));
+  const stageLine = (stage) => `${stage.name.padEnd(30)} ${stage.status}`;
+
+  const identidad = {
+    id: "identidad",
+    title: "Identidad del fixture",
+    concept: {
+      title: "Identidad antes que análisis",
+      text: `Un resultado solo es atribuible a Transformers ${repository.tag} si el commit y la etiqueta coinciden. Por eso se verifica primero la identidad y el fixture se trata como de solo lectura.`,
+    },
+    snippets: ["fixture-identity"],
+    beats: [
+      beat({
+        command: `git -C ${FIXTURE} rev-parse --show-toplevel`,
+        lines: [out("$DEMO_ROOT/transformers")],
+        snippet: "fixture-identity", find: ["repository_root"],
+        status: { state: "ok", text: "raíz del repositorio confirmada" },
+        note: "El colector exige la raíz exacta del repositorio; no acepta subdirectorios.",
+      }),
+      beat({
+        command: `test "$(git -C ${FIXTURE} rev-parse HEAD)" = "${repository.revision}"`,
+        lines: [ok(`exit 0 · commit ${repository.revision}`)],
+        snippet: "fixture-identity", find: ["actual_revision", "EXPECTED_COMMIT"],
+        status: { state: "ok", text: "commit coincide con el fijado" },
+        note: "El commit completo identifica el árbol de archivos exacto que se analiza.",
+      }),
+      beat({
+        command: `test "$(git -C ${FIXTURE} describe --tags --exact-match HEAD)" = "${repository.tag}"`,
+        lines: [ok(`exit 0 · etiqueta ${repository.tag}`)],
+        snippet: "fixture-identity", find: ["tag", "EXPECTED_TAG"],
+        status: { state: "ok", text: "etiqueta coincide con la fijada" },
+        note: "La etiqueta hace legible el commit: es la versión que se nombra en la charla.",
+      }),
+      beat({
+        command: `test -z "$(git -C ${FIXTURE} status --porcelain)"`,
+        lines: [ok("exit 0 · árbol de trabajo sin cambios")],
+        snippet: "fixture-identity", find: [],
+        status: { state: "ok", text: "fixture sin modificaciones" },
+        note: "Esta comprobación vive en el runbook: confirma que el fixture de solo lectura no fue modificado.",
+      }),
+      beat({
+        lines: [stageLine(stages[0]) ].map((text) => ({ kind: "stage", text })),
+        snippet: "fixture-identity", find: ["raise ValueError"],
+        status: { state: "ok", text: `${stages[0].name} · ${stages[0].status}` },
+        note: "Si cualquiera de las comprobaciones falla, no se ejecuta el recolector ni se atribuyen resultados a la versión fijada.",
+      }),
+    ],
+  };
+
+  const ast = {
+    id: "ast",
+    title: "Recolección acotada con AST",
+    concept: {
+      title: "Búsqueda literal frente a AST",
+      text: "Una búsqueda literal encuentra texto: comentarios, cadenas y nombres parecidos. El AST entiende la estructura: solo reconoce una clase cuando su declaración nombra al mixin en las bases.",
+    },
+    snippets: ["python-files", "ast-parse"],
+    beats: [
+      beat({
+        command: `PYTHONPATH=python python3 -m pudu_agent.transformers_evidence ${FIXTURE} > /tmp/pycon-transformers-evidence.json`,
+        lines: [dim("colector determinista: valida identidad y luego recorre rutas concretas"),
+          ...(report.collector_commands || []).map((text) => out(`▸ ${text}`))],
+        snippet: "python-files", find: ["sorted", "MAX_FILES"],
+        status: { state: "run", text: "recolección en curso" },
+        note: "Cada orden del colector es explícita: rutas concretas y árboles de modelos y pruebas con límites.",
+      }),
+      beat({
+        lines: [warn(`models: ${formatInt(models.files)} archivos .py → se leen los primeros ${maxFiles}, ordenados por ruta`),
+          dim(`perfil completo: ${formatInt(totals.source_files)} archivos Python de producto`)],
+        snippet: "python-files", find: ["[:MAX_FILES]", "MAX_FILES"],
+        status: { state: "warn", text: "tope deliberado de archivos" },
+        note: "El tope vuelve la recolección repetible y barata, pero no garantiza cobertura completa: por eso los resultados se llaman candidatos.",
+      }),
+      beat({
+        lines: [out("ast.parse(texto) → árbol de sintaxis por archivo"),
+          ok(`perfil completo: ${formatInt(totals.parse_failures)} archivos con error de sintaxis`)],
+        snippet: "ast-parse", find: ["ast.parse", "except"],
+        status: { state: "ok", text: "análisis sintáctico sin ejecutar código" },
+        note: "Si un archivo no puede leerse o analizarse, la función devuelve None y se omite; el análisis nunca ejecuta código de Transformers.",
+        visual: { type: "ast-tree", revealed: 4 },
+      }),
+      beat({
+        lines: [dim("# búsqueda literal: coincide con comentarios, cadenas y nombres parecidos"),
+          dim("# AST: solo clases cuyas bases (ClassDef.bases) nombran GenerationMixin")],
+        snippet: "ast-parse", find: ["ast.parse"],
+        status: { state: "ok", text: "estructura en lugar de texto" },
+        note: "Ese es el motivo para usar AST: permite preguntar por definiciones y herencia, no por apariciones de texto.",
+        visual: { type: "ast-tree", revealed: 4 },
+      }),
+    ],
+  };
+
+  const claimsList = report.claims.map((item) => out(`${item.status.padEnd(10)} ${item.title}`));
+  const ubicaciones = {
+    id: "ubicaciones",
+    title: "Ubicaciones candidatas",
+    concept: {
+      title: "Candidatos, no certezas",
+      text: "Cada ubicación es un candidato trazable con ruta y líneas. Que una clase herede del mixin no prueba que el flujo de ejecución la use: el estado INFERRED lo deja explícito.",
+    },
+    snippets: ["targeted-scan", "inheritance-scan"],
+    beats: [
+      beat({
+        command: `jq -r '.claims[] | "\\(.status)\\t\\(.title)"' ${REPORT_JSON}`,
+        lines: claimsList,
+        snippet: "targeted-scan", find: ["paths = {"],
+        status: { state: "ok", text: "seis afirmaciones con estado explícito" },
+        note: "El informe separa lo confirmado, lo inferido y lo no resuelto; cada afirmación cita sus fuentes.",
+      }),
+      beat({
+        command: claimQuery("definition"),
+        lines: sourcesOf("definition").map((source) => ok(`${range(source)}  ${source.relationship}`)),
+        snippet: "targeted-scan", find: ["definition.append"],
+        status: { state: "ok", text: "definición CONFIRMED" },
+        note: "La definición se encuentra por nombre dentro del árbol: clase y método, con su rango de líneas.",
+      }),
+      beat({
+        command: claimQuery("pipeline"),
+        lines: sourcesOf("pipeline").map((source) => ok(`${range(source)}  ${source.relationship}`)),
+        snippet: "targeted-scan", find: ["caller.append", "child.func.attr"],
+        status: { state: "ok", text: "caller CONFIRMED" },
+        note: "El caller es una llamada léxica a generate dentro de la tubería de generación de texto.",
+      }),
+      beat({
+        command: claimQuery("configuration"),
+        lines: sourcesOf("configuration").map((source) => ok(`${range(source)}  ${source.relationship}`)),
+        snippet: "targeted-scan", find: ["configuration.append"],
+        status: { state: "ok", text: "configuración CONFIRMED" },
+        note: "La clase de configuración pública acompaña a generate: forma parte de la superficie a revisar.",
+      }),
+      beat({
+        command: claimQuery("inheritance"),
+        lines: [...sourcesOf("inheritance").map((source) => out(range(source))),
+          warn(`perfil completo: ${formatInt(subclasses)} subclases directas · evidencia acotada: ${sourcesOf("inheritance").length} candidatos`)],
+        snippet: "inheritance-scan", find: ["GenerationMixin", "MAX_RESULTS_PER_KIND"],
+        status: { state: "warn", text: "herencia INFERRED" },
+        note: "La evidencia es acotada a propósito: una muestra pequeña que una persona puede inspeccionar, no el universo completo.",
+      }),
+      beat({
+        command: claimQuery("tests"),
+        lines: sourcesOf("tests").map((source) => out(range(source))),
+        snippet: "inheritance-scan", find: [],
+        status: { state: "ok", text: "referencias de pruebas CONFIRMED" },
+        note: "Son llamadas léxicas a generate en pruebas; el colector no las ejecutó, solo las localizó.",
+      }),
+    ],
+  };
+
+  const medicion = {
+    id: "medicion",
+    title: "Medición del contexto",
+    concept: {
+      title: "Bytes, no tokens",
+      text: "La medición compara el tamaño en bytes de los metadatos con el de los archivos completos citados. Es una reducción de tamaño, no una medida de comprensión ni de tokens.",
+    },
+    snippets: ["context-measurement"],
+    beats: [
+      beat({
+        command: `PYTHONPATH=python python3 -m pudu_agent.transformers_report ${FIXTURE} --output-dir /tmp/pycon-transformers-report`,
+        lines: [ok("informe JSON y Markdown generados desde un único objeto de evidencia"),
+          out(`archivos citados: ${formatInt(reduction.cited_source_files)}`)],
+        snippet: "context-measurement", find: ["paths = sorted"],
+        status: { state: "run", text: "midiendo archivos citados" },
+        note: "Primero se reúnen las rutas únicas que cita la evidencia.",
+      }),
+      beat({
+        lines: [out(`metadatos de evidencia:     ${formatInt(reduction.evidence_metadata_bytes)} bytes`),
+          out(`archivos completos citados: ${formatInt(reduction.cited_source_file_bytes)} bytes`)],
+        snippet: "context-measurement", find: ["source_bytes +=", "compact_evidence"],
+        status: { state: "ok", text: "dos tamaños comparables" },
+        note: "Se suma el tamaño de cada archivo citado y se compara con el JSON compacto de la evidencia.",
+        visual: { type: "bytes", metadata: reduction.evidence_metadata_bytes, source: reduction.cited_source_file_bytes,
+          files: reduction.cited_source_files, percent: reduction.byte_reduction_percent },
+      }),
+      beat({
+        lines: [ok(`reducción: ${formatDecimal(reduction.byte_reduction_percent, 2)} %`),
+          warn("bytes, no tokens; no equivalencia semántica")],
+        snippet: "context-measurement", find: ["reduction"],
+        status: { state: "warn", text: "medición con salvedad explícita" },
+        note: "El número es real y determinista, pero solo describe tamaño: no afirma que los metadatos valgan lo mismo que el código.",
+        visual: { type: "bytes", metadata: reduction.evidence_metadata_bytes, source: reduction.cited_source_file_bytes,
+          files: reduction.cited_source_files, percent: reduction.byte_reduction_percent },
+      }),
+      beat({
+        command: `cmp /tmp/pycon-transformers-report/report.json ${REPORT_JSON}`,
+        lines: [ok("sin diferencias")],
+        snippet: "context-measurement", find: [],
+        status: { state: "ok", text: "informe reproducible byte a byte" },
+        note: "La misma entrada produce el mismo informe: la evidencia es reproducible, no una captura irrepetible.",
+      }),
+    ],
+  };
+
+  const stageBeats = stages.map((stage, index) => beat({
+    command: index === 0 ? `jq -r '.stages[] | "\\(.name)\\t\\(.status)"' ${REPORT_JSON}` : null,
+    lines: [{ kind: "stage", text: stageLine(stage) }],
+    snippet: "report-stages", find: [stage.name],
+    status: { state: stage.status === "NOT_RUN" ? "warn" : "ok", text: `${stage.label} · ${stage.status}` },
+    note: stage.status === "NOT_RUN"
+      ? "NOT_RUN no es un fallo: es la declaración explícita de lo que esta ejecución no hizo."
+      : "Cada etapa conserva su estado real; completar una etapa no equivale a verificar la siguiente.",
+    visual: { type: "stages", stages, revealed: index + 1 },
+  }));
+  const estados = {
+    id: "estados",
+    title: "Estados y límites",
+    concept: {
+      title: "Estados explícitos",
+      text: "El informe distingue VERIFIED, COMPLETED y NOT_RUN. Lo que no se ejecutó se declara; así nadie confunde un análisis estático con una prueba de comportamiento.",
+    },
+    snippets: ["report-stages"],
+    beats: [
+      ...stageBeats,
+      beat({
+        lines: [warn("pruebas de runtime y análisis de modelo: NOT_RUN"),
+          dim("El análisis estático no demuestra el impacto completo en tiempo de ejecución.")],
+        snippet: "report-stages", find: ["NOT_RUN"],
+        status: { state: "warn", text: "límites visibles" },
+        note: "El runtime sigue abierto: despacho dinámico, registros y extensiones nativas requieren pruebas y trazas adicionales.",
+        visual: { type: "stages", stages, revealed: stages.length },
+      }),
+    ],
+  };
+
+  for (const item of [identidad, ast, ubicaciones, medicion, estados]) item.disclaimer = DISCLAIMER;
+  return { identidad, ast, ubicaciones, medicion, estados };
 }

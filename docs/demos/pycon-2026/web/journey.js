@@ -4,8 +4,9 @@
 import {
   CHAPTERS, formatInt, formatDecimal, formatPercent, rampColor, displayName, layoutNodes, layoutHalo,
   pickLargestIndices, buildEdges, quadBezier, projectIso, compositionShares, histogramBars, tooltipRows,
-  navigate, parseHash, hashFor,
+  navigate, parseHash, hashFor, dedent, highlightPython, matchLines, buildTranscripts, DISCLAIMER,
 } from "/web/journey-model.mjs";
+import { presentStage } from "/web/run-state.mjs";
 
 const doc = document;
 const root = doc.documentElement;
@@ -54,23 +55,26 @@ function beatCounts() {
   return CHAPTERS.map((chapter) => Math.max(1, hooks[chapter.id]?.beats || 1));
 }
 
-function show(next, { scrollTo = null } = {}) {
+function show(next, { scrollTo = null, force = false } = {}) {
   const previous = state;
   const counts = beatCounts();
   state = next;
-  const chapterChanged = previous.chapter !== next.chapter;
+  const chapterChanged = force || previous.chapter !== next.chapter;
   chapterEls.forEach((node, index) => {
     const status = index === next.chapter ? "active" : index < next.chapter ? "before" : "after";
     node.dataset.state = status;
     node.inert = status !== "active";
   });
   if (chapterChanged) {
-    if (previous.chapter >= 0) hooks[CHAPTERS[previous.chapter].id]?.leave?.();
+    if (previous.chapter >= 0 && previous.chapter !== next.chapter) hooks[CHAPTERS[previous.chapter].id]?.leave?.();
     chapterEls[next.chapter].scrollTop = 0;
   }
   for (const link of doc.querySelectorAll("[data-nav]")) {
     const index = CHAPTERS.findIndex((chapter) => chapter.id === link.dataset.nav);
-    if (index === next.chapter) link.setAttribute("aria-current", "step");
+    if (index === next.chapter) {
+      link.setAttribute("aria-current", "step");
+      link.scrollIntoView({ block: "nearest", inline: "center" });
+    }
     else link.removeAttribute("aria-current");
     link.dataset.visited = String(index < next.chapter);
   }
@@ -83,7 +87,8 @@ function show(next, { scrollTo = null } = {}) {
     "--p", String((next.chapter + (next.beat + 1) / counts[next.chapter]) / total));
   const chapter = CHAPTERS[next.chapter];
   const beatText = counts[next.chapter] > 1 ? ` Paso ${next.beat + 1} de ${counts[next.chapter]}.` : "";
-  announcer.textContent = `${chapter.title}. Capítulo ${next.chapter + 1} de ${total}.${beatText}`;
+  const detail = hooks[chapter.id]?.describe?.(next.beat) || "";
+  announcer.textContent = `${chapter.title}. Capítulo ${next.chapter + 1} de ${total}.${beatText} ${detail}`.trim();
   try {
     history.replaceState(null, "", hashFor(chapter.id, next.beat));
   } catch {
@@ -928,9 +933,9 @@ motionQuery.addEventListener?.("change", (event) => {
 
 doc.addEventListener("visibilitychange", () => repo.scene3d?.setActive(repo.active && !doc.hidden));
 
-async function setupRepository() {
+async function setupRepository(profileRequest) {
   try {
-    const profile = await getJson("/api/presentation/repo-profile.json");
+    const profile = await profileRequest;
     if (profile.schema !== "pudu.transformers-repo-profile/v1" || !Array.isArray(profile.subpackages)) {
       throw new Error("perfil no reconocido");
     }
@@ -976,13 +981,436 @@ hooks.repositorio = {
   },
 };
 
+// ---------------------------------------------------------------- code panel (shared by the steps and the live chapter)
+
+function buildCodePanel() {
+  const root = el("section", "code-panel");
+  root.setAttribute("aria-label", "Código Python correspondiente");
+  const head = el("div", "code-head");
+  const pathLabel = el("span", "code-path", "—");
+  const rangeLabel = el("span", "code-range");
+  head.append(pathLabel, rangeLabel);
+  const body = el("div", "code-body");
+  body.tabIndex = 0;
+  body.setAttribute("role", "region");
+  body.setAttribute("aria-label", "Fragmento de código con las líneas relevantes resaltadas");
+  root.append(head, body);
+  let current = "";
+  let lineNodes = [];
+  return {
+    root,
+    show(snippet) {
+      if (!snippet) {
+        body.replaceChildren(el("p", "code-empty", "El fragmento de código no está disponible."));
+        pathLabel.textContent = "—";
+        rangeLabel.textContent = "";
+        current = "";
+        lineNodes = [];
+        return [];
+      }
+      if (current === snippet.id) return lineNodes.map((node) => node.dataset.text);
+      current = snippet.id;
+      const text = dedent(snippet.code);
+      const tokens = highlightPython(text);
+      body.replaceChildren();
+      lineNodes = tokens.map((lineTokens, index) => {
+        const row = el("div", "code-line");
+        row.dataset.text = text.split("\n")[index];
+        row.append(el("span", "ln", snippet.start_line + index));
+        const content = el("span", "lc");
+        for (const token of lineTokens) content.append(el("span", `tk-${token.type}`, token.text));
+        row.append(content);
+        body.append(row);
+        return row;
+      });
+      pathLabel.textContent = snippet.path;
+      rangeLabel.textContent = `líneas ${snippet.start_line}–${snippet.end_line}`;
+      body.scrollTop = 0;
+      return lineNodes.map((node) => node.dataset.text);
+    },
+    highlight(needles) {
+      const texts = lineNodes.map((node) => node.dataset.text);
+      const hits = new Set(matchLines(texts, needles));
+      lineNodes.forEach((node, index) => node.classList.toggle("hl", hits.has(index)));
+      const first = lineNodes[[...hits][0]];
+      if (first) {
+        const top = Math.max(0, first.offsetTop - body.clientHeight / 3);
+        body.scrollTo({ top, behavior: reduceMotion ? "auto" : "smooth" });
+      }
+      return hits.size;
+    },
+  };
+}
+
+// ---------------------------------------------------------------- recorded playback (steps 4 to 8)
+
+const journeyData = { profile: null, report: null, snippets: new Map(), transcripts: null };
+
+function astVisual(host, animate) {
+  const frame = el("div", "visual-frame");
+  frame.append(el("p", "visual-title", "Cómo Python representa una clase"));
+  const source = el("div", "visual-code");
+  for (const token of highlightPython("class ModeloDemo(GenerationMixin): ...")[0]) source.append(el("span", `tk-${token.type}`, token.text));
+  frame.append(source);
+  const svg = svgEl("svg", { viewBox: "0 0 520 250", role: "img", "aria-label": "Árbol sintáctico: Module contiene ClassDef; sus bases contienen el nombre GenerationMixin" });
+  const nodes = [
+    { id: "m", x: 260, y: 26, title: "Module", sub: "archivo" },
+    { id: "c", x: 260, y: 92, title: "ClassDef", sub: "name = ModeloDemo" },
+    { id: "b", x: 130, y: 160, title: "bases", sub: "lista" },
+    { id: "n", x: 130, y: 222, title: "Name", sub: "GenerationMixin", hit: true },
+    { id: "f", x: 390, y: 160, title: "body", sub: "lista" },
+    { id: "d", x: 390, y: 222, title: "Expr", sub: "..." },
+  ];
+  const links = [["m", "c"], ["c", "b"], ["c", "f"], ["b", "n"], ["f", "d"]];
+  const at = (id) => nodes.find((node) => node.id === id);
+  links.forEach(([from, to], index) => {
+    const a = at(from);
+    const b = at(to);
+    const line = svgEl("line", { x1: a.x, y1: a.y + 16, x2: b.x, y2: b.y - 16 });
+    line.setAttribute("class", "ast-link");
+    if (animate) line.style.animationDelay = `${index * 160}ms`;
+    svg.append(line);
+  });
+  nodes.forEach((node, index) => {
+    const group = svgEl("g");
+    group.setAttribute("class", node.hit ? "ast-node ast-hit" : "ast-node");
+    if (animate) group.style.animationDelay = `${index * 160 + 80}ms`;
+    group.append(svgEl("rect", { x: node.x - 78, y: node.y - 17, width: 156, height: 34, rx: 6 }));
+    group.append(svgEl("text", { x: node.x, y: node.y - 2, "text-anchor": "middle" }, node.title));
+    const sub = svgEl("text", { x: node.x, y: node.y + 11, "text-anchor": "middle" }, node.sub);
+    sub.setAttribute("class", "ast-sub");
+    group.append(sub);
+    svg.append(group);
+  });
+  frame.append(svg);
+  frame.append(el("p", "visual-caption", "Ejemplo ilustrativo: no es código de Transformers. El colector solo acepta la clase cuando las bases nombran GenerationMixin."));
+  host.replaceChildren(frame);
+}
+
+function bytesVisual(host, visual, animate) {
+  const frame = el("div", "visual-frame");
+  frame.append(el("p", "visual-title", `Bytes comparados en ${formatInt(visual.files)} archivos citados`));
+  const rows = [
+    { label: "Metadatos de evidencia", value: visual.metadata, share: Math.max(visual.metadata / visual.source, 0.012), cls: "bar-meta" },
+    { label: "Archivos completos citados", value: visual.source, share: 1, cls: "bar-full" },
+  ];
+  const fills = [];
+  for (const row of rows) {
+    const line = el("div", "bytes-row");
+    line.append(el("span", "bytes-label", row.label));
+    const track = el("div", "bytes-track");
+    const fill = el("span", `bytes-fill ${row.cls}`);
+    fill.style.width = animate && !reduceMotion ? "0%" : `${row.share * 100}%`;
+    fills.push([fill, row.share]);
+    track.append(fill);
+    const value = el("span", "bytes-value", formatInt(animate && !reduceMotion ? 0 : row.value));
+    line.append(track, value);
+    if (animate) countUp(value, row.value, 1200);
+    frame.append(line);
+  }
+  frame.append(el("p", "bytes-percent", `${formatDecimal(visual.percent, 2)} % menos bytes`));
+  frame.append(el("p", "visual-caption", "bytes, no tokens; no equivalencia semántica"));
+  host.replaceChildren(frame);
+  if (animate && !reduceMotion) {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      for (const [fill, share] of fills) fill.style.width = `${share * 100}%`;
+    }));
+  }
+}
+
+function stagesVisual(host, visual, animate) {
+  const frame = el("div", "visual-frame");
+  frame.append(el("p", "visual-title", "Etapas del informe y su estado real"));
+  const flow = el("ol", "stage-flow");
+  visual.stages.forEach((stage, index) => {
+    const card = el("li", "stage-card");
+    const shown = index < visual.revealed;
+    if (!shown) card.classList.add("stage-pending");
+    else if (animate && index === visual.revealed - 1) card.classList.add("stage-new");
+    card.append(el("span", "stage-index", index + 1));
+    card.append(el("span", "stage-name", stage.name));
+    if (shown) card.append(el("span", `stage-state ${presentStage({ status: stage.status }).className}`, `${stage.label} · ${stage.status}`));
+    else card.append(el("span", "stage-wait", "pendiente"));
+    flow.append(card);
+  });
+  frame.append(flow);
+  host.replaceChildren(frame);
+}
+
+function renderVisual(host, visual, animate) {
+  host.hidden = !visual;
+  if (!visual) { host.replaceChildren(); return; }
+  if (visual.type === "ast-tree") astVisual(host, animate);
+  else if (visual.type === "bytes") bytesVisual(host, visual, animate);
+  else if (visual.type === "stages") stagesVisual(host, visual, animate);
+}
+
+function createStepPlayer(chapterIndex, transcript, rootEl) {
+  const chapterId = transcript.id;
+  rootEl.replaceChildren();
+  const layout = el("div", "step-layout");
+  const tui = el("section", "tui");
+  tui.setAttribute("aria-label", "Terminal simulada");
+  const bar = el("div", "tui-bar");
+  const dots = el("span", "tui-dots");
+  dots.setAttribute("aria-hidden", "true");
+  dots.append(el("i"), el("i"), el("i"));
+  bar.append(dots, el("span", "tui-title", "pudu · recorrido registrado"), el("span", "tui-badge", DISCLAIMER));
+  const screen = el("div", "tui-screen");
+  screen.tabIndex = 0;
+  screen.setAttribute("role", "region");
+  screen.setAttribute("aria-label", "Salida de la terminal simulada");
+  const statusBar = el("div", "tui-status");
+  const led = el("span", "tui-led");
+  led.setAttribute("aria-hidden", "true");
+  const statusText = el("span", "tui-status-text", "listo");
+  const stepLabel = el("span", "tui-step", "");
+  statusBar.append(led, statusText, stepLabel);
+  tui.append(bar, screen, statusBar);
+  const code = buildCodePanel();
+  layout.append(tui, code.root);
+
+  const below = el("div", "step-below");
+  const notes = el("div", "step-notes");
+  const note = el("p", "beat-note", "");
+  const concept = el("aside", "concept");
+  concept.append(el("h3", "", transcript.concept.title), el("p", "", transcript.concept.text));
+  notes.append(note, concept);
+  const visualHost = el("div", "step-visual");
+  visualHost.hidden = true;
+  below.append(notes, visualHost);
+
+  const playbar = el("div", "playbar");
+  playbar.setAttribute("role", "group");
+  playbar.setAttribute("aria-label", "Controles de la reproducción");
+  const restartButton = el("button", "button secondary compact", "↺ Reiniciar");
+  restartButton.type = "button";
+  restartButton.setAttribute("aria-label", "Reiniciar la reproducción desde el primer paso");
+  const playButton = el("button", "button primary compact", "▶ Reproducir");
+  playButton.type = "button";
+  playButton.setAttribute("aria-label", "Reproducir los pasos automáticamente");
+  const stepButton = el("button", "button secondary compact", "Siguiente paso →");
+  stepButton.type = "button";
+  stepButton.setAttribute("aria-label", "Avanzar al siguiente paso");
+  const pips = el("ol", "pips");
+  pips.setAttribute("aria-hidden", "true");
+  transcript.beats.forEach(() => pips.append(el("li")));
+  playbar.append(restartButton, playButton, stepButton, pips);
+  rootEl.append(layout, below, playbar);
+
+  const player = { index: 0, playing: false, busy: false, token: 0, timer: 0, advance: 0, visualKey: "" };
+  const last = transcript.beats.length - 1;
+
+  const wait = (ms, token) => new Promise((resolve) => {
+    player.timer = setTimeout(() => resolve(token === player.token), ms);
+  });
+
+  function scrollScreen() {
+    screen.scrollTop = screen.scrollHeight;
+  }
+
+  function lineNode(line) {
+    const node = el("div", `tui-line k-${line.kind}`);
+    if (line.kind === "stage") {
+      const status = /(VERIFIED|COMPLETED|NOT_RUN)\s*$/.exec(line.text)?.[1];
+      if (status) node.classList.add(presentStage({ status }).className);
+    }
+    node.textContent = line.text;
+    return node;
+  }
+
+  function commandNode(command) {
+    const node = el("div", "tui-line tui-cmd");
+    node.append(el("span", "tui-prompt", "$ "));
+    const text = el("span", "tui-text", command);
+    node.append(text);
+    return { node, text };
+  }
+
+  function appendBeatStatic(beat) {
+    if (beat.command) screen.append(commandNode(beat.command).node);
+    for (const line of beat.lines) screen.append(lineNode(line));
+  }
+
+  function setStatus(beat) {
+    const state = beat.status?.state || "ok";
+    led.className = `tui-led led-${state}`;
+    statusText.textContent = beat.status?.text || "listo";
+  }
+
+  function updateChrome() {
+    stepLabel.textContent = `Paso ${player.index + 1} de ${transcript.beats.length}`;
+    [...pips.children].forEach((pip, index) => {
+      pip.className = index < player.index ? "done" : index === player.index ? "current" : "";
+    });
+    playButton.textContent = player.playing ? "⏸ Pausar" : "▶ Reproducir";
+    playButton.setAttribute("aria-label", player.playing ? "Pausar la reproducción automática" : "Reproducir los pasos automáticamente");
+    playButton.setAttribute("aria-pressed", String(player.playing));
+    rootEl.dataset.playing = String(player.playing);
+  }
+
+  function applyBeatContext(beat, animate) {
+    const snippet = beat.snippet ? journeyData.snippets.get(beat.snippet) : null;
+    if (beat.snippet) {
+      code.show(snippet);
+      code.highlight(beat.find);
+    }
+    note.textContent = beat.note;
+    note.classList.remove("beat-note");
+    void note.offsetWidth;
+    note.classList.add("beat-note");
+    const key = beat.visual ? `${beat.visual.type}:${beat.visual.revealed ?? 0}` : "";
+    if (key !== player.visualKey) {
+      renderVisual(visualHost, beat.visual, animate);
+      player.visualKey = key;
+    }
+  }
+
+  function scheduleNext(token) {
+    if (!player.playing) return;
+    if (player.index >= last) {
+      player.playing = false;
+      updateChrome();
+      return;
+    }
+    clearTimeout(player.advance);
+    player.advance = setTimeout(() => {
+      if (token === player.token && player.playing) go({ type: "goto", chapter: chapterIndex, beat: player.index + 1 });
+    }, 2000);
+  }
+
+  async function animateBeat(beat, token) {
+    player.busy = true;
+    if (beat.command) {
+      const { node, text } = commandNode(beat.command);
+      text.textContent = "";
+      const cursor = el("span", "tui-cursor");
+      node.append(cursor);
+      screen.append(node);
+      const chunk = Math.max(1, Math.ceil(beat.command.length / 90));
+      const delay = clamp(1000 / beat.command.length, 7, 26);
+      for (let at = chunk; at < beat.command.length + chunk; at += chunk) {
+        text.textContent = beat.command.slice(0, at);
+        scrollScreen();
+        if (!(await wait(delay, token))) return;
+      }
+      cursor.remove();
+      if (!(await wait(260, token))) return;
+    }
+    for (const line of beat.lines) {
+      const node = lineNode(line);
+      node.classList.add("tui-in");
+      screen.append(node);
+      scrollScreen();
+      if (!(await wait(130, token))) return;
+    }
+    player.busy = false;
+    setStatus(beat);
+    scheduleNext(token);
+  }
+
+  player.setBeat = (index, { animate }) => {
+    player.token += 1;
+    player.busy = false;
+    clearTimeout(player.timer);
+    clearTimeout(player.advance);
+    const token = player.token;
+    player.index = clamp(index, 0, last);
+    const beat = transcript.beats[player.index];
+    screen.replaceChildren();
+    for (let i = 0; i < player.index; i += 1) appendBeatStatic(transcript.beats[i]);
+    const motion = animate && !reduceMotion;
+    applyBeatContext(beat, motion);
+    updateChrome();
+    if (!motion) {
+      appendBeatStatic(beat);
+      scrollScreen();
+      setStatus(beat);
+      scheduleNext(token);
+      return;
+    }
+    statusText.textContent = "ejecutando…";
+    led.className = "tui-led led-run";
+    animateBeat(beat, token);
+  };
+  player.pause = () => {
+    player.playing = false;
+    clearTimeout(player.advance);
+    updateChrome();
+  };
+  player.play = () => {
+    if (player.index >= last) {
+      go({ type: "goto", chapter: chapterIndex, beat: 0 });
+      player.setBeat(0, { animate: true });
+    }
+    player.playing = true;
+    updateChrome();
+    // A beat that is still typing schedules the next one itself when it finishes.
+    if (!player.busy) scheduleNext(player.token);
+  };
+  player.toggle = () => (player.playing ? player.pause() : player.play());
+  player.restart = () => {
+    go({ type: "goto", chapter: chapterIndex, beat: 0 });
+    player.setBeat(0, { animate: true });
+  };
+
+  restartButton.addEventListener("click", () => player.restart());
+  playButton.addEventListener("click", () => player.toggle());
+  stepButton.addEventListener("click", () => go({ type: "next" }));
+  player.describe = (index) => transcript.beats[clamp(index, 0, last)].note;
+  return player;
+}
+
+function buildSteps(data) {
+  const transcripts = data.report && data.profile ? buildTranscripts(data.report, data.profile) : null;
+  journeyData.transcripts = transcripts;
+  CHAPTERS.forEach((chapter, chapterIndex) => {
+    const rootEl = chapterEls[chapterIndex]?.querySelector("[data-step-root]");
+    if (!rootEl) return;
+    const transcript = transcripts?.[chapter.id];
+    if (!transcript) {
+      rootEl.replaceChildren(el("p", "notice error", "No se pudo cargar el informe o el perfil local; esta reproducción no está disponible."));
+      return;
+    }
+    const player = createStepPlayer(chapterIndex, transcript, rootEl);
+    hooks[chapter.id] = {
+      beats: transcript.beats.length,
+      enter(beat) { player.setBeat(beat, { animate: beat === 0 }); },
+      leave() { player.pause(); },
+      beat(beat) { player.setBeat(beat, { animate: beat === player.index + 1 }); },
+      toggle() { player.toggle(); },
+      describe(beat) { return player.describe(beat); },
+    };
+  });
+}
+
+function buildLiveCode() {
+  const hostNode = byId("demo-code-root");
+  if (!hostNode) return;
+  hostNode.replaceChildren();
+  hostNode.append(el("h3", "side-title", "Lo que valida el código antes de consultar al modelo"));
+  const panelView = buildCodePanel();
+  hostNode.append(panelView.root);
+  panelView.show(journeyData.snippets.get("ollama-fixture-guard") || null);
+  panelView.highlight(["repository != expected", "raise ValueError"]);
+  const concept = el("aside", "concept");
+  concept.append(el("h3", "", "Validez estructural ≠ veracidad"),
+    el("p", "", "Que la respuesta del modelo cumpla el formato esperado no significa que sea correcta. La validación comprueba la forma y la identidad del fixture; la corrección factual sigue necesitando revisión humana."));
+  hostNode.append(concept);
+}
+
 // ---------------------------------------------------------------- boot
 
-function boot() {
+async function boot() {
   if (chapterEls.some((node) => !node) || !prevButton || !nextButton || !counter || !progress || !announcer) return;
-  root.classList.add("journey-ready");
+  root.classList.add("journey-ready", "journey-booting");
   chapterEls.forEach((node) => { node.dataset.state = "after"; node.inert = true; });
-  setupRepository();
+  requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("journey-booting")));
+  const profileRequest = getJson("/api/presentation/repo-profile.json");
+  const reportRequest = getJson("/api/presentation/report.json");
+  const codeRequest = getJson("/api/journey/code");
+  setupRepository(profileRequest);
+
   const initial = parseHash(location.hash);
   const anchorId = location.hash.replace(/^#/, "");
   const anchor = initial && !anchorId.startsWith("cap-") ? byId(anchorId) : null;
@@ -991,6 +1419,17 @@ function boot() {
     ? navigate({ chapter: 0, beat: 0 }, { type: "goto", chapter: initial.chapter, beat: initial.beat }, beatCounts())
     : { chapter: 0, beat: 0 };
   show(first, { scrollTo: anchor });
+
+  const [profile, report, code] = await Promise.allSettled([profileRequest, reportRequest, codeRequest]);
+  journeyData.profile = profile.status === "fulfilled" ? profile.value : null;
+  journeyData.report = report.status === "fulfilled" ? report.value : null;
+  const snippets = code.status === "fulfilled" && Array.isArray(code.value?.snippets) ? code.value.snippets : [];
+  for (const snippet of snippets) journeyData.snippets.set(snippet.id, snippet);
+  buildSteps(journeyData);
+  buildLiveCode();
+  // A deep link to a step chapter was parsed before its beats existed: apply it again now.
+  const wanted = initial && initial.chapter === state.chapter ? initial.beat : state.beat;
+  show(navigate(state, { type: "goto", chapter: state.chapter, beat: wanted }, beatCounts()), { force: true });
 }
 
 boot();

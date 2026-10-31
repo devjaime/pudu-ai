@@ -21,18 +21,23 @@
         <li><a class="journey-dot" href="#repositorio" data-nav="repositorio"><span class="dot-num">2</span><span class="dot-title">Repositorio</span></a></li>
         <li><a class="journey-dot" href="#impacto" data-nav="impacto"><span class="dot-num">3</span><span class="dot-title">Pregunta</span></a></li>
         <li><a class="journey-dot" href="#metodo" data-nav="metodo"><span class="dot-num">4</span><span class="dot-title">Método</span></a></li>
-        <li><a class="journey-dot" href="#demostracion" data-nav="demostracion"><span class="dot-num">5</span><span class="dot-title">Modelo local</span></a></li>
-        <li><a class="journey-dot" href="#artifacts" data-nav="cierre"><span class="dot-num">6</span><span class="dot-title">Cierre</span></a></li>
+        <li><a class="journey-dot" href="#identidad" data-nav="identidad"><span class="dot-num">5</span><span class="dot-title">Identidad</span></a></li>
+        <li><a class="journey-dot" href="#recoleccion" data-nav="ast"><span class="dot-num">6</span><span class="dot-title">AST</span></a></li>
+        <li><a class="journey-dot" href="#ubicaciones" data-nav="ubicaciones"><span class="dot-num">7</span><span class="dot-title">Ubicaciones</span></a></li>
+        <li><a class="journey-dot" href="#medicion" data-nav="medicion"><span class="dot-num">8</span><span class="dot-title">Medición</span></a></li>
+        <li><a class="journey-dot" href="#estados" data-nav="estados"><span class="dot-num">9</span><span class="dot-title">Límites</span></a></li>
+        <li><a class="journey-dot" href="#demostracion" data-nav="demostracion"><span class="dot-num">10</span><span class="dot-title">Modelo local</span></a></li>
+        <li><a class="journey-dot" href="#artifacts" data-nav="cierre"><span class="dot-num">11</span><span class="dot-title">Cierre</span></a></li>
       </ol>
     </nav>
     <div class="journey-controls">
       <button id="journey-prev" class="icon-button" type="button" aria-label="Capítulo anterior"><span aria-hidden="true">←</span></button>
-      <span id="journey-counter" class="journey-counter">1 / 6</span>
+      <span id="journey-counter" class="journey-counter">1 / 11</span>
       <button id="journey-next" class="icon-button" type="button" aria-label="Capítulo siguiente"><span aria-hidden="true">→</span></button>
     </div>
     <span class="local-badge"><span aria-hidden="true"></span> Solo en este equipo</span>
   </header>
-  <div id="journey-progress" class="journey-progress" role="progressbar" aria-label="Avance de la presentación" aria-valuemin="1" aria-valuemax="6" aria-valuenow="1"><span class="journey-progress-fill"></span></div>
+  <div id="journey-progress" class="journey-progress" role="progressbar" aria-label="Avance de la presentación" aria-valuemin="1" aria-valuemax="11" aria-valuenow="1"><span class="journey-progress-fill"></span></div>
   <div id="journey-announcer" class="sr-only" role="status" aria-live="polite"></div>
   <main id="contenido" class="chapters" tabindex="-1">
     <section class="chapter cover" id="inicio" data-chapter="portada" aria-labelledby="titulo">
@@ -130,8 +135,53 @@
         <li><span class="step-no">06</span><div><h3>Verificación</h3><p>¿Qué evidencia adicional confirma o deja abierto el resultado?</p></div><span class="step-mark">Límites</span></li>
       </ol>
       <p class="method-foot">La amplitud aparente del repositorio no cambia la calidad de una afirmación: importan su fuente, su alcance y lo que todavía no se observó.</p>
+    </section>
+
+    <section class="chapter step-chapter" id="identidad" data-chapter="identidad" aria-labelledby="identidad-title">
+      <header class="chapter-head">
+        <p class="eyebrow">04 / Paso 1 · Identidad</p>
+        <h2 id="identidad-title">Identidad del fixture</h2>
+        <p class="chapter-lede">Antes de mirar código hay que saber exactamente qué se analiza: la raíz, el commit y la etiqueta del repositorio fijado.</p>
+      </header>
+      <div class="step-root" data-step-root="identidad"><p class="muted">Cargando el recorrido registrado…</p></div>
+    </section>
+
+    <section class="chapter step-chapter" id="recoleccion" data-chapter="ast" aria-labelledby="ast-title">
+      <header class="chapter-head">
+        <p class="eyebrow">05 / Paso 2 · Recolección</p>
+        <h2 id="ast-title">Recolección acotada con AST</h2>
+        <p class="chapter-lede">El colector lee archivos Python con <code>ast</code>, no con búsqueda literal, y limita cuántos archivos recorre.</p>
+      </header>
+      <div class="step-root" data-step-root="ast"><p class="muted">Cargando el recorrido registrado…</p></div>
+    </section>
+
+    <section class="chapter step-chapter" id="ubicaciones" data-chapter="ubicaciones" aria-labelledby="ubicaciones-title">
+      <header class="chapter-head">
+        <p class="eyebrow">06 / Paso 3 · Ubicaciones</p>
+        <h2 id="ubicaciones-title">Ubicaciones candidatas</h2>
+        <p class="chapter-lede">Definición, caller, configuración, herencia y pruebas: cada hallazgo es una ubicación con ruta y líneas.</p>
+      </header>
+      <div class="step-root" data-step-root="ubicaciones"><p class="muted">Cargando el recorrido registrado…</p></div>
+    </section>
+
+    <section class="chapter step-chapter" id="medicion" data-chapter="medicion" aria-labelledby="medicion-title">
+      <header class="chapter-head">
+        <p class="eyebrow">07 / Paso 4 · Medición</p>
+        <h2 id="medicion-title">Medición del contexto</h2>
+        <p class="chapter-lede">Cuánto material tendría que leer una persona o un modelo si recibiera los archivos completos frente a los metadatos citados.</p>
+      </header>
+      <div class="step-root" data-step-root="medicion"><p class="muted">Cargando el recorrido registrado…</p></div>
+    </section>
+
+    <section class="chapter step-chapter" id="estados" data-chapter="estados" aria-labelledby="estados-title">
+      <header class="chapter-head">
+        <p class="eyebrow">08 / Paso 5 · Estados y límites</p>
+        <h2 id="estados-title">Estados y límites</h2>
+        <p class="chapter-lede">Cada etapa del informe declara su estado real. Lo que no se ejecutó figura como <code>NOT_RUN</code>.</p>
+      </header>
+      <div class="step-root" data-step-root="estados"><p class="muted">Cargando el recorrido registrado…</p></div>
       <section class="evidence-block" id="evidencia" aria-labelledby="evidence-title">
-        <p class="eyebrow">04 / El registro determinista</p>
+        <p class="eyebrow">Registro determinista</p>
         <h2 id="evidence-title" class="sub-title">Primero, lo que el informe sí dice.</h2>
         <div id="report-state" class="notice" aria-live="polite">Cargando informe local…</div>
       <div id="report" class="report-grid" aria-live="polite"></div>
@@ -142,29 +192,35 @@
 
     <section class="chapter demo" id="demostracion" data-chapter="demostracion" aria-labelledby="demo-title">
       <header class="chapter-head">
-        <p class="eyebrow">05 / Análisis opcional</p>
+        <p class="eyebrow">09 / Análisis opcional</p>
         <h2 id="demo-title">Una corrida local,<br>con límites visibles.</h2>
         <p class="chapter-lede">La exploración estática ya está documentada. Si Ollama está disponible, puede solicitar una síntesis local de esa evidencia; el modelo no ejecuta código del repositorio.</p>
       </header>
-      <div class="preflight" id="preflight" aria-live="polite"><span class="spinner" aria-hidden="true"></span><span>Comprobando disponibilidad…</span></div>
-      <div class="run-controls">
-        <div class="field"><label for="model-select">Modelo instalado y verificado</label><select id="model-select" disabled><option value="">Actualice el inventario para elegir</option></select></div>
-        <button id="refresh-models" class="button secondary" type="button">Actualizar modelos</button>
-        <button id="run-button" class="button primary" type="button" disabled>Iniciar una corrida</button>
-        <button id="resume-run" class="button secondary" type="button" hidden>Continuar consultando la corrida activa</button>
+      <div class="demo-grid">
+        <div class="demo-live">
+        <div class="preflight" id="preflight" aria-live="polite"><span class="spinner" aria-hidden="true"></span><span>Comprobando disponibilidad…</span></div>
+        <div class="run-controls">
+          <div class="field"><label for="model-select">Modelo instalado y verificado</label><select id="model-select" disabled><option value="">Actualice el inventario para elegir</option></select></div>
+          <button id="refresh-models" class="button secondary" type="button">Actualizar modelos</button>
+          <button id="run-button" class="button primary" type="button" disabled>Iniciar una corrida</button>
+          <button id="resume-run" class="button secondary" type="button" hidden>Continuar consultando la corrida activa</button>
+        </div>
+        <div id="run-status" class="run-status" role="status" aria-live="polite">No hay una corrida activa.</div>
+        <div id="run-error" class="error-box" role="alert" hidden></div>
+        <ol id="run-events" class="event-list" aria-label="Progreso de la corrida"></ol>
+        <div id="run-result" class="run-result" hidden><div id="findings"></div></div>
+        <p class="truth-boundary"><strong>Validez estructural ≠ veracidad.</strong> Una respuesta aceptada como JSON puede estar equivocada. Esta interfaz muestra hallazgos proyectados y redactados; no verifica su exactitud factual ni la calidad del modelo.</p>
+        </div>
+        <aside class="demo-side" id="demo-code-root" aria-label="Código que valida el fixture antes de consultar al modelo"></aside>
       </div>
-      <div id="run-status" class="run-status" role="status" aria-live="polite">No hay una corrida activa.</div>
-      <div id="run-error" class="error-box" role="alert" hidden></div>
-      <ol id="run-events" class="event-list" aria-label="Progreso de la corrida"></ol>
-      <div id="run-result" class="run-result" hidden><div id="findings"></div></div>
-      <p class="truth-boundary"><strong>Validez estructural ≠ veracidad.</strong> Una respuesta aceptada como JSON puede estar equivocada. Esta interfaz muestra hallazgos proyectados y redactados; no verifica su exactitud factual ni la calidad del modelo.</p>
     </section>
 
     <section class="chapter artifacts" id="artifacts" data-chapter="cierre" aria-labelledby="artifact-title">
       <header class="chapter-head">
-        <p class="eyebrow">06 / Para continuar</p>
+        <p class="eyebrow">10 / Cierre</p>
         <h2 id="artifact-title">Material de la charla.</h2>
       </header>
+      <p class="takeaway">Automatizar la recolección trazable; las conclusiones quedan bajo control humano.</p>
       <ul class="artifact-links">
         <li><a href="/api/presentation/runbook.es.md">Runbook en español <span>↗</span></a></li>
         <li><a href="/api/presentation/report.md">Informe determinista <span>↗</span></a></li>
@@ -172,6 +228,16 @@
         <li><a href="/api/presentation/report.json">Informe JSON <span>↗</span></a></li>
       </ul>
       <div class="video-block"><h3>Recorrido grabado</h3><video id="demo-video" controls preload="metadata" aria-label="Video de demostración de Transformers"><source src="/api/presentation/video.mp4" type="video/mp4">Su navegador no puede reproducir este video.</video><p id="video-fallback" class="muted" role="status" hidden>El video no está disponible en este checkout. El runbook y los subtítulos siguen disponibles.</p></div>
+      <section class="build-recap" id="build-recap" aria-labelledby="recap-title">
+        <h3 id="recap-title">Cómo se construyó</h3>
+        <ul class="module-list">
+          <li><code>transformers_evidence</code><span>Valida la identidad del checkout y recolecta ubicaciones con AST, con límites deterministas.</span></li>
+          <li><code>transformers_report</code><span>Convierte la evidencia en un informe JSON y Markdown y mide los bytes de contexto.</span></li>
+          <li><code>transformers_repo_profile</code><span>Perfila todo el repositorio con <code>ast</code>: composición, complejidad e importaciones entre subpaquetes.</span></li>
+          <li><code>transformers_ollama_demo</code><span>Valida el fixture y pide la síntesis a un modelo local de Ollama.</span></li>
+          <li><code>pycon_web</code><span>Sirve esta interfaz con <code>http.server</code>, una lista cerrada de rutas y una política CSP estricta.</span></li>
+        </ul>
+      </section>
     </section>
   </main>
   <footer class="journey-footer">

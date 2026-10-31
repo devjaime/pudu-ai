@@ -192,3 +192,142 @@ test("profile numbers used by the journey match the committed report", () => {
   assert.equal(report.repository.tag, profile.repository.tag);
   assert.equal(report.repository.revision, profile.repository.revision);
 });
+
+// ---------------------------------------------------------------- PJ-004: playback model
+
+const STEP_IDS = ["identidad", "ast", "ubicaciones", "medicion", "estados"];
+
+test("the journey has the step chapters between the method and the live model", () => {
+  const ids = model.CHAPTERS.map((chapter) => chapter.id);
+  assert.deepEqual(ids, ["portada", "repositorio", "impacto", "metodo", ...STEP_IDS, "demostracion", "cierre"]);
+  assert.equal(model.parseHash("#evidencia", model.CHAPTERS).chapter, ids.indexOf("estados"));
+  assert.equal(model.parseHash("#artifacts", model.CHAPTERS).chapter, ids.indexOf("cierre"));
+});
+
+test("dedent removes the common indentation and keeps relative structure", () => {
+  assert.equal(model.dedent("    a\n      b\n\n    c\n"), "a\n  b\n\nc");
+  assert.equal(model.dedent("x\n  y"), "x\n  y");
+  assert.equal(model.dedent(""), "");
+  assert.equal(model.dedent("\t\ta\n\t\t\tb"), "a\n\tb");
+});
+
+test("python tokenizer classifies keywords, definitions, strings, comments and numbers", () => {
+  const lines = model.highlightPython('def scan(path, limit=600):  # bounded\n    return "a\\"b" if limit else None');
+  assert.equal(lines.length, 2);
+  const flat = (line) => line.map((token) => `${token.type}:${token.text}`);
+  assert.ok(flat(lines[0]).includes("keyword:def"));
+  assert.ok(flat(lines[0]).includes("def:scan"));
+  assert.ok(flat(lines[0]).includes("number:600"));
+  assert.ok(flat(lines[0]).includes("comment:# bounded"));
+  assert.ok(flat(lines[1]).includes("keyword:return"));
+  assert.ok(flat(lines[1]).includes('string:"a\\"b"'));
+  assert.ok(flat(lines[1]).includes("keyword:if"));
+  assert.ok(flat(lines[1]).includes("const:None"));
+  for (const line of lines) assert.equal(line.map((token) => token.text).join("").length > 0, true);
+  const triple = model.highlightPython('x = """a\nb # not a comment\nc""" + 1');
+  assert.equal(triple[1].length, 1);
+  assert.equal(triple[1][0].type, "string");
+  assert.ok(triple[2].some((token) => token.type === "number" && token.text === "1"));
+  const prefixed = model.highlightPython('f"{x}" + rb"y" + class_name');
+  assert.equal(prefixed[0][0].type, "string");
+  assert.equal(prefixed[0][0].text, 'f"{x}"');
+  assert.ok(prefixed[0].some((token) => token.type === "string" && token.text === 'rb"y"'));
+  assert.ok(prefixed[0].every((token) => token.text !== "class" || token.type === "keyword"));
+  const roundTrip = "class A(B):\n    x = [1, 2.5, 0x1F]  # c";
+  assert.equal(model.highlightPython(roundTrip).map((line) => line.map((token) => token.text).join("")).join("\n"), roundTrip);
+});
+
+test("matchLines finds the highlighted lines by substring", () => {
+  const lines = ["a = 1", "b = ast.parse(x)", "except SyntaxError:", "return None"];
+  assert.deepEqual(model.matchLines(lines, ["ast.parse", "except"]), [1, 2]);
+  assert.deepEqual(model.matchLines(lines, []), []);
+  assert.deepEqual(model.matchLines(lines, ["missing"]), []);
+});
+
+const collectText = (transcript) => [
+  transcript.title, transcript.concept.title, transcript.concept.text,
+  ...transcript.beats.flatMap((beat) => [beat.note, ...beat.lines.map((line) => line.text)]),
+].join("\n");
+
+const numberTokens = (text) => (text.match(/\d[\d.,]*/g) || []).map((token) => token.replace(/[.,]+$/, "").replace(/[.,]/g, ""));
+
+test("transcripts are built from the report and profile and are labeled as recorded playback", () => {
+  const transcripts = model.buildTranscripts(report, profile);
+  assert.deepEqual(Object.keys(transcripts), STEP_IDS);
+  assert.match(model.DISCLAIMER, /no se ejecuta en vivo/);
+  assert.equal(model.DISCLAIMER, "Reproducción de una corrida registrada — no se ejecuta en vivo");
+  const allowed = new Set([...numberTokens(JSON.stringify(report)), ...numberTokens(JSON.stringify(profile)), "0"]);
+  for (const id of STEP_IDS) {
+    const transcript = transcripts[id];
+    assert.equal(transcript.id, id);
+    assert.equal(transcript.disclaimer, model.DISCLAIMER);
+    assert.ok(transcript.beats.length >= 4, id);
+    assert.ok(transcript.snippets.length >= 1);
+    for (const beat of transcript.beats) {
+      assert.ok(Array.isArray(beat.lines));
+      assert.ok(typeof beat.note === "string" && beat.note.length > 10);
+      assert.ok(Array.isArray(beat.find));
+      if (beat.snippet) assert.ok(transcript.snippets.includes(beat.snippet), `${id}:${beat.snippet}`);
+      for (const line of beat.lines) assert.ok(["out", "ok", "warn", "dim", "stage"].includes(line.kind));
+    }
+    for (const token of numberTokens(collectText(transcript))) {
+      assert.ok(allowed.has(token), `${id}: number ${token} is not backed by the report or the profile`);
+    }
+  }
+});
+
+test("identity, locations and measurement transcripts carry the recorded values", () => {
+  const transcripts = model.buildTranscripts(report, profile);
+  const identity = collectText(transcripts.identidad) + JSON.stringify(transcripts.identidad.beats.map((beat) => beat.command));
+  assert.ok(identity.includes(report.repository.revision));
+  assert.ok(identity.includes(report.repository.tag));
+  assert.ok(identity.includes("rev-parse --show-toplevel"));
+  assert.ok(identity.includes("status --porcelain"));
+  assert.ok(identity.includes("VERIFIED"));
+  const locations = collectText(transcripts.ubicaciones);
+  assert.ok(locations.includes("src/transformers/generation/utils.py:495"));
+  assert.ok(locations.includes("src/transformers/pipelines/text_generation.py:394"));
+  assert.ok(locations.includes(String(profile.focus.generation_mixin.direct_subclasses_in_src)));
+  const inheritance = report.claims.find((claim) => claim.id === "inheritance").sources;
+  for (const source of inheritance) assert.ok(locations.includes(source.path), source.path);
+  const measurement = transcripts.medicion;
+  const text = collectText(measurement);
+  for (const needle of ["3.682", "816.502", "99,55", "13", "bytes, no tokens", "equivalencia semántica"]) {
+    assert.ok(text.includes(needle), needle);
+  }
+  const bytes = measurement.beats.find((beat) => beat.visual?.type === "bytes");
+  assert.deepEqual(
+    [bytes.visual.metadata, bytes.visual.source, bytes.visual.files, bytes.visual.percent],
+    [report.context_reduction.evidence_metadata_bytes, report.context_reduction.cited_source_file_bytes,
+      report.context_reduction.cited_source_files, report.context_reduction.byte_reduction_percent],
+  );
+});
+
+test("the stage transcript keeps NOT_RUN visible and reuses the stage labels", () => {
+  const states = model.buildTranscripts(report, profile).estados;
+  const text = collectText(states);
+  for (const stage of report.stages) assert.ok(text.includes(stage.name), stage.name);
+  assert.ok(text.includes("NOT_RUN"));
+  const pipeline = states.beats.filter((beat) => beat.visual?.type === "stages");
+  assert.ok(pipeline.length >= 5);
+  const last = pipeline[pipeline.length - 1].visual;
+  assert.deepEqual(last.stages.map((stage) => stage.name), report.stages.map((stage) => stage.name));
+  const notRun = last.stages.filter((stage) => stage.status === "NOT_RUN");
+  assert.deepEqual(notRun.map((stage) => stage.name), ["RUNTIME_TESTS", "MODEL_ANALYSIS"]);
+  for (const stage of notRun) {
+    assert.equal(stage.className, "stage-not-run");
+    assert.equal(stage.label, "No ejecutada");
+  }
+  assert.equal(pipeline[0].visual.revealed, 1);
+  assert.equal(last.revealed, report.stages.length);
+});
+
+test("transcript beats feed the navigation reducer as beat counts", () => {
+  const transcripts = model.buildTranscripts(report, profile);
+  const counts = model.CHAPTERS.map((chapter) => transcripts[chapter.id]?.beats.length ?? 1);
+  assert.equal(counts.length, model.CHAPTERS.length);
+  let state = { chapter: model.CHAPTERS.findIndex((chapter) => chapter.id === "identidad"), beat: 0 };
+  for (let step = 0; step < counts[state.chapter] - 1; step += 1) state = model.navigate(state, { type: "next" }, counts);
+  assert.equal(state.beat, counts[state.chapter] - 1);
+  assert.equal(model.navigate(state, { type: "next" }, counts).chapter, state.chapter + 1);
+});
