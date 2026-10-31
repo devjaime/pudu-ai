@@ -49,7 +49,7 @@ Turn the local PyCon demo web into a guided, animated case journey: first show h
 - [x] PJ-002 — Web API and assets: an allowlisted route for the repository profile, a code-snippet route extracted with `ast` from the analysis modules, vendored three.js plus its license, and CSP/allowlist updates. Route: delegated writer.
 - [x] PJ-003 — Journey shell and chapter 1: chapter navigation, the 3D repository graph built with three.js (subpackages as clusters, import edges, complexity encoded in size and color), animated statistics, and the 2D fallback. Route: delegated writer.
 - [x] PJ-004 — Step chapters: simulated TUI playback for identity, AST collection, locations, measurement, and limits; a synchronized code panel; animations; the live Ollama chapter; the closing chapter. Route: delegated writer.
-- [ ] PJ-006 — Talk data snapshot (`pudu_agent.talk_snapshot`): run fixed read-only pudu-ai commands (`hardware`, `models`, `doctor`, `history`, `recommend`, `tasks --for code`, all with `--json --no-network` via `npm run pudu-ai --`) plus `ollama show` for quantization. Redact `/Users/...`, `sha256-...`, `model.path`, and `runtime.command`. Write the deterministic `evidence/pudu-ai-snapshot.json` with honest capture and measurement dates. Extend `/api/journey/code` with text-anchored TypeScript snippets: the fit formula in `src/compatibility/local.ts`, the llama-bench invocation in `src/benchmark/engine.ts`, score weights in `src/benchmark/score.ts`, the presets, and the intent router. Route: delegated writer (after PJ-003/PJ-004 land).
+- [x] PJ-006 — Talk data snapshot (`pudu_agent.talk_snapshot`): run fixed read-only pudu-ai commands (`hardware`, `models`, `doctor`, `history`, `recommend`, `tasks --for code`, all with `--json --no-network` via `npm run pudu-ai --`) plus `ollama show` for quantization. Redact `/Users/...`, `sha256-...`, `model.path`, and `runtime.command`. Write the deterministic `evidence/pudu-ai-snapshot.json` with honest capture and measurement dates. Extend `/api/journey/code` with text-anchored TypeScript snippets: the fit formula in `src/compatibility/local.ts`, the llama-bench invocation in `src/benchmark/engine.ts`, score weights in `src/benchmark/score.ts`, the presets, and the intent router. Route: delegated writer (after PJ-003/PJ-004 land).
 - [ ] PJ-007 — pudu-ai chapters before the repository chapter:
   - Core: "IA local en su máquina" (hardware plus inventory); "Estimar antes de medir" (fit formula and grades); "Medir de verdad" (llama-bench, pp vs tg, 5 real runs, estimated vs measured); "Elegir un modelo para una tarea"; "De modelos a repositorios" (rg vs ast-grep vs graph, the intent router, the python-small fixture with 8 nodes and 9 edges, the worker).
   - A talk-length mode (30 min core vs 60 min with optional chapters): run-to-run variance and presets, scoring weights, detected agents, and a live `task run` on the isolated Ollama.
@@ -107,6 +107,14 @@ A delegated read-only mapping of the pudu-ai CLI and its existing data is in pro
 - Orchestrator spot check: Python suite OK (skipped=1); node 21 pass, 0 fail; no voseo found in `web/`. Reviewed the repository and ubicaciones screenshots.
   - Defect found: the "1.166.534" stat tile wraps onto two lines. Fix it in PJ-007.
 
+- PJ-006 (`319926f`, `e2332b4`), snapshot writer:
+  - TDD: RED was an ImportError, then 3 failures and 58 errors. GREEN is 32 snapshot tests plus 43 web tests; the full suite is 188 OK (skipped=1).
+  - The command allowlist is enforced (no benchmark, launch, or `--yes`). The snapshot `pudu.talk-snapshot/v1` was captured on 2026-10-31. It contains 5 measured runs dated 2026-09-07, estimates, recommendations, the task plan, the Agent Lab search and graph from a temporary fixture copy, and formulas parsed from the TypeScript sources.
+  - `/api/journey/code` now serves 17 snippets with a `language` field; 5 of them are TypeScript.
+  - Pinned test `test_sources_are_only_fixed_pudu_agent_modules` was deliberately widened to the exact new path set.
+- Orchestrator spot check: no `/Users`, `/private`, `/Volumes`, `sha256-`, or name strings in the snapshot. No attribution trailers in the commits. Suite OK (skipped=1).
+  - Note: 90 iCloud-dataless git objects were observed. Materialize them before the final push.
+
 ## pudu-ai mapping (2026-10-31)
 
 - Real measured history exists: 5 llama-bench quick runs (512/128/3) dated 2026-09-07 UTC.
@@ -123,4 +131,4 @@ A delegated read-only mapping of the pudu-ai CLI and its existing data is in pro
 
 ## Next step
 
-PJ-006 (snapshot writer), then PJ-007, then PJ-005.
+PJ-007 (frontend writer), then PJ-005.
