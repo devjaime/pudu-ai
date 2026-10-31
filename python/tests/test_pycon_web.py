@@ -146,6 +146,7 @@ class WebApiTests(unittest.TestCase):
             "docs/demos/pycon-2026/web/vendor/three.core.js": "export const CORE = true;",
             "docs/demos/pycon-2026/evidence/report.json": '{"schema":"pudu.report/v1"}',
             "docs/demos/pycon-2026/evidence/repo-profile.json": '{"schema":"pudu.transformers-repo-profile/v1"}',
+            "docs/demos/pycon-2026/evidence/pudu-ai-snapshot.json": '{"schema":"pudu.talk-snapshot/v1"}',
             "docs/demos/pycon-2026/evidence/report.md": "# Deterministic report\n",
             "docs/demos/pycon-2026/DEMO_RUNBOOK.es.md": "# Guía de demostración\n",
             "docs/demos/pycon-2026/transformers-demo.captions.es.vtt": "WEBVTT\n",
@@ -322,7 +323,8 @@ class WebApiTests(unittest.TestCase):
                       "/web/vendor/../app.js", "/web/vendor/three.module.min.js"):
             with self.subTest(route=route), self.assertRaises(HTTPError):
                 self.request(route)
-        routes = ("report.json", "report.md", "runbook.es.md", "captions.es.vtt", "video.mp4", "repo-profile.json")
+        routes = ("report.json", "report.md", "runbook.es.md", "captions.es.vtt", "video.mp4", "repo-profile.json",
+                  "pudu-ai-snapshot.json")
         for route in routes:
             with self.subTest(route=route):
                 response = self.request(f"/api/presentation/{route}")
@@ -339,6 +341,13 @@ class WebApiTests(unittest.TestCase):
         self.assertEqual(pycon_web.PRESENTATION_ASSETS["repo-profile.json"],
                          ("docs/demos/pycon-2026/evidence/repo-profile.json", "application/json", 512 * 1024))
 
+    def test_talk_snapshot_is_served_as_json_from_the_evidence_directory(self):
+        response = self.request("/api/presentation/pudu-ai-snapshot.json")
+        self.assertEqual(response.headers.get_content_type(), "application/json")
+        self.assertEqual(json.load(response)["schema"], "pudu.talk-snapshot/v1")
+        self.assertEqual(pycon_web.PRESENTATION_ASSETS["pudu-ai-snapshot.json"],
+                         ("docs/demos/pycon-2026/evidence/pudu-ai-snapshot.json", "application/json", 512 * 1024))
+
     def test_every_response_carries_the_strict_same_origin_csp_and_referrer_policy(self):
         expected = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
                     "media-src 'self'; connect-src 'self'; font-src 'self'; base-uri 'none'; "
@@ -346,7 +355,7 @@ class WebApiTests(unittest.TestCase):
         self.assertEqual(pycon_web.CONTENT_SECURITY_POLICY, expected)
         routes = ("/", "/web/app.js", "/web/vendor/three.module.js", "/api/preflight", "/api/models",
                   "/api/presentation/report.json", "/api/presentation/repo-profile.json",
-                  "/api/journey/code", f"/api/manifests/{self.manifest_id}")
+                  "/api/presentation/pudu-ai-snapshot.json", "/api/journey/code", f"/api/manifests/{self.manifest_id}")
         for route in routes:
             with self.subTest(route=route):
                 response = self.request(route)
@@ -373,7 +382,8 @@ class WebApiTests(unittest.TestCase):
         self.assertEqual([item["id"] for item in payload["snippets"]],
                          [spec["id"] for spec in pycon_web.JOURNEY_CODE_SPEC])
         for item in payload["snippets"]:
-            self.assertEqual(set(item), {"id", "title", "path", "start_line", "end_line", "code"})
+            self.assertEqual(set(item), {"id", "title", "path", "language", "start_line", "end_line", "code"})
+            self.assertIn(item["language"], {"python", "typescript"})
 
     def test_unknown_journey_routes_and_traversal_are_not_found(self):
         for route in ("/api/journey/other", "/api/journey/code/extra", "/api/journey/", "/api/journey/../code",
@@ -415,6 +425,38 @@ def beta():
 '''
 
 
+NESTED_MODULE = '''import ast
+
+
+class Visitor:
+    def other(self):
+        pass
+    def visit(self, node):
+        name = node
+        return name
+'''
+
+TS_SOURCE = '''import { x } from "y";
+
+export function alpha() {
+  const a = 1;
+  // start-here
+  const b = 2;
+  // end-here
+  return a + b;
+}
+// end-here (later)
+const same = 1; const same2 = 2;
+'''
+
+
+def _ts_spec(**changes):
+    spec = {"id": "ts-demo", "title": "Demo", "path": "demo.ts", "language": "typescript",
+            "start": "start-here", "end": "end-here"}
+    spec.update(changes)
+    return spec
+
+
 def _spec(**changes):
     spec = {"id": "demo", "title": "Demo", "path": "demo.py", "function": "alpha", "start": None, "end": None}
     spec.update(changes)
@@ -451,15 +493,65 @@ class JourneyCodeResolverTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "end anchor 'first = 1'"):
             pycon_web._resolve_snippet(_spec(start="middle", end="first = 1"), MODULE)
 
+    def test_nested_functions_resolve_only_when_the_spec_asks_for_them(self):
+        nested = _spec(function="visit", nested=True)
+        resolved = pycon_web._resolve_snippet(nested, NESTED_MODULE)
+        self.assertEqual((resolved["start_line"], resolved["end_line"]), (7, 9))
+        self.assertTrue(resolved["code"].startswith("    def visit(self"))
+        with self.assertRaisesRegex(ValueError, "function 'visit'"):
+            pycon_web._resolve_snippet(_spec(function="visit"), NESTED_MODULE)
+
     def test_oversized_payload_is_refused(self):
         with patch.object(pycon_web, "MAX_JOURNEY_CODE_BYTES", 64):
             with self.assertRaisesRegex(ValueError, "exceeds"):
                 pycon_web._journey_code_payload(pycon_web.PROJECT_ROOT)
 
 
+class TypeScriptAnchorResolverTests(unittest.TestCase):
+    def test_range_runs_from_the_first_start_line_through_the_first_end_line_inclusive(self):
+        resolved = pycon_web._resolve_snippet(_ts_spec(), TS_SOURCE)
+        self.assertEqual((resolved["start_line"], resolved["end_line"]), (5, 7))
+        self.assertEqual(resolved["code"], "  // start-here\n  const b = 2;\n  // end-here")
+
+    def test_start_and_end_may_be_the_same_line_and_end_skip_selects_a_later_match(self):
+        single = pycon_web._resolve_snippet(_ts_spec(start="const b", end="const b"), TS_SOURCE)
+        self.assertEqual((single["start_line"], single["end_line"]), (6, 6))
+        later = pycon_web._resolve_snippet(_ts_spec(end="end-here", end_skip=1), TS_SOURCE)
+        self.assertEqual((later["start_line"], later["end_line"]), (5, 10))
+
+    def test_end_anchor_is_only_searched_from_the_start_line(self):
+        with self.assertRaisesRegex(ValueError, "end anchor 'const a = 1'"):
+            pycon_web._resolve_snippet(_ts_spec(start="end-here", end="const a = 1"), TS_SOURCE)
+        after = pycon_web._resolve_snippet(_ts_spec(start="const b", end="return a"), TS_SOURCE)
+        self.assertEqual((after["start_line"], after["end_line"]), (6, 8))
+
+    def test_missing_anchors_raise_clear_errors(self):
+        with self.assertRaisesRegex(ValueError, "start anchor 'nowhere'"):
+            pycon_web._resolve_snippet(_ts_spec(start="nowhere"), TS_SOURCE)
+        with self.assertRaisesRegex(ValueError, "end anchor 'nowhere'"):
+            pycon_web._resolve_snippet(_ts_spec(end="nowhere"), TS_SOURCE)
+        with self.assertRaisesRegex(ValueError, "end anchor"):
+            pycon_web._resolve_snippet(_ts_spec(end_skip=5), TS_SOURCE)
+
+    def test_typescript_specs_need_both_anchors(self):
+        for changes in ({"start": None}, {"end": None}):
+            with self.subTest(changes=changes), self.assertRaisesRegex(ValueError, "anchor"):
+                pycon_web._resolve_snippet(_ts_spec(**changes), TS_SOURCE)
+
+
 class JourneyCodeSpecTests(unittest.TestCase):
-    EXPECTED_IDS = ["fixture-identity", "python-files", "ast-parse", "targeted-scan", "inheritance-scan",
-                    "context-measurement", "report-stages", "repo-profile-complexity", "ollama-fixture-guard"]
+    PYTHON_IDS = ["fixture-identity", "python-files", "ast-parse", "targeted-scan", "inheritance-scan",
+                  "context-measurement", "report-stages", "repo-profile-complexity", "ollama-fixture-guard"]
+    PUDU_IDS = ["fit-formula", "llama-bench-invocation", "bench-presets", "score-weights", "measured-origin",
+                "intent-router", "rg-search", "code-graph"]
+    EXPECTED_IDS = PYTHON_IDS + PUDU_IDS
+    ALLOWED_PATHS = {
+        "python/pudu_agent/transformers_evidence.py", "python/pudu_agent/transformers_report.py",
+        "python/pudu_agent/transformers_repo_profile.py", "python/pudu_agent/transformers_ollama_demo.py",
+        "python/pudu_agent/protocol.py", "python/pudu_agent/search.py", "python/pudu_agent/graph.py",
+        "src/compatibility/local.ts", "src/benchmark/engine.ts", "src/benchmark/presets.ts",
+        "src/benchmark/score.ts", "src/storage/benchmarks.ts",
+    }
 
     def setUp(self):
         self.payload = pycon_web._journey_code_payload(pycon_web.PROJECT_ROOT)
@@ -478,7 +570,18 @@ class JourneyCodeSpecTests(unittest.TestCase):
                 self.assertLessEqual(item["start_line"], item["end_line"])
                 self.assertEqual("\n".join(lines[item["start_line"] - 1:item["end_line"]]), item["code"])
                 self.assertFalse(item["path"].startswith("/"))
-                ast.parse(textwrap.dedent(item["code"]))
+                self.assertLessEqual(item["end_line"] - item["start_line"] + 1, 60)
+                if item["language"] == "python":
+                    ast.parse(textwrap.dedent(item["code"]))
+                else:
+                    self.assertTrue(item["path"].endswith(".ts"))
+
+    def test_languages_follow_the_file_type(self):
+        for item in self.snippets.values():
+            with self.subTest(snippet=item["id"]):
+                self.assertEqual(item["language"], "typescript" if item["path"].endswith(".ts") else "python")
+        self.assertEqual([item["language"] for item in self.snippets.values()],
+                         ["python"] * len(self.PYTHON_IDS) + ["typescript"] * 5 + ["python"] * 3)
 
     def test_snippets_show_the_code_the_chapters_describe(self):
         expectations = {
@@ -491,18 +594,30 @@ class JourneyCodeSpecTests(unittest.TestCase):
             "report-stages": ("def build_report", "FIXTURE_IDENTITY"),
             "repo-profile-complexity": ("def _function_complexity", "ast.BoolOp"),
             "ollama-fixture-guard": ("def _validate_fixture", "fixture identity mismatch"),
+            "fit-formula": ("quantFactor", "Q4_K_M: 0.65", "ratio <= 0.35", "bandwidthGuess"),
+            "llama-bench-invocation": ('commandExists("llama-bench")', "llama-bench not found", '"-m"', '"-o"',
+                                       "spawnTracked(bench, args"),
+            "bench-presets": ("PRESETS", "quick:", "standard:", "stress:"),
+            "score-weights": ("weight: 35", "weight: 25", "S: 60", "peakSwapGb"),
+            "measured-origin": ('z.enum(["measured"])',),
+            "intent-router": ("def classify_intent", "RELATIONSHIP", "IMPACT", '"TEXT"'),
+            "rg-search": ('"--json"', "subprocess.run", "rg not found"),
+            "code-graph": ("def visit_Call", "calls", "RESOLVED"),
         }
         for snippet_id, needles in expectations.items():
             for needle in needles:
                 with self.subTest(snippet=snippet_id, needle=needle):
                     self.assertIn(needle, self.snippets[snippet_id]["code"])
         self.assertNotIn("def collect_evidence", self.snippets["fixture-identity"]["code"])
+        self.assertNotIn("energy", self.snippets["fit-formula"]["code"])
         self.assertLessEqual(len(json.dumps(self.payload).encode("utf-8")), 128 * 1024)
 
-    def test_sources_are_only_fixed_pudu_agent_modules(self):
+    def test_sources_are_only_the_fixed_allowlisted_files(self):
+        self.assertEqual({spec["path"] for spec in pycon_web.JOURNEY_CODE_SPEC}, self.ALLOWED_PATHS)
         for spec in pycon_web.JOURNEY_CODE_SPEC:
             with self.subTest(snippet=spec["id"]):
-                self.assertRegex(spec["path"], r"^python/pudu_agent/[a-z_]+\.py$")
+                self.assertRegex(spec["path"], r"^(python/pudu_agent/[a-z_]+\.py|src/[a-z]+/[a-z-]+\.ts)$")
+                self.assertIn(spec["language"], {"python", "typescript"})
 
 
 if __name__ == "__main__":

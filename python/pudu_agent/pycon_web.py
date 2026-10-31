@@ -63,6 +63,7 @@ PRESENTATION_ASSETS = {
     "captions.es.vtt": ("docs/demos/pycon-2026/transformers-demo.captions.es.vtt", "text/vtt; charset=utf-8", 256 * 1024),
     "video.mp4": ("docs/demos/pycon-2026/pycon-2026-transformers-demo.mp4", "video/mp4", MAX_ASSET_BYTES),
     "repo-profile.json": ("docs/demos/pycon-2026/evidence/repo-profile.json", "application/json", 512 * 1024),
+    "pudu-ai-snapshot.json": ("docs/demos/pycon-2026/evidence/pudu-ai-snapshot.json", "application/json", 512 * 1024),
 }
 PRESENTATION_UI_ASSETS = {
     "/": ("docs/demos/pycon-2026/web/index.html", "text/html; charset=utf-8", MAX_UI_ASSET_BYTES),
@@ -85,33 +86,61 @@ PRESENTATION_UI_ASSETS = {
 # function's statements, docstring excluded. The range runs from the first statement containing "start"
 # (default: the first statement) through the first statement at or after it containing "end" (default:
 # the last statement). With neither anchor the whole function is returned, decorators included.
+# "nested": True also finds the function inside a class or another function (first match in the module).
+# TypeScript entries ("language": "typescript") have no function: "start" and "end" are required line
+# substrings; the range runs from the first line containing "start" through the first line at or after it
+# containing "end" (skipping "end_skip" earlier matches), both inclusive.
 JOURNEY_CODE_SPEC = (
     {"id": "fixture-identity", "title": "Identidad exacta del repositorio",
-     "path": "python/pudu_agent/transformers_evidence.py", "function": "collect_evidence",
+     "language": "python", "path": "python/pudu_agent/transformers_evidence.py", "function": "collect_evidence",
      "start": None, "end": "EXPECTED_TAG"},
     {"id": "python-files", "title": "Archivos Python en orden determinista",
-     "path": "python/pudu_agent/transformers_evidence.py", "function": "_python_files",
+     "language": "python", "path": "python/pudu_agent/transformers_evidence.py", "function": "_python_files",
      "start": None, "end": None},
     {"id": "ast-parse", "title": "Lectura con AST, sin ejecutar código",
-     "path": "python/pudu_agent/transformers_evidence.py", "function": "_parse",
+     "language": "python", "path": "python/pudu_agent/transformers_evidence.py", "function": "_parse",
      "start": None, "end": None},
     {"id": "targeted-scan", "title": "Búsqueda dirigida de GenerationMixin y GenerationConfig",
-     "path": "python/pudu_agent/transformers_evidence.py", "function": "collect_evidence",
+     "language": "python", "path": "python/pudu_agent/transformers_evidence.py", "function": "collect_evidence",
      "start": "paths = {", "end": "GenerationConfig"},
     {"id": "inheritance-scan", "title": "Herencia de GenerationMixin en los modelos",
-     "path": "python/pudu_agent/transformers_evidence.py", "function": "collect_evidence",
+     "language": "python", "path": "python/pudu_agent/transformers_evidence.py", "function": "collect_evidence",
      "start": "src/transformers/models", "end": "src/transformers/models"},
     {"id": "context-measurement", "title": "Medición del contexto en bytes",
-     "path": "python/pudu_agent/transformers_report.py", "function": "_context_measurement",
+     "language": "python", "path": "python/pudu_agent/transformers_report.py", "function": "_context_measurement",
      "start": None, "end": None},
     {"id": "report-stages", "title": "Etapas del informe",
-     "path": "python/pudu_agent/transformers_report.py", "function": "build_report",
+     "language": "python", "path": "python/pudu_agent/transformers_report.py", "function": "build_report",
      "start": None, "end": None},
     {"id": "repo-profile-complexity", "title": "Complejidad aproximada por función",
-     "path": "python/pudu_agent/transformers_repo_profile.py", "function": "_function_complexity",
+     "language": "python", "path": "python/pudu_agent/transformers_repo_profile.py", "function": "_function_complexity",
      "start": None, "end": None},
     {"id": "ollama-fixture-guard", "title": "Guarda de identidad antes del modelo local",
-     "path": "python/pudu_agent/transformers_ollama_demo.py", "function": "_validate_fixture",
+     "language": "python", "path": "python/pudu_agent/transformers_ollama_demo.py", "function": "_validate_fixture",
+     "start": None, "end": None},
+    {"id": "fit-formula", "title": "Fórmula de ajuste: memoria requerida, nota y velocidad estimada",
+     "language": "typescript", "path": "src/compatibility/local.ts",
+     "start": "export function estimateModelRamGb", "end": "const estimatedTokensPerSecond"},
+    {"id": "llama-bench-invocation", "title": "Cómo se invoca llama-bench",
+     "language": "typescript", "path": "src/benchmark/engine.ts",
+     "start": 'const bench = await commandExists("llama-bench")', "end": "const subprocess = spawnTracked(bench, args"},
+    {"id": "bench-presets", "title": "Perfiles de medición: quick, standard y stress",
+     "language": "typescript", "path": "src/benchmark/presets.ts",
+     "start": "export const PRESETS", "end": "stress:"},
+    {"id": "score-weights", "title": "Pesos y umbrales de la puntuación",
+     "language": "typescript", "path": "src/benchmark/score.ts",
+     "start": "const dimensions: DimensionScore[] = [", "end": "weight: 10,", "end_skip": 1},
+    {"id": "measured-origin", "title": "El origen «medido» es parte del esquema",
+     "language": "typescript", "path": "src/storage/benchmarks.ts",
+     "start": "score: z", "end": 'origin: z.enum(["measured"])'},
+    {"id": "intent-router", "title": "Enrutador de intención de la búsqueda",
+     "language": "python", "path": "python/pudu_agent/protocol.py", "function": "classify_intent",
+     "start": None, "end": None},
+    {"id": "rg-search", "title": "Búsqueda de texto con ripgrep en JSON",
+     "language": "python", "path": "python/pudu_agent/search.py", "function": "run_rg",
+     "start": None, "end": "subprocess.run"},
+    {"id": "code-graph", "title": "El visitante AST que crea las aristas de llamadas",
+     "language": "python", "path": "python/pudu_agent/graph.py", "function": "visit_Call", "nested": True,
      "start": None, "end": None},
 )
 
@@ -217,9 +246,27 @@ def _statement_text(lines, statement):
     return "\n".join(lines[statement.lineno - 1:statement.end_lineno])
 
 
+def _resolve_text_anchors(spec, source):
+    """Locate a TypeScript excerpt by line-substring anchors; the source is only read as text."""
+    if not spec.get("start") or not spec.get("end"):
+        raise ValueError(f"start and end anchors are required for snippet {spec['id']!r}")
+    lines = source.split("\n")
+    begin = next((index for index, line in enumerate(lines) if spec["start"] in line), None)
+    if begin is None:
+        raise ValueError(f"start anchor {spec['start']!r} not found for snippet {spec['id']!r}")
+    ends = [index for index in range(begin, len(lines)) if spec["end"] in lines[index]]
+    if len(ends) <= spec.get("end_skip", 0):
+        raise ValueError(f"end anchor {spec['end']!r} not found for snippet {spec['id']!r}")
+    first, last = begin + 1, ends[spec.get("end_skip", 0)] + 1
+    return {"start_line": first, "end_line": last, "code": "\n".join(lines[first - 1:last])}
+
+
 def _resolve_snippet(spec, source):
-    """Locate one spec'd code excerpt in module source with ast; never imports or executes the module."""
-    function = next((node for node in ast.parse(source).body
+    """Locate one spec'd code excerpt in module source; never imports or executes the module."""
+    if spec.get("language") == "typescript":
+        return _resolve_text_anchors(spec, source)
+    tree = ast.parse(source)
+    function = next((node for node in (ast.walk(tree) if spec.get("nested") else tree.body)
                      if isinstance(node, ast.FunctionDef) and node.name == spec["function"]), None)
     if function is None:
         raise ValueError(f"function {spec['function']!r} not found for snippet {spec['id']!r}")
@@ -252,7 +299,7 @@ def _journey_code_payload(root):
             sources[spec["path"]] = _read_confined_file(root, spec["path"], MAX_JOURNEY_SOURCE_BYTES).decode("utf-8")
         resolved = _resolve_snippet(spec, sources[spec["path"]])
         snippets.append({"id": spec["id"], "title": spec["title"], "path": spec["path"],
-                         "start_line": resolved["start_line"], "end_line": resolved["end_line"],
+                         "language": spec["language"], "start_line": resolved["start_line"], "end_line": resolved["end_line"],
                          "code": resolved["code"]})
     payload = {"schema": "pudu.journey-code/v1", "snippets": snippets}
     if len(json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > MAX_JOURNEY_CODE_BYTES:
