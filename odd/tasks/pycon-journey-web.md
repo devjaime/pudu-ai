@@ -60,7 +60,7 @@ Turn the local PyCon demo web into a guided, animated case journey: first show h
     - Estimated vs measured drawn as twin 3D bars per model, with swap pressure shown as overflow beyond the 16 GB volume.
     - Every scene keeps the 2D/SVG fallback and honors reduced motion.
   - Route: delegated writer.
-- [ ] PJ-005 — Runbook and README updates, and visual QA on desktop and mobile with screenshots. Then a fast-forward of `main`. Route: inline + Playwright.
+- [x] PJ-005 — Runbook and README updates, and visual QA on desktop and mobile with screenshots. Then a fast-forward of `main`. Route: inline + Playwright.
 
 ## Acceptance criteria
 
@@ -124,6 +124,16 @@ A delegated read-only mapping of the pudu-ai CLI and its existing data is in pro
 - Orchestrator spot check: tests OK (Python OK skipped=1; node 47/0); no voseo; fixture clean; no attribution.
   - Defect: in the `contraste` scene at 1920x1080 the qwen3:8b row is clipped at the bottom of the canvas. Fix it in PJ-005.
 
+- PJ-005 (`e8bb589`, `908dce4`), docs and framing writer:
+  - Fix: a pure `fitCamera` frames every box and label in each 3D beat. TDD: RED was 3 node failures plus a CSS cascade test; GREEN, with the fix checked at the real canvas sizes for 1920, 1366, and 390 widths.
+  - Docs: the runbook now has the "Recorrido web de la charla" section, the 30- and 60-minute chapter tables (one test keeps them in sync with `CHAPTERS`), data regeneration steps, the `npm run pudu-ai --` note (`npx pudu-ai` resolves to an old global 0.2.18), and preflight additions. The READMEs describe the talk arc.
+  - Docs TDD: 6 new docs tests went RED, then GREEN.
+- Orchestrator final verification:
+  - Python 202 OK (skipped=1), node 50/0, Remotion 12/12, root vitest 73/73.
+  - The contraste screenshot at 1920 shows all three model rows.
+  - No attribution trailers.
+- Known follow-up: at 390 px, labels in the wide 3D scenes are cramped but not clipped. "Vista 2D" is the fallback.
+
 ## pudu-ai mapping (2026-10-31)
 
 - Real measured history exists: 5 llama-bench quick runs (512/128/3) dated 2026-09-07 UTC.
@@ -140,4 +150,4 @@ A delegated read-only mapping of the pudu-ai CLI and its existing data is in pro
 
 ## Next step
 
-PJ-005 (docs writer + contraste framing fix), then orchestrator final QA and fast-forward of main.
+All tasks complete. The local `main` is fast-forwarded to the feature branch. Pushing to origin requires the user's confirmation.
