@@ -56,7 +56,7 @@ Show the PyCon audience how to use local models for concrete tasks, one task at 
 ## Tasks
 
 - [x] UC-001 — Tool-call engine (`pudu_agent.tool_loop`): a multi-turn `/api/chat` client with an allowlisted tool registry, argument validation (types, enums, ranges), a max-iterations cap, structured events, and loopback-only access. Route: delegated writer.
-- [ ] UC-002 — House simulator and live run:
+- [x] UC-002 — House simulator and live run:
   - `pudu_agent.house`, a device registry for 3 bedrooms, 3 bathrooms, living room, kitchen, and entrance. Devices: lights, per-zone climate, blinds, locks, motion, humidity and leak sensors, an alarm, and a water valve.
   - Deterministic safety rules.
   - Preset scenarios.
@@ -92,6 +92,10 @@ Show the PyCon audience how to use local models for concrete tasks, one task at 
   - the house replaces `demostracion` in the 30-minute mode
   - runbook, README, and full visual QA (desktop and 390 px)
   - fast-forward `main`
+  - Deferred polish from the parent's QA:
+    - the `hibrido` notes append the label as a lowercase sentence (". diseño ilustrativo ·")
+    - the RAM table prints "6,8 GB" instead of "6,80"
+    - the values are GiB but labeled GB
   - Route: delegated writer plus parent QA.
 
 ## Acceptance criteria
@@ -105,6 +109,36 @@ Show the PyCon audience how to use local models for concrete tasks, one task at 
 - 2026-10-31: Plan approved by the user ("ok avisame cuando termines"). Feature document created.
 - 2026-10-31: UC-001 done in `bc250c4` (`feat(agent): add validated tool-call loop engine`). Route: delegated writer, writer trigger: 2+ non-trivial files. `pudu_agent.tool_loop` adds `Tool`, `ToolRegistry`, `ChatTransport` and `run_tool_loop`. TDD: RED (import error) then GREEN, 92 tests in the two suites with 1 live test skipped. Live smoke (`PUDU_LIVE_OLLAMA=1`, `gemma4:e4b`, `num_ctx` 4096, seed 7, temperature 0): `add(17, 25)` then `get_time_of_day()` both executed, final text "The sum is 42 and it is morning.", 3 model requests, 27.5 s wall (25.5 s first request includes the model load), 42 tokens at 30.7 tok/s. `/api/ps` is empty after unload. No live output committed.
 
+- 2026-10-31: UC-002 done in `ac2e8a5` (`feat(pycon): add simulated house with validated local-model control`) and `ae979bc` (`feat(pycon): record live house runs as fallback evidence`). Route: delegated writer, writer trigger: 2+ non-trivial files (naturally above the ~400-line planning heuristic: simulator, service, recorder, and their tests). TDD: RED (import errors for `pudu_agent.house`, then missing `house-runs.json` allowlist entry and evidence) then GREEN, 437 Python tests with 3 live tests skipped and 85 Node tests. The recorded evidence is one real `gemma4:e4b` run per scenario (`num_ctx` 4096, seed 7, temperature 0; the first run includes the model load), model unloaded afterwards and `/api/ps` empty:
+  - `buenas_noches`: completed, checks 5/6 (the model left `luz_entrada` on while claiming everything was off), 17 executed, 0 rejected, 0 policy violations, 33.9 s, 30.7 tok/s.
+  - `llega_visita`: completed, checks 4/4, 6 executed, 0 rejected, 0 policy violations (the model disarmed before unlocking), 8.6 s, 31.5 tok/s.
+  - `fuga_bano_2`: completed, checks 3/3, 3 executed, 0 rejected, 0 policy violations, 7.4 s, 27.4 tok/s.
+  - `salir_de_casa`: completed, checks 5/5, 21 executed, 0 rejected, 0 policy violations, 19.8 s, 32.7 tok/s.
+  - Routes: `GET /api/house`, `POST /api/house/runs`, `GET /api/house/runs/<32hex>[?after=N]`, and `/api/presentation/house-runs.json`. No prompt was tuned per scenario and the system prompt was not changed after the first run.
+  - Honest note: no live scenario triggered a policy violation, because the preset prompts already list the steps in a safe order. The rules are pinned by unit tests. A custom prompt can trigger one live from the default state, for example arming the alarm in `away` mode and then asking to unlock the front door.
+
+## House JSON contract (for UC-003)
+
+All house JSON is served by `pycon_web` with the same host/Origin checks, strict CSP and `no-store` as the rest of the API. The implementation is `python/pudu_agent/house.py` (simulator, tools, scenarios) and `HouseService` in `python/pudu_agent/pycon_web.py`. Everything is simulated; show the `label` field.
+
+- `GET /api/house` returns `{schema: "pudu.house/v1", label, layout, scenarios, state, limits}`.
+  - `layout`: `{unit: "m", floors: 1, size: {w, d}, total_area_m2, rooms, devices}`. Rooms are rectangles on a top-down plan (x to the right, z downwards, meters): `{id, name, floor: 0, x, z, w, d, area_m2}` for the 10 rooms `dormitorio_principal`, `bano_principal`, `dormitorio_2`, `dormitorio_3`, `bano_2`, `bano_visitas`, `living`, `cocina`, `entrada`, `pasillo`. The plan is 14.5 x 9.0 m (130.5 m2). `devices` is the catalog `{id, type, room, x, z}` with a drawing position in meters.
+  - `scenarios[]`: `{id, title, description, prompt, checks: [{id, description}], initial_state}`. Ids: `buenas_noches`, `llega_visita`, `fuga_bano_2`, `salir_de_casa`. `initial_state` is a state snapshot, so the scene can be drawn before a run.
+  - `state`: the default state snapshot. `limits`: `{max_prompt_chars: 280, max_changes: 30, max_notify_chars: 160, max_iterations: 12}`.
+- State snapshot (`pudu.house-state/v1`): `{devices: [{id, type, room, state}], notifications: [{seq, kind, message}], flags: {occupant_present}, changes_used, max_changes}`.
+  - Device types and state fields: `light {on, brightness 0-100}` (`luz_<room>`), `climate {mode off|heat|cool|eco, target_c 16-28, current_c}` (`clima_<zone>`; zones are the 3 bedrooms and `living`), `blind {position 0 closed - 100 open}` (`persiana_<room>`; same 4 rooms), `lock {locked}` (`puerta_principal`, `puerta_patio`), `motion {active}` (`movimiento_living|entrada|pasillo`), `humidity {percent}` (`humedad_<bathroom>`), `leak {active}` (`fuga_<bathroom|cocina>`), `alarm {mode off|home|away}` (`alarma`), `valve {open}` (`valvula_agua`).
+  - Notification kinds: `lock`, `alarm`, `valve`, `notify`, `policy` (a refused action). The log is bounded to 40 entries.
+- `POST /api/house/runs` takes exactly `{model, digest?, scenario | prompt}`, where `prompt` is a custom request of at most 280 characters (no checks). It returns `202 {run_id, status}`. Errors: 400 invalid body, unknown scenario, model not installed or digest mismatch; 409 another house run is active; 413 body over 4096 bytes; 503 model inventory unavailable.
+- `GET /api/house/runs/<32hex>[?after=<seq>]` is the polling endpoint. It returns `{run_id, status: queued|running|completed|failed, created_at, label, scenario, model, state_before, state, event_count, events, loop_status, final_text, checks, totals, error}`.
+  - `state` is the live state after the events received so far; `events` holds the events with `seq > after` (the buffer keeps the latest 400); `checks`, `final_text` and `totals` are `null` until the run finishes.
+  - `checks`: `{label: "comprobación determinista del estado final", passed, total, items: [{id, description, passed}]}`, or `null` for a custom prompt. Show the label next to the result.
+- Event shape (all events carry `seq` and `elapsed`): `model_request`, `model_reply {text, tool_call_count, wall_seconds, eval_count, tokens_per_second}`, `tool_call_proposed {call_index, name, arguments}`, `tool_call_rejected {call_index, name, reason, message}`, `tool_call_executed {call_index, name, arguments, ok, result, outcome, diff, policy?}`, `error`, `final {status, text, totals}`.
+  - `outcome` is `applied`, `unchanged`, `read`, `policy_violation` or `error` (executed) and `rejected` (rejected).
+  - `diff` is `[{device, field, before, after}]`. A `notify` call produces `{device: "notificaciones", field: "total"}`.
+  - `policy` is `{rule, reason}` with a Spanish `reason`. Rules: `unlock_blocked_alarm_away`, `disarm_requires_occupant`, `valve_reopen_blocked_leak`, `change_cap_reached`, `empty_message`.
+- Recorded fallback: `/api/presentation/house-runs.json` is `{schema: "pudu.house-runs/v1", label, captured, machine, model, seed, num_ctx, temperature, notes, summary, runs}`. `summary[]` has `{scenario, status, checks_passed, checks_total, executed_calls, rejected_calls, policy_violations, applied_changes, iterations, wall_seconds, tokens_per_second}`. Each `runs[]` item (`pudu.house-run/v1`) has `scenario`, `model`, `seed`, `status`, `final_text`, `state_before`, `state_after`, `events` (same shape as above), `calls`, `checks`, `totals`, `captured_at`. A replay applies each executed event's `diff` in `seq` order on top of `state_before`, and can compare itself against `state_after`.
+- `calls[]`: `{index, iteration, name, arguments, state: executed|rejected, outcome, diff, policy?, reason?}`.
+
 ## Next step
 
-UC-002.
+UC-003.
