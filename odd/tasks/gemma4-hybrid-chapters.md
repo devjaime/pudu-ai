@@ -47,7 +47,7 @@ Add two optional chapters to the 60-minute talk mode of the PyCon journey web:
 
 ## Tasks
 
-- [ ] GH-001 — Gemma 4 smoke evidence: `pudu_agent.gemma4_smoke` (stdlib only, loopback Ollama only) and the committed `docs/demos/pycon-2026/evidence/gemma4-e4b-smoke.json`, served through the presentation asset allowlist. Route: delegated writer.
+- [x] GH-001 — Gemma 4 smoke evidence: `pudu_agent.gemma4_smoke` (stdlib only, loopback Ollama only) and the committed `docs/demos/pycon-2026/evidence/gemma4-e4b-smoke.json`, served through the presentation asset allowlist. Route: delegated writer.
 - [ ] GH-002 — Chapter "Gemma 4" (60-min, optional): a "senses" scene (text, image, tools, thinking into the memory volume; audio drawn as declared but not measured), plus example beats from the evidence JSON. Route: delegated writer.
 - [ ] GH-003 — Chapter "Local + cloud" (60-min, optional): a routing scene showing a task, local triage and redaction, cloud escalation with redacted evidence only, and local verification. Labeled illustrative. Route: delegated writer.
 - [ ] GH-004 — Runbook and closing: minutes tables, "Qué decir", the 60-minute sequence, visual QA at desktop and mobile widths, and a fast-forward of `main`. Route: inline plus a browser check.
@@ -62,7 +62,8 @@ Add two optional chapters to the 60-minute talk mode of the PyCon journey web:
 ## Progress
 
 - 2026-10-31: `gemma4:e4b` pulled and smoke-tested (see evidence above). Feature document created.
+- 2026-10-31: GH-001 done in `c132803` (route: delegated writer, writer trigger: 3+ non-trivial files). Evidence JSON `gemma4-e4b-smoke.json` (warm model, load 0.2-0.3 s): text 18.7 tok/s (4.4 s wall), vision 16.7 tok/s (12.5 s), tools 32.0 tok/s with a correct `search_code(pattern="def generate", path="src/transformers/generation")` call (1.6 s), thinking 19.1 tok/s (32.2 s, 2326 thinking chars). Served as `gemma4-e4b-smoke.json` and `gemma4-vision-input.png` through the presentation allowlist. Python suite 239 tests OK (1 skipped), node 50/50. The earlier 21.2 tok/s cold-load text number is not in the committed JSON.
 
 ## Next step
 
-GH-001.
+GH-002.
