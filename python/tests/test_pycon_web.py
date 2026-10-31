@@ -147,6 +147,7 @@ class WebApiTests(unittest.TestCase):
             "docs/demos/pycon-2026/evidence/report.json": '{"schema":"pudu.report/v1"}',
             "docs/demos/pycon-2026/evidence/repo-profile.json": '{"schema":"pudu.transformers-repo-profile/v1"}',
             "docs/demos/pycon-2026/evidence/pudu-ai-snapshot.json": '{"schema":"pudu.talk-snapshot/v1"}',
+            "docs/demos/pycon-2026/evidence/gemma4-e4b-smoke.json": '{"schema":"pudu.gemma4-smoke/v1"}',
             "docs/demos/pycon-2026/evidence/report.md": "# Deterministic report\n",
             "docs/demos/pycon-2026/DEMO_RUNBOOK.es.md": "# Guía de demostración\n",
             "docs/demos/pycon-2026/transformers-demo.captions.es.vtt": "WEBVTT\n",
@@ -156,6 +157,8 @@ class WebApiTests(unittest.TestCase):
             path = self.project_root / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8")
+        png = self.project_root / "docs/demos/pycon-2026/evidence/gemma4-vision-input.png"
+        png.write_bytes(b"\x89PNG\r\n\x1a\n\x00\xff")
         for relative in sorted({spec["path"] for spec in pycon_web.JOURNEY_CODE_SPEC}):
             target = self.project_root / relative
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -324,7 +327,7 @@ class WebApiTests(unittest.TestCase):
             with self.subTest(route=route), self.assertRaises(HTTPError):
                 self.request(route)
         routes = ("report.json", "report.md", "runbook.es.md", "captions.es.vtt", "video.mp4", "repo-profile.json",
-                  "pudu-ai-snapshot.json")
+                  "pudu-ai-snapshot.json", "gemma4-e4b-smoke.json", "gemma4-vision-input.png")
         for route in routes:
             with self.subTest(route=route):
                 response = self.request(f"/api/presentation/{route}")
@@ -348,6 +351,21 @@ class WebApiTests(unittest.TestCase):
         self.assertEqual(pycon_web.PRESENTATION_ASSETS["pudu-ai-snapshot.json"],
                          ("docs/demos/pycon-2026/evidence/pudu-ai-snapshot.json", "application/json", 512 * 1024))
 
+    def test_gemma4_smoke_json_is_served_from_the_evidence_directory(self):
+        response = self.request("/api/presentation/gemma4-e4b-smoke.json")
+        self.assertEqual(response.headers.get_content_type(), "application/json")
+        self.assertEqual(json.load(response)["schema"], "pudu.gemma4-smoke/v1")
+        self.assertEqual(pycon_web.PRESENTATION_ASSETS["gemma4-e4b-smoke.json"],
+                         ("docs/demos/pycon-2026/evidence/gemma4-e4b-smoke.json", "application/json", 256 * 1024))
+
+    def test_gemma4_vision_input_is_served_as_a_binary_png(self):
+        response = self.request("/api/presentation/gemma4-vision-input.png")
+        self.assertEqual(response.headers.get_content_type(), "image/png")
+        self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
+        self.assertEqual(response.read(), b"\x89PNG\r\n\x1a\n\x00\xff")
+        self.assertEqual(pycon_web.PRESENTATION_ASSETS["gemma4-vision-input.png"],
+                         ("docs/demos/pycon-2026/evidence/gemma4-vision-input.png", "image/png", 1024 * 1024))
+
     def test_every_response_carries_the_strict_same_origin_csp_and_referrer_policy(self):
         expected = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
                     "media-src 'self'; connect-src 'self'; font-src 'self'; base-uri 'none'; "
@@ -355,7 +373,8 @@ class WebApiTests(unittest.TestCase):
         self.assertEqual(pycon_web.CONTENT_SECURITY_POLICY, expected)
         routes = ("/", "/web/app.js", "/web/vendor/three.module.js", "/api/preflight", "/api/models",
                   "/api/presentation/report.json", "/api/presentation/repo-profile.json",
-                  "/api/presentation/pudu-ai-snapshot.json", "/api/journey/code", f"/api/manifests/{self.manifest_id}")
+                  "/api/presentation/pudu-ai-snapshot.json", "/api/presentation/gemma4-e4b-smoke.json",
+                  "/api/presentation/gemma4-vision-input.png", "/api/journey/code", f"/api/manifests/{self.manifest_id}")
         for route in routes:
             with self.subTest(route=route):
                 response = self.request(route)

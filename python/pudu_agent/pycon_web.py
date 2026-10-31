@@ -64,6 +64,8 @@ PRESENTATION_ASSETS = {
     "video.mp4": ("docs/demos/pycon-2026/pycon-2026-transformers-demo.mp4", "video/mp4", MAX_ASSET_BYTES),
     "repo-profile.json": ("docs/demos/pycon-2026/evidence/repo-profile.json", "application/json", 512 * 1024),
     "pudu-ai-snapshot.json": ("docs/demos/pycon-2026/evidence/pudu-ai-snapshot.json", "application/json", 512 * 1024),
+    "gemma4-e4b-smoke.json": ("docs/demos/pycon-2026/evidence/gemma4-e4b-smoke.json", "application/json", 256 * 1024),
+    "gemma4-vision-input.png": ("docs/demos/pycon-2026/evidence/gemma4-vision-input.png", "image/png", 1024 * 1024),
 }
 PRESENTATION_UI_ASSETS = {
     "/": ("docs/demos/pycon-2026/web/index.html", "text/html; charset=utf-8", MAX_UI_ASSET_BYTES),

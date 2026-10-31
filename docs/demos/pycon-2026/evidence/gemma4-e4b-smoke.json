@@ -1,0 +1,85 @@
+{
+  "captured": "2026-10-31",
+  "image": {
+    "bytes": 184364,
+    "file": "gemma4-vision-input.png",
+    "height": 900,
+    "width": 1440
+  },
+  "labels": {
+    "audio": "Audio is declared by capabilities but not exercised in this run.",
+    "measurement": "Numbers come from a single smoke run on one machine, not a llama-bench benchmark."
+  },
+  "machine": "Mac mini M4 16 GB",
+  "model": {
+    "architecture": "gemma4",
+    "capabilities": [
+      "completion",
+      "vision",
+      "audio",
+      "tools",
+      "thinking"
+    ],
+    "context_length": 131072,
+    "parameter_size": "7.5B",
+    "quantization": "Q4_K_M",
+    "tag": "gemma4:e4b"
+  },
+  "ollama_version": "0.30.11",
+  "probes": {
+    "text": {
+      "answer": "Un Árbol de Sintaxis Abstracto (AST) en Python es una representación jerárquica y estructurada del código fuente de un programa. Este árbol descompone el código en sus componentes sintácticos esenciales, permitiendo que herramientas analicen o modifiquen la estructura del código sin tener que procesarlo como texto plano.",
+      "answer_truncated": false,
+      "eval_count": 70,
+      "load_seconds": 0.3,
+      "prompt": "En dos frases: qué es un AST en Python?",
+      "think": false,
+      "thinking_chars": 0,
+      "tokens_per_second": 18.7,
+      "wall_seconds": 4.4
+    },
+    "thinking": {
+      "answer": "1. Rotura de compatibilidad hacia atrás (_backward compatibility_) en todo el código que llama a este método, causando errores de ejecución.\n2. Inconsistencia o corrupción de datos si los tipos esperados por la firma cambian sin una actualización de los consumidores.",
+      "answer_truncated": false,
+      "eval_count": 604,
+      "load_seconds": 0.2,
+      "prompt": "Un PR cambia la firma de GenerationMixin.generate. Nombra 2 riesgos, una línea cada uno.",
+      "think": true,
+      "thinking_chars": 2326,
+      "tokens_per_second": 19.1,
+      "wall_seconds": 32.2
+    },
+    "tools": {
+      "answer": "",
+      "answer_truncated": false,
+      "eval_count": 26,
+      "load_seconds": 0.2,
+      "prompt": "Encuentra dónde se define la función generate en src/transformers/generation.",
+      "think": false,
+      "thinking_chars": 0,
+      "tokens_per_second": 32.0,
+      "tool_calls": [
+        {
+          "arguments": {
+            "path": "src/transformers/generation",
+            "pattern": "def generate"
+          },
+          "name": "search_code"
+        }
+      ],
+      "wall_seconds": 1.6
+    },
+    "vision": {
+      "answer": "Aquí tienes una descripción en 3 viñetas de lo que muestra la captura de pantalla:\n\n* **Sesión de Aprendizaje o Curso Técnico:** La interfaz parece ser parte de una plataforma de aprendizaje (quizás sobre desarrollo, IA o programación), indicada por la barra de navegación con números de lección (\"PYCON 2026\") y un temporizador.\n* **Enfoque en Modelos Locales e Inteligencia Artificial:** El contenido principal trata sobre \"Una corrida local, con límites visibles\", mencionando explícitamente el uso de modelos locales (`Modelo local`) y mostrando un código de Python relacionado con la validación de axiomas (`valida_fixture`).\n* **Interacción Didáctica (Teoría + Práctica):** Combina una explicación teórica en lenguaje natural sobre las limitaciones del modelo (\"La exploración estática ya está documentada...\") con ejemplos prácticos de código y funcionalidades como \"Actualizar modelos\" e \"Iniciar una corrida\".",
+      "answer_truncated": false,
+      "eval_count": 202,
+      "load_seconds": 0.2,
+      "prompt": "Describe en 3 viñetas qué muestra esta captura de pantalla.",
+      "think": false,
+      "thinking_chars": 0,
+      "tokens_per_second": 16.7,
+      "wall_seconds": 12.5
+    }
+  },
+  "schema": "pudu.gemma4-smoke/v1"
+}

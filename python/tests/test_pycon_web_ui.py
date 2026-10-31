@@ -7,7 +7,7 @@ import re
 import tempfile
 import threading
 import unittest
-from pudu_agent.pycon_web import PRESENTATION_UI_ASSETS
+from pudu_agent.pycon_web import PRESENTATION_ASSETS, PRESENTATION_UI_ASSETS
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -51,6 +51,18 @@ class PresentationUiTests(unittest.TestCase):
         self.assertNotIn("/web/../../etc/passwd", PRESENTATION_UI_ASSETS)
         self.assertNotIn("/web/other.js", PRESENTATION_UI_ASSETS)
         self.assertNotIn("/web/vendor/other.js", PRESENTATION_UI_ASSETS)
+
+    def test_gemma4_evidence_is_in_the_presentation_allowlist_with_the_right_types(self):
+        self.assertEqual(PRESENTATION_ASSETS["gemma4-e4b-smoke.json"][1], "application/json")
+        self.assertEqual(PRESENTATION_ASSETS["gemma4-vision-input.png"][1], "image/png")
+
+    def test_every_committed_presentation_asset_exists_and_fits_its_own_size_cap(self):
+        for name in ("gemma4-e4b-smoke.json", "gemma4-vision-input.png"):
+            relative, _content_type, limit = PRESENTATION_ASSETS[name]
+            with self.subTest(name=name):
+                path = ROOT / relative
+                self.assertTrue(path.is_file(), relative)
+                self.assertLessEqual(path.stat().st_size, limit)
 
     def test_every_ui_asset_exists_and_fits_its_own_size_cap(self):
         for route, (relative, _content_type, limit) in PRESENTATION_UI_ASSETS.items():
