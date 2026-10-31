@@ -9,17 +9,18 @@ export const DISCLAIMER = "Reproducción de una corrida registrada — no se eje
 // have no budget in the short talk and are hidden there.
 export const CHAPTERS = [
   { id: "portada", domId: "inicio", title: "Portada", short: "Portada", anchors: ["titulo"], minutes: [1, 1] },
-  { id: "maquina", domId: "maquina", title: "IA local en su máquina", short: "Su máquina", anchors: ["machine-title"], minutes: [3, 4] },
+  { id: "maquina", domId: "maquina", title: "IA local en su máquina", short: "Su máquina", anchors: ["machine-title"], minutes: [3, 3] },
   { id: "estimar", domId: "estimar", title: "Estimar antes de medir", short: "Estimar", anchors: ["estimate-title"], minutes: [2, 3] },
   { id: "medir", domId: "medir", title: "Medir de verdad", short: "Medir", anchors: ["measure-title"], minutes: [3, 4] },
-  { id: "variacion", domId: "variacion", title: "Variación entre corridas y presets", short: "Variación", anchors: ["variation-title"], minutes: [0, 3], optional: true },
+  { id: "variacion", domId: "variacion", title: "Variación entre corridas y presets", short: "Variación", anchors: ["variation-title"], minutes: [0, 2], optional: true },
   { id: "contraste", domId: "contraste", title: "Estimado frente a medido", short: "Estimado/medido", anchors: ["contrast-title"], minutes: [3, 4] },
-  { id: "puntaje", domId: "puntaje", title: "Cómo se calcula el puntaje", short: "Puntaje", anchors: ["score-title"], minutes: [0, 3], optional: true },
+  { id: "puntaje", domId: "puntaje", title: "Cómo se calcula el puntaje", short: "Puntaje", anchors: ["score-title"], minutes: [0, 2], optional: true },
   { id: "elegir", domId: "elegir", title: "Elegir un modelo para una tarea", short: "Elegir", anchors: ["choose-title"], minutes: [2, 3] },
   { id: "lanzamiento", domId: "lanzamiento", title: "Agentes y lanzamiento", short: "Agentes", anchors: ["launch-title"], minutes: [0, 2], optional: true },
   { id: "gemma", domId: "gemma", title: "Un modelo local, varios sentidos", short: "Gemma 4", anchors: ["gemma-title"], minutes: [0, 4], optional: true },
   { id: "agentlab", domId: "agentlab", title: "De modelos a repositorios", short: "Agent Lab", anchors: ["agentlab-title"], minutes: [3, 4] },
-  { id: "trabajador", domId: "trabajador", title: "Trabajador local de tareas", short: "Trabajador", anchors: ["worker-title"], minutes: [0, 3], optional: true },
+  { id: "trabajador", domId: "trabajador", title: "Trabajador local de tareas", short: "Trabajador", anchors: ["worker-title"], minutes: [0, 2], optional: true },
+  { id: "hibrido", domId: "hibrido", title: "Local y nube, sin perder el control", short: "Local + cloud", anchors: ["hibrido-title"], minutes: [0, 4], optional: true },
   { id: "repositorio", domId: "repositorio", title: "El repositorio", short: "Repositorio", anchors: ["repository-title"], minutes: [3, 3] },
   { id: "impacto", domId: "impacto", title: "La pregunta de cambio", short: "Pregunta", anchors: ["impact-title"], minutes: [1, 2] },
   { id: "metodo", domId: "metodo", title: "Método", short: "Método", anchors: ["method-title"], minutes: [1, 1] },
@@ -1465,10 +1466,113 @@ function sensesSpecs(snapshot, smoke) {
   return [weights, flows, contextView];
 }
 
+// ---------------------------------------------------------------- local + cloud design (scene "hybrid" and the hibrido chapter)
+
+// Everything in this chapter is an illustrative design: nothing crosses a network and no cloud model runs. The only
+// figures are the measured local ones from the Gemma 4 smoke evidence, so the scene is built from that evidence too.
+export const HYBRID_LABEL = "diseño ilustrativo · no se ejecuta en esta charla";
+const FRONTIER_COLOR = "#ff7a59";
+const CLOUD_COLOR = "#8fb4ff";
+const REDACT_COLOR = "#ffd18b";
+const CHECK_COLOR = "#7fe0a8";
+const REPO_COLOR = "#56b4e9";
+const LOGS_COLOR = "#ff9f8a";
+const SHOTS_COLOR = "#e8e3a0";
+
+// Geometry shared by the four views: the machine volume ends at x = 4, the frontier plane sits at x = 4.6 and the
+// cloud model is an outline beyond it. Lane z values line up with the rows of the local model block.
+const HYBRID = { frontierX: 4.6, filterX: 2.6, modelX: -3, sourceX: -13, laneFrom: -12.2, laneTo: -4.5, cloudX: 11.5, cloudW: 5 };
+
+function hybridBase(modelTag, { inputs = "labeled", filter = null, modelLabel = modelTag, dim = false } = {}) {
+  const sourceOpacity = dim ? 0.3 : 0.9;
+  const labelOf = (text) => (inputs === "labeled" ? text : "");
+  const boxes = [
+    outline("volume", -5.5, 0, 0, 19, 3.3, 15, VOLUME_COLOR),
+    tag("tag:machine", -12, 1.9, -7.8, "Su equipo · todo local", { anchor: "start" }),
+    solid("frontier", HYBRID.frontierX, 0, 0, 0.4, 4.4, 15, FRONTIER_COLOR, { opacity: 0.4 }),
+    tag("tag:frontier", HYBRID.frontierX, 2.5, -7.8, "frontera"),
+    outline("cloud", HYBRID.cloudX, 0, 0, HYBRID.cloudW, 3.2, 6, CLOUD_COLOR, { opacity: 0.35, label: "modelo en la nube" }),
+    solid(`block:${modelTag}`, HYBRID.modelX, 0, 0, 3, 3, 12.6, GEMMA_COLOR, { opacity: dim ? 0.2 : 0.6, label: dim ? "" : modelLabel }),
+    solid("input:repo", HYBRID.sourceX, 0, -3, 1.6, 1.6, 4.8, REPO_COLOR, { opacity: sourceOpacity, label: labelOf(dim ? "repositorio: se queda" : "código (repo)") }),
+    solid("input:logs", HYBRID.sourceX, 0, 1.5, 1.6, 1.6, 1.8, LOGS_COLOR, { opacity: sourceOpacity, label: labelOf(dim ? "" : "logs") }),
+    solid("input:screenshots", HYBRID.sourceX, 0, 4.5, 1.6, 1.6, 1.8, SHOTS_COLOR, { opacity: sourceOpacity, label: labelOf(dim ? "" : "capturas") }),
+  ];
+  if (filter) {
+    boxes.push(solid("redaction-filter", HYBRID.filterX, 0, 0, 0.8, 3.4, 12.6, REDACT_COLOR, { opacity: filter === "dim" ? 0.18 : 0.55, label: filter === "dim" ? "" : "redacción" }));
+  }
+  return boxes;
+}
+
+function hybridSpecs(snapshot, smoke) {
+  const facts = gemmaFacts(snapshot, smoke);
+  if (!facts || !Number.isFinite(facts.probes.tools.wall_seconds)) return null;
+  const { model: info, probes } = facts;
+  const modelTag = info.tag;
+  const rateOf = (probe) => probes[probe].tokens_per_second;
+  const measured = (name, probe) => `${name} · ${formatNum(rateOf(probe), 1)} t/s medido`;
+  const toolsSeconds = formatNum(probes.tools.wall_seconds, 1);
+  const camera = { yaw: -0.15, pitch: 0.9, span: 30, center: [-1.5, 0, 0] };
+  const key = [
+    { color: VOLUME_COLOR, label: "su equipo (todo local)" }, { color: GEMMA_COLOR, label: `${modelTag} (local)` },
+    { color: FRONTIER_COLOR, label: "frontera" }, { color: CLOUD_COLOR, label: "contorno = modelo en la nube, no se ejecuta" },
+  ];
+  const redactKey = { color: REDACT_COLOR, label: "filtro de redacción" };
+
+  const lane = (id, z, probe, color) => ({ id: `local:${id}`, from: [HYBRID.laneFrom, 0, z], to: [HYBRID.laneTo, 0, z], rate: particleRate(rateOf(probe)), travel: 1.8, color, spread: 0.3 });
+  const laneTag = (id, z, text) => tag(`rate:${id}`, -11.6, 1.2, z, text, { anchor: "start" });
+
+  const anchor = {
+    camera, legend: key,
+    boxes: hybridBase(modelTag),
+    streams: [],
+    caption: `Su equipo guarda lo privado de la tarea (código del repositorio, logs y capturas) y corre ${modelTag}. La frontera marca lo que puede salir; el modelo en la nube queda fuera, dibujado solo como contorno porque no se ejecuta. ${HYBRID_LABEL}.`,
+  };
+  const triage = {
+    camera, legend: [...key, redactKey, { color: "#ffffff", label: "flujo local a ritmo medido" }],
+    boxes: [
+      ...hybridBase(modelTag, { inputs: "plain", filter: "on", modelLabel: "" }),
+      laneTag("extract", -4.5, measured("extraer", "text")),
+      laneTag("tools", -1.5, `tools · ${formatNum(rateOf("tools"), 1)} t/s · ${toolsSeconds} s medido`),
+      laneTag("classify", 1.5, measured("clasificar", "text")),
+      laneTag("screenshots", 4.5, measured("capturas", "vision")),
+    ],
+    streams: [lane("extract", -4.5, "text", REPO_COLOR), lane("tools", -1.5, "tools", REPO_COLOR),
+      lane("classify", 1.5, "text", LOGS_COLOR), lane("vision", 4.5, "vision", SHOTS_COLOR)],
+    caption: `El trabajo barato o frecuente se queda dentro: extraer, clasificar, proponer llamadas a tools y revisar capturas. Los ritmos son los medidos con ${modelTag} en la corrida de humo (medido en este equipo); la llamada a tools tardó ${toolsSeconds} s a ${formatNum(rateOf("tools"), 1)} t/s. Un filtro de redacción vigila la frontera. ${HYBRID_LABEL}.`,
+  };
+  const escalation = {
+    camera, legend: [...key, redactKey, { color: REDACT_COLOR, label: "paquete de evidencia (trazo ilustrativo)" }],
+    boxes: [
+      ...hybridBase(modelTag, { filter: "on", dim: true }),
+      tag("tag:packet-a", 7, 1.5, -2.4, "solo evidencia redactada,"),
+      tag("tag:packet-b", 7, 1.5, -4, "nunca el repositorio completo"),
+    ],
+    // The packet is a thin, sparse stream on purpose: the rate is a drawing choice, not a measurement.
+    streams: [{ id: "packet", from: [3.2, 0, 0], to: [HYBRID.cloudX - HYBRID.cloudW / 2, 0, 0], rate: 1.2, travel: 2.4, color: REDACT_COLOR, spread: 0.12 }],
+    caption: `Para razonamiento largo o síntesis amplia, un paquete pequeño cruza la frontera hacia el modelo en la nube: solo evidencia redactada, nunca el repositorio completo. El trazo es fino a propósito. ${HYBRID_LABEL}.`,
+  };
+  const verification = {
+    camera, legend: [...key, { color: CHECK_COLOR, label: "comprobaciones locales" }, { color: "#ffffff", label: "persona que decide" }],
+    boxes: [
+      ...hybridBase(modelTag, { filter: "dim", dim: true, inputs: "plain" }),
+      solid("checks", 0.3, 0, 0, 2.4, 2.4, 3, CHECK_COLOR, { opacity: 0.85, label: "AST · rg · pruebas" }),
+      solid("human", 0.3, 0, 5.4, 1.8, 1.8, 1.8, "#ffffff", { opacity: 0.85, label: "decisión humana" }),
+      tag("tag:answer", 8, 1.5, -3.6, "respuesta sin verificar"),
+    ],
+    streams: [
+      { id: "answer", from: [HYBRID.cloudX - HYBRID.cloudW / 2, 0, 0], to: [1.6, 0, 0], rate: 1.2, travel: 2.4, color: CLOUD_COLOR, spread: 0.12 },
+      { id: "decision", from: [0.3, 0, 1.2], to: [0.3, 0, 4.4], rate: 1.2, travel: 1.4, color: CHECK_COLOR, spread: 0.12 },
+    ],
+    caption: `La respuesta de la nube vuelve sin verificar. Validez estructural ≠ veracidad: comprobaciones deterministas locales (AST, rg, pruebas) la contrastan con el repositorio antes de que una persona decida. ${HYBRID_LABEL}.`,
+  };
+  return [anchor, triage, escalation, verification];
+}
+
 export function buildSceneSpecs(snapshot, smoke = null) {
   const specs = { memory: memorySpecs(snapshot), stream: streamSpecs(snapshot), compare: compareSpecs(snapshot) };
   const senses = smoke ? sensesSpecs(snapshot, smoke) : null;
-  return senses ? { ...specs, senses } : specs;
+  const hybrid = smoke ? hybridSpecs(snapshot, smoke) : null;
+  return { ...specs, ...(senses ? { senses } : {}), ...(hybrid ? { hybrid } : {}) };
 }
 
 // amount in [-1, 1]: negative darkens toward black, positive lightens toward white.
@@ -1680,6 +1784,101 @@ function buildGemmaTranscript(snapshot, smoke) {
     concepts: [
       { title: "Medido y declarado", text: "Texto, imagen, tools y thinking se probaron en esta máquina, una vez cada uno. El audio y la ventana de contexto vienen de las capacidades declaradas por el modelo y no se probaron." },
       { title: "Validez estructural ≠ veracidad", text: "Una llamada a herramienta con JSON válido o una descripción bien escrita muestran que la forma es correcta. La corrección se verifica con el código y con revisión humana." },
+    ],
+  };
+}
+
+// ---------------------------------------------------------------- recorded playback for the local + cloud chapter
+
+const policyRow = (criterion, target) => `${criterion.padEnd(38)}→ ${target}`;
+// The redaction example is pinned against the real scrub() of pudu_agent.gemma4_smoke in the Python suite.
+const REDACTION_BEFORE = "error en /Users/ana/proyecto/src/auth.py (blob sha256-cafebabedeadbeef) de ana";
+const REDACTION_AFTER = "error en [path] (blob [blob]) de [user]";
+
+function buildHybridTranscript(snapshot, smoke) {
+  const facts = gemmaFacts(snapshot, smoke);
+  if (!facts || !Number.isFinite(facts.probes.tools.wall_seconds)) return null;
+  const { model: info, probes } = facts;
+  const tools = `${formatNum(probes.tools.tokens_per_second, 1)} t/s y ${formatNum(probes.tools.wall_seconds, 1)} s`;
+  const label = (text) => `${text} ${HYBRID_LABEL}.`;
+  const tagged = (lines) => [dim(HYBRID_LABEL), ...lines];
+
+  return {
+    id: "hibrido",
+    title: "Local y nube, sin perder el control",
+    concept: {
+      title: "Datos, costo y verificación",
+      text: "Un modelo local y uno en la nube no compiten: se reparten el trabajo. Lo privado, lo frecuente y lo que debe funcionar sin red se queda en el equipo; solo el razonamiento difícil sale, como evidencia redactada, y todo lo que vuelve pasa por comprobaciones locales.",
+    },
+    snippets: ["redaction-scrub", "cloud-tag-guard"],
+    beats: [
+      sceneBeat("hybrid", 0, label(`El equipo guarda los insumos privados de la tarea (código del repositorio, logs y capturas) y corre ${info.tag}. La frontera separa lo que puede salir; el modelo en la nube queda fuera, dibujado solo como contorno porque en esta charla no se ejecuta.`)),
+      pbeat({
+        lines: tagged([
+          dim(policyRow("criterio", "destino")),
+          ok(policyRow("privacidad / código propietario", "local")),
+          ok(policyRow("alta frecuencia / bajo costo", "local")),
+          ok(policyRow("sin red en el escenario", "local")),
+          warn(policyRow("razonamiento largo multi-documento", "nube con evidencia redactada")),
+          ok(policyRow("verificación", "siempre local + humano")),
+        ]),
+        status: { state: "ok", text: "política de ruteo" },
+        note: label("La política decide por criterios, no por costumbre. Privacidad, alta frecuencia y falta de red mantienen el trabajo en el equipo; solo el razonamiento largo sobre varios documentos sale, y como evidencia redactada. La verificación nunca sale."),
+      }),
+      sceneBeat("hybrid", 1, label(`El trabajo barato o frecuente se queda dentro: extraer, clasificar, proponer llamadas a tools y revisar capturas. Los ritmos son los medidos con ${info.tag} en la corrida de humo (${SMOKE_LABEL}); la llamada a tools fue de ${tools}. Un filtro de redacción vigila la frontera.`)),
+      pbeat({
+        lines: tagged([
+          out(`antes:   ${REDACTION_BEFORE}`),
+          ok(`después: ${REDACTION_AFTER}`),
+          dim('scrub(texto, extra_terms=("ana",)) de pudu_agent.gemma4_smoke: rutas locales, digests de blobs y nombres de usuario'),
+          warn("lo que el filtro no reconoce no se redacta: reduce el riesgo, no lo elimina, y una persona revisa el paquete antes de enviarlo"),
+        ]),
+        snippet: "redaction-scrub", find: ["PATH_RE", "BLOB_RE", '"[user]"'],
+        status: { state: "warn", text: "redacción: reduce, no elimina" },
+        note: label("El filtro de la frontera aplica la misma idea que la corrida de humo antes de guardar su evidencia: reemplaza rutas locales, digests de blobs y nombres de usuario por marcas. Es una función real del repositorio; el envío a la nube no existe."),
+      }),
+      sceneBeat("hybrid", 2, label("Solo el razonamiento difícil sale. Un paquete pequeño de evidencia redactada cruza la frontera como un trazo fino: solo evidencia redactada, nunca el repositorio completo.")),
+      pbeat({
+        lines: tagged([
+          ok("sale: hallazgos redactados y referencias archivo:línea, relativas al repositorio"),
+          ok("sale: la pregunta concreta y el formato de respuesta esperado"),
+          warn("nunca sale: el repositorio completo"),
+          warn("nunca sale: credenciales ni secretos"),
+          warn("nunca sale: logs en bruto"),
+        ]),
+        status: { state: "warn", text: "paquete mínimo" },
+        note: label("El paquete se arma en local con lo que ya encontró el modelo local y el código determinista: hallazgos y referencias, no archivos. Lo demás se queda en el equipo."),
+      }),
+      sceneBeat("hybrid", 3, label("La respuesta de la nube vuelve como texto sin verificar. Comprobaciones deterministas locales la contrastan con el repositorio, y una persona decide.")),
+      pbeat({
+        lines: tagged([
+          out("respuesta de la nube: texto sin verificar"),
+          ok("AST: las funciones y los archivos que cita existen en el repositorio"),
+          ok("rg: cada referencia archivo:línea apunta a texto que aparece de verdad"),
+          ok("pruebas: lo que afirma sobre el comportamiento se comprueba en local"),
+          warn("Validez estructural ≠ veracidad: pasar estas comprobaciones no prueba que la conclusión sea correcta"),
+          ok("conclusiones bajo control humano: una persona decide"),
+        ]),
+        status: { state: "ok", text: "verificación local + humano" },
+        note: label("Es la misma regla de toda la charla: una respuesta bien formada no es una respuesta verdadera. Las comprobaciones descartan lo inventado que se puede comprobar; la decisión final es humana."),
+      }),
+      pbeat({
+        lines: tagged([
+          ok("cómo empezar:"),
+          out("· modelo local para clasificar, extraer y proponer llamadas a tools"),
+          out("· modelo en la nube solo para los casos de la política, con evidencia redactada"),
+          out("· registre qué cruzó la frontera: qué, cuándo y hacia dónde"),
+          out("· verifique cada respuesta con código local y revisión humana"),
+          warn("hoy el cliente de esta herramienta rechaza etiquetas de nube (cloud): nada de esto se ejecuta en esta charla"),
+        ]),
+        snippet: "cloud-tag-guard", find: ["_is_cloud_tag", "cloud model tags are not supported"],
+        status: { state: "warn", text: "diseño, no ejecución" },
+        note: label("Empiece por lo local y agregue la nube solo donde la política lo pida, dejando registro de lo que cruzó. El cliente de pudu-ai rechaza hoy las etiquetas de nube, así que este capítulo describe un diseño y no una función."),
+      }),
+    ],
+    concepts: [
+      { title: "Qué cruza la frontera", text: "Solo evidencia redactada y referencias, nunca el repositorio completo, las credenciales ni los logs en bruto. Lo que sale se registra." },
+      { title: "Validez estructural ≠ veracidad", text: "La respuesta de un modelo, local o en la nube, pasa por código determinista y por revisión humana antes de actuar." },
     ],
   };
 }
@@ -2148,6 +2347,7 @@ export function buildPuduTranscripts(snapshot, profile = null, smoke = null) {
 
   // ------------------------------------------------ Gemma 4: un modelo local, varios sentidos (opcional)
   const gemma4 = buildGemmaTranscript(snapshot, smoke);
+  const hibrido = buildHybridTranscript(snapshot, smoke);
 
   // ------------------------------------------------ De modelos a repositorios (Agent Lab)
   const lab = snapshot.agent_lab;
@@ -2287,7 +2487,7 @@ export function buildPuduTranscripts(snapshot, profile = null, smoke = null) {
     ],
   };
 
-  const all = { maquina, estimar, medir, variacion, contraste, puntaje, elegir, lanzamiento, ...(gemma4 ? { gemma: gemma4 } : {}), agentlab, trabajador };
+  const all = { maquina, estimar, medir, variacion, contraste, puntaje, elegir, lanzamiento, ...(gemma4 ? { gemma: gemma4 } : {}), agentlab, trabajador, ...(hibrido ? { hibrido } : {}) };
   for (const item of Object.values(all)) {
     item.disclaimer = DISCLAIMER;
     item.concepts = item.concepts || [item.concept];

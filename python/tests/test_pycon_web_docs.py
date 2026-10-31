@@ -54,10 +54,10 @@ class PyConJourneyDocumentationTests(unittest.TestCase):
 
     def test_registry_is_parsed_completely(self):
         chapters = journey_chapters()
-        self.assertEqual(len(chapters), 22)
+        self.assertEqual(len(chapters), 23)
         self.assertEqual(sum(row[3] for row in chapters), 30)
         self.assertEqual(sum(row[4] for row in chapters), 60)
-        self.assertEqual(sum(1 for row in chapters if row[2]), 5)
+        self.assertEqual(sum(1 for row in chapters if row[2]), 6)
 
     def test_runbook_documents_the_web_journey_controls_and_launch(self):
         for required in ("Recorrido web de la charla", "export PUDU_TRANSFORMERS_FIXTURE", "ArrowLeft", "PageUp",

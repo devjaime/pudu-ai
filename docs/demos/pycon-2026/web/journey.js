@@ -2318,7 +2318,7 @@ function buildSteps(data) {
     if (!rootEl) return;
     const transcript = transcripts[chapter.id];
     if (!transcript) {
-      const message = chapter.id === "gemma"
+      const message = chapter.id === "gemma" || chapter.id === "hibrido"
         ? "No se pudo cargar la evidencia de la corrida de humo de Gemma 4; esta reproducción no está disponible."
         : "No se pudo cargar el informe, el perfil o los datos locales; esta reproducción no está disponible.";
       rootEl.replaceChildren(el("p", "notice error", message));

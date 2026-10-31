@@ -564,13 +564,15 @@ class JourneyCodeSpecTests(unittest.TestCase):
     PUDU_IDS = ["fit-formula", "llama-bench-invocation", "bench-presets", "score-weights", "measured-origin",
                 "intent-router", "rg-search", "code-graph"]
     GEMMA_IDS = ["gemma-probe-payload", "gemma-tokens-per-second"]
-    EXPECTED_IDS = PYTHON_IDS + PUDU_IDS + GEMMA_IDS
+    HYBRID_IDS = ["redaction-scrub", "cloud-tag-guard"]
+    EXPECTED_IDS = PYTHON_IDS + PUDU_IDS + GEMMA_IDS + HYBRID_IDS
     ALLOWED_PATHS = {
         "python/pudu_agent/transformers_evidence.py", "python/pudu_agent/transformers_report.py",
         "python/pudu_agent/transformers_repo_profile.py", "python/pudu_agent/transformers_ollama_demo.py",
         "python/pudu_agent/protocol.py", "python/pudu_agent/search.py", "python/pudu_agent/graph.py",
         "src/compatibility/local.ts", "src/benchmark/engine.ts", "src/benchmark/presets.ts",
         "src/benchmark/score.ts", "src/storage/benchmarks.ts", "python/pudu_agent/gemma4_smoke.py",
+        "python/pudu_agent/model_client.py",
     }
 
     def setUp(self):
@@ -601,7 +603,8 @@ class JourneyCodeSpecTests(unittest.TestCase):
             with self.subTest(snippet=item["id"]):
                 self.assertEqual(item["language"], "typescript" if item["path"].endswith(".ts") else "python")
         self.assertEqual([item["language"] for item in self.snippets.values()],
-                         ["python"] * len(self.PYTHON_IDS) + ["typescript"] * 5 + ["python"] * 3 + ["python"] * len(self.GEMMA_IDS))
+                         ["python"] * len(self.PYTHON_IDS) + ["typescript"] * 5 + ["python"] * 3 + ["python"] * len(self.GEMMA_IDS)
+                         + ["python"] * len(self.HYBRID_IDS))
 
     def test_snippets_show_the_code_the_chapters_describe(self):
         expectations = {
@@ -625,6 +628,8 @@ class JourneyCodeSpecTests(unittest.TestCase):
             "code-graph": ("def visit_Call", "calls", "RESOLVED"),
             "gemma-probe-payload": ("def _payload", '"images"', '"think"', '"tools"'),
             "gemma-tokens-per-second": ("def tokens_per_second", "eval_count", "eval_duration"),
+            "redaction-scrub": ("def scrub", "PATH_RE", "BLOB_RE", '"[blob]"', '"[user]"'),
+            "cloud-tag-guard": ("def select_model", "_is_cloud_tag", "cloud model tags are not supported"),
         }
         for snippet_id, needles in expectations.items():
             for needle in needles:

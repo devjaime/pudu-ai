@@ -200,10 +200,12 @@ test("profile numbers used by the journey match the committed report", () => {
 
 const STEP_IDS = ["identidad", "ast", "ubicaciones", "medicion", "estados"];
 const PUDU_IDS = ["maquina", "estimar", "medir", "variacion", "contraste", "puntaje", "elegir", "lanzamiento", "agentlab", "trabajador"];
+// With the smoke evidence two more chapters exist: gemma after lanzamiento and hibrido after trabajador.
+const PUDU_IDS_WITH_SMOKE = PUDU_IDS.flatMap((id) => (id === "lanzamiento" ? [id, "gemma"] : id === "trabajador" ? [id, "hibrido"] : [id]));
 
 test("the journey has the step chapters between the method and the live model", () => {
   const ids = model.CHAPTERS.map((chapter) => chapter.id);
-  assert.deepEqual(ids, ["portada", ...PUDU_IDS.flatMap((id) => (id === "lanzamiento" ? [id, "gemma"] : [id])), "repositorio", "impacto", "metodo", ...STEP_IDS, "demostracion", "cierre"]);
+  assert.deepEqual(ids, ["portada", ...PUDU_IDS_WITH_SMOKE, "repositorio", "impacto", "metodo", ...STEP_IDS, "demostracion", "cierre"]);
   assert.equal(model.parseHash("#evidencia", model.CHAPTERS).chapter, ids.indexOf("estados"));
   assert.equal(model.parseHash("#artifacts", model.CHAPTERS).chapter, ids.indexOf("cierre"));
 });
@@ -340,7 +342,7 @@ test("transcript beats feed the navigation reducer as beat counts", () => {
 
 const WORKER_FLOW = JSON.parse(await readFile(new URL("../../../diagrams/local-task-worker-flow.json", EVIDENCE), "utf8"));
 const SNIPPET_IDS = ["fit-formula", "llama-bench-invocation", "bench-presets", "score-weights", "measured-origin",
-  "intent-router", "rg-search", "code-graph", "gemma-probe-payload", "gemma-tokens-per-second"];
+  "intent-router", "rg-search", "code-graph", "gemma-probe-payload", "gemma-tokens-per-second", "redaction-scrub", "cloud-tag-guard"];
 const visibleIds = (mode) => model.visibleChapterIndices(mode).map((index) => model.CHAPTERS[index].id);
 
 test("talk-length modes hide optional chapters in 30 min and keep the registry order in 60 min", () => {
@@ -350,7 +352,7 @@ test("talk-length modes hide optional chapters in 30 min and keep the registry o
   assert.equal(model.normalizeTalkMode("45"), "30");
   assert.equal(model.normalizeTalkMode(null), "30");
   const optional = model.CHAPTERS.filter((chapter) => chapter.optional).map((chapter) => chapter.id);
-  assert.deepEqual(optional, ["variacion", "puntaje", "lanzamiento", "gemma", "trabajador"]);
+  assert.deepEqual(optional, ["variacion", "puntaje", "lanzamiento", "gemma", "trabajador", "hibrido"]);
   assert.equal(visibleIds("60").length, model.CHAPTERS.length);
   assert.equal(visibleIds("30").length, model.CHAPTERS.length - optional.length);
   for (const id of optional) assert.ok(!visibleIds("30").includes(id), id);
@@ -947,7 +949,7 @@ test("the gemma chapter sits after lanzamiento, only in the 60-minute talk, and 
   assert.equal(chapter.anchors[0], "gemma-title");
   assert.ok(!visibleIds("30").includes("gemma"));
   assert.equal(visibleIds("30").length, 17);
-  assert.equal(visibleIds("60").length, 22);
+  assert.equal(visibleIds("60").length, 23);
   assert.equal(model.talkPlan("30").total, 30);
   assert.equal(model.talkPlan("60").total, 60);
   assert.equal(model.parseHash("#cap-gemma.2", model.CHAPTERS).chapter, at);
@@ -958,7 +960,7 @@ test("the senses scene is built only from the smoke evidence and keeps the other
   assert.deepEqual(Object.keys(model.buildSceneSpecs(snapshot)), ["memory", "stream", "compare"]);
   assert.deepEqual(Object.keys(model.buildSceneSpecs(snapshot, { schema: "other" })), ["memory", "stream", "compare"]);
   const specs = model.buildSceneSpecs(snapshot, smoke);
-  assert.deepEqual(Object.keys(specs), ["memory", "stream", "compare", "senses"]);
+  assert.deepEqual(Object.keys(specs), ["memory", "stream", "compare", "senses", "hybrid"]);
   assert.deepEqual(specs.memory, model.buildSceneSpecs(snapshot).memory);
   assert.equal(specs.senses.length, 3);
   for (const [step, spec] of specs.senses.entries()) {
@@ -1029,7 +1031,7 @@ test("the gemma transcript only exists with the smoke evidence and sits right af
   assert.ok(!("gemma" in model.buildPuduTranscripts(snapshot, profile)));
   assert.ok(!("gemma" in model.buildPuduTranscripts(snapshot, profile, { schema: "other" })));
   const transcripts = model.buildPuduTranscripts(snapshot, profile, smoke);
-  assert.deepEqual(Object.keys(transcripts), [...PUDU_IDS.flatMap((id) => (id === "lanzamiento" ? [id, "gemma"] : [id]))]);
+  assert.deepEqual(Object.keys(transcripts), PUDU_IDS_WITH_SMOKE);
   const gemma = transcripts.gemma;
   assert.equal(gemma.id, "gemma");
   assert.equal(gemma.disclaimer, model.DISCLAIMER);
@@ -1044,7 +1046,7 @@ test("the gemma transcript only exists with the smoke evidence and sits right af
     if (item.snippet) assert.ok(gemma.snippets.includes(item.snippet));
     for (const line of item.lines) assert.ok(["out", "ok", "warn", "dim"].includes(line.kind));
   }
-  for (const id of Object.keys(transcripts)) if (id !== "gemma") assert.deepEqual(transcripts[id], model.buildPuduTranscripts(snapshot, profile)[id]);
+  for (const id of Object.keys(transcripts)) if (id !== "gemma" && id !== "hibrido") assert.deepEqual(transcripts[id], model.buildPuduTranscripts(snapshot, profile)[id]);
 });
 
 test("the gemma practical beats show the recorded prompts, answers and numbers from the evidence", () => {
@@ -1146,4 +1148,235 @@ test("the gemma beats feed the navigation reducer in the 60-minute talk", () => 
   for (let step = 0; step < 7; step += 1) state = model.navigateIn(state, { type: "next" }, counts, visible);
   assert.deepEqual(state, { chapter: at, beat: 7 });
   assert.equal(model.navigateIn(state, { type: "next" }, counts, visible).chapter, at + 1);
+});
+
+// ---------------------------------------------------------------- GH-003: the local + cloud chapter (illustrative design)
+
+const ILLUSTRATIVE = "diseño ilustrativo · no se ejecuta en esta charla";
+const hybridScenes = () => model.buildSceneSpecs(snapshot, smoke).hybrid;
+const hybridTranscript = () => model.buildPuduTranscripts(snapshot, profile, smoke).hibrido;
+const boxOf = (view, id) => view.boxes.find((item) => item.id === id);
+const sceneText = (view) => [view.caption, ...view.legend.map((entry) => entry.label), ...view.boxes.map((item) => item.label)].join("\n");
+const hybridCopy = () => [allText(hybridTranscript()), ...hybridScenes().map(sceneText)].join("\n");
+
+test("the hibrido chapter sits between trabajador and repositorio, only in the 60-minute talk, and the budgets add up", () => {
+  const ids = model.CHAPTERS.map((chapter) => chapter.id);
+  const at = ids.indexOf("hibrido");
+  assert.equal(ids[at - 1], "trabajador");
+  assert.equal(ids[at + 1], "repositorio");
+  const chapter = model.CHAPTERS[at];
+  assert.deepEqual({ domId: chapter.domId, short: chapter.short, optional: chapter.optional, minutes: chapter.minutes, title: chapter.title },
+    { domId: "hibrido", short: "Local + cloud", optional: true, minutes: [0, 4], title: "Local y nube, sin perder el control" });
+  assert.equal(chapter.anchors[0], "hibrido-title");
+  assert.ok(!visibleIds("30").includes("hibrido"));
+  assert.equal(visibleIds("30").length, 17);
+  assert.equal(visibleIds("60").length, 23);
+  assert.equal(model.talkPlan("30").total, 30);
+  assert.equal(model.talkPlan("60").total, 60);
+  assert.equal(model.parseHash("#cap-hibrido.3", model.CHAPTERS).chapter, at);
+  for (const item of model.talkPlan("60").items) assert.ok(item.minutes >= (item.optional ? 2 : 1), item.id);
+  // The 60-minute budgets after the trims (maquina 4 to 3, variacion 3 to 2, puntaje 3 to 2, trabajador 3 to 2).
+  assert.deepEqual(Object.fromEntries(model.CHAPTERS.map((entry) => [entry.id, entry.minutes[1]])), {
+    portada: 1, maquina: 3, estimar: 3, medir: 4, variacion: 2, contraste: 4, puntaje: 2, elegir: 3, lanzamiento: 2, gemma: 4,
+    agentlab: 4, trabajador: 2, hibrido: 4, repositorio: 3, impacto: 2, metodo: 1, identidad: 2, ast: 2, ubicaciones: 2,
+    medicion: 2, estados: 2, demostracion: 4, cierre: 2,
+  });
+  // The 30-minute budgets are untouched.
+  assert.equal(model.CHAPTERS.filter((entry) => !entry.optional).map((entry) => entry.minutes[0]).join(","), "1,3,2,3,3,2,3,3,1,1,1,1,1,1,1,2,1");
+});
+
+test("the hybrid scene is built only from usable smoke evidence and every view is labeled as an illustrative design", () => {
+  assert.ok(!("hybrid" in model.buildSceneSpecs(snapshot)));
+  assert.ok(!("hybrid" in model.buildSceneSpecs(snapshot, { schema: "other" })));
+  assert.deepEqual(model.buildSceneSpecs(snapshot, smoke).memory, model.buildSceneSpecs(snapshot).memory);
+  const views = hybridScenes();
+  assert.equal(views.length, 4);
+  for (const [step, view] of views.entries()) {
+    const ids = view.boxes.map((item) => item.id);
+    assert.equal(new Set(ids).size, ids.length, `hybrid:${step} has unique ids`);
+    assert.ok(view.legend.length >= 2);
+    assert.ok(view.caption.includes(ILLUSTRATIVE), `hybrid:${step} caption is labeled illustrative`);
+    for (const item of view.boxes) for (const key of ["x", "y", "z", "w", "h", "d", "opacity"]) assert.ok(Number.isFinite(item[key]), `hybrid:${step}:${item.id}.${key}`);
+    // The cloud model is outside the machine and drawn only as an outline: it never runs.
+    const volume = boxOf(view, "volume");
+    const frontier = boxOf(view, "frontier");
+    const cloud = boxOf(view, "cloud");
+    assert.ok(volume && frontier && cloud, `hybrid:${step} draws the machine, the frontier and the cloud`);
+    assert.ok(volume.x + volume.w / 2 <= frontier.x, "the frontier is at the edge of the machine");
+    assert.ok(cloud.x - cloud.w / 2 > frontier.x + frontier.w / 2, "the cloud model sits outside the frontier");
+    assert.equal(cloud.wire, true, "the cloud model is an outline");
+    assert.ok(cloud.label.includes("modelo en la nube"));
+  }
+});
+
+test("hybrid view 0 keeps the private inputs and the local model inside the machine, behind the frontier", () => {
+  const view = hybridScenes()[0];
+  const volume = boxOf(view, "volume");
+  const inside = (item) => item.x - item.w / 2 >= volume.x - volume.w / 2 && item.x + item.w / 2 <= volume.x + volume.w / 2;
+  for (const id of ["input:repo", "input:logs", "input:screenshots", `block:${smoke.model.tag}`]) {
+    assert.ok(boxOf(view, id), id);
+    assert.ok(inside(boxOf(view, id)), `${id} is inside the machine`);
+  }
+  const labels = view.boxes.map((item) => item.label).join(" ");
+  for (const needle of ["código", "logs", "capturas", smoke.model.tag, "frontera"]) assert.ok(labels.includes(needle), needle);
+  assert.deepEqual(view.streams, []);
+});
+
+test("hybrid view 1 keeps the cheap and frequent work local at the measured rates and puts a redaction filter at the boundary", () => {
+  const view = hybridScenes()[1];
+  const frontier = boxOf(view, "frontier");
+  assert.ok(view.streams.length >= 3);
+  for (const stream of view.streams) assert.ok(stream.to[0] <= frontier.x - frontier.w / 2, `${stream.id} stops before the frontier`);
+  const tools = smoke.probes.tools;
+  assert.equal(tools.tokens_per_second, 32);
+  assert.equal(tools.wall_seconds, 1.6);
+  assert.equal(view.streams.find((stream) => stream.id === "local:tools").rate, model.particleRate(tools.tokens_per_second));
+  assert.equal(view.streams.find((stream) => stream.id === "local:vision").rate, model.particleRate(smoke.probes.vision.tokens_per_second));
+  assert.equal(view.streams.find((stream) => stream.id === "local:extract").rate, model.particleRate(smoke.probes.text.tokens_per_second));
+  const toolsLabel = boxOf(view, "rate:tools").label;
+  assert.ok(toolsLabel.includes("32 t/s") && toolsLabel.includes("1,6 s") && toolsLabel.includes("medido"), toolsLabel);
+  const filter = boxOf(view, "redaction-filter");
+  assert.ok(filter.label.includes("redacción"));
+  assert.ok(filter.x < frontier.x && filter.x + filter.w / 2 <= frontier.x - frontier.w / 2, "the filter sits just inside the frontier");
+  const text = sceneText(view);
+  for (const needle of ["clasificar", "extraer", "tools", "capturas", "medido"]) assert.ok(text.includes(needle), needle);
+});
+
+test("hybrid view 2 sends one thin stream of redacted evidence across the frontier and nothing else", () => {
+  const view = hybridScenes()[2];
+  const frontier = boxOf(view, "frontier");
+  const crossing = view.streams.filter((stream) => stream.from[0] < frontier.x && stream.to[0] > frontier.x);
+  assert.equal(crossing.length, 1);
+  const packet = crossing[0];
+  assert.equal(packet.id, "packet");
+  const local = hybridScenes()[1].streams;
+  for (const stream of local) {
+    assert.ok(packet.spread < stream.spread, "the packet is thinner than a local stream");
+    assert.ok(packet.rate < stream.rate, "the packet is sparser than a local stream");
+  }
+  const cloud = boxOf(view, "cloud");
+  assert.ok(packet.to[0] <= cloud.x - cloud.w / 2 + 1e-9, "the packet ends at the cloud model");
+  assert.ok(packet.from[0] <= boxOf(view, "redaction-filter").x + boxOf(view, "redaction-filter").w, "the packet leaves from the redaction filter");
+  assert.ok(view.caption.includes("solo evidencia redactada, nunca el repositorio completo"));
+  assert.ok(boxOf(view, "input:repo").opacity < 0.5, "the repository stays home, drawn dimmed");
+  assert.ok(sceneText(view).includes("nunca el repositorio completo"));
+});
+
+test("hybrid view 3 brings the answer home to local deterministic checks and a human decision", () => {
+  const view = hybridScenes()[3];
+  const frontier = boxOf(view, "frontier");
+  const volume = boxOf(view, "volume");
+  const back = view.streams.find((stream) => stream.id === "answer");
+  assert.ok(back.from[0] > frontier.x && back.to[0] < frontier.x, "the answer crosses back over the frontier");
+  const checks = boxOf(view, "checks");
+  assert.ok(checks.x + checks.w / 2 <= volume.x + volume.w / 2, "the checks run inside the machine");
+  assert.ok(["AST", "rg", "pruebas"].every((word) => checks.label.includes(word)), checks.label);
+  assert.ok(boxOf(view, "human").label.includes("decisión humana"));
+  assert.ok(view.streams.some((stream) => stream.id === "decision"));
+  assert.ok(/Validez estructural ≠ veracidad/.test(view.caption) && view.caption.includes("sin verificar"));
+});
+
+test("every hybrid view stays inside the canvas at the three target viewports", () => {
+  assertScenesFramed({ hybrid: hybridScenes() });
+});
+
+test("the hibrido transcript only exists with the smoke evidence and is an alternating scene and terminal walkthrough", () => {
+  assert.ok(!("hibrido" in model.buildPuduTranscripts(snapshot, profile)));
+  assert.ok(!("hibrido" in model.buildPuduTranscripts(snapshot, profile, { schema: "other" })));
+  const hibrido = hybridTranscript();
+  assert.equal(hibrido.id, "hibrido");
+  assert.equal(hibrido.title, "Local y nube, sin perder el control");
+  assert.equal(hibrido.disclaimer, model.DISCLAIMER);
+  assert.deepEqual(hibrido.snippets, ["redaction-scrub", "cloud-tag-guard"]);
+  assert.equal(hibrido.beats.length, 9);
+  assert.deepEqual(hibrido.beats.map((item) => item.view), ["scene", "terminal", "scene", "terminal", "scene", "terminal", "scene", "terminal", "terminal"]);
+  assert.deepEqual(hibrido.beats.filter((item) => item.view === "scene").map((item) => item.scene), [0, 1, 2, 3].map((step) => ({ kind: "hybrid", step })));
+  const specs = model.buildSceneSpecs(snapshot, smoke);
+  for (const item of hibrido.beats) {
+    assert.ok(item.note.length > 10);
+    if (item.view === "scene") assert.ok(specs[item.scene.kind][item.scene.step]);
+    if (item.snippet) assert.ok(hibrido.snippets.includes(item.snippet));
+    for (const line of item.lines) assert.ok(["out", "ok", "warn", "dim"].includes(line.kind));
+  }
+});
+
+test("every hibrido beat and scene carries the illustrative label and no beat claims anything was executed", () => {
+  const hibrido = hybridTranscript();
+  for (const [index, item] of hibrido.beats.entries()) {
+    assert.ok(item.note.includes(ILLUSTRATIVE), `beat ${index} note is labeled`);
+    if (item.view === "terminal") {
+      assert.ok(item.lines.some((line) => line.kind === "dim" && line.text.includes(ILLUSTRATIVE)), `beat ${index} terminal is labeled`);
+      assert.equal(item.command, null, `beat ${index} shows no command as if it were run`);
+    }
+  }
+  for (const view of hybridScenes()) assert.ok(view.caption.includes(ILLUSTRATIVE));
+  const copy = hybridCopy();
+  assert.ok(!/ejecut(ó|aron|ado)\b/.test(copy.replace(/no se ejecuta|no se ejecutó/g, "")), "nothing is described as executed");
+});
+
+test("the hibrido beats show the routing policy, the redaction, the packet, the local checks and how to start", () => {
+  const [anchor, policy, , redaction, , packet, , verification, start] = hybridTranscript().beats;
+  const beatText = (item) => [item.note, ...item.lines.map((line) => line.text)].join("\n");
+  // The routing decision table, one row per criterion.
+  const rows = policy.lines.map((line) => line.text);
+  const row = (criterion) => rows.find((text) => text.startsWith(criterion));
+  assert.match(row("privacidad / código propietario"), /→ local$/);
+  assert.match(row("alta frecuencia / bajo costo"), /→ local$/);
+  assert.match(row("sin red en el escenario"), /→ local$/);
+  assert.match(row("razonamiento largo multi-documento"), /→ nube con evidencia redactada$/);
+  assert.match(row("verificación"), /→ siempre local \+ humano$/);
+  assert.ok(anchor.view === "scene" && policy.view === "terminal");
+  // Redaction: the example is the one the real scrub function produces (pinned in the Python suite).
+  assert.ok(redaction.lines.some((line) => line.text.includes("error en /Users/ana/proyecto/src/auth.py (blob sha256-cafebabedeadbeef) de ana")));
+  assert.ok(redaction.lines.some((line) => line.text.includes("error en [path] (blob [blob]) de [user]")));
+  assert.equal(redaction.snippet, "redaction-scrub");
+  assert.ok(redaction.find.includes("PATH_RE") && redaction.find.includes("BLOB_RE"));
+  assert.ok(beatText(redaction).includes("reduce el riesgo, no lo elimina"));
+  // The escalation packet: what goes out and what never does.
+  const out = beatText(packet);
+  for (const needle of ["hallazgos redactados", "archivo:línea", "nunca sale: el repositorio completo", "nunca sale: credenciales", "nunca sale: logs en bruto"]) {
+    assert.ok(out.includes(needle), needle);
+  }
+  // Local verification of the answer.
+  const verify = beatText(verification);
+  for (const needle of ["AST", "rg", "pruebas", "Validez estructural ≠ veracidad", "conclusiones bajo control humano"]) assert.ok(verify.includes(needle), needle);
+  // Getting started, tied to the client that still rejects cloud tags.
+  const closing = beatText(start);
+  for (const needle of ["cómo empezar", "modelo local", "modelo en la nube", "registre qué cruzó la frontera", "rechaza"]) assert.ok(closing.toLowerCase().includes(needle.toLowerCase()), needle);
+  assert.equal(start.snippet, "cloud-tag-guard");
+  assert.ok(start.find.includes("cloud model tags are not supported"));
+});
+
+test("the hibrido chapter shows no figure other than the measured local ones, names no vendor and carries no link", () => {
+  const copy = hybridCopy();
+  const allowed = [smoke.probes.tools.tokens_per_second, smoke.probes.tools.wall_seconds, smoke.probes.text.tokens_per_second, smoke.probes.vision.tokens_per_second];
+  assert.deepEqual(allowed, [32, 1.6, 18.7, 16.7]);
+  const figures = tokensOf(copy);
+  for (const item of figures) {
+    assert.ok(allowed.some((known) => Math.abs(known - item.value) <= 0.5 * 10 ** -item.decimals + 1e-9), `hibrido: number ${item.value} is not a measured local figure`);
+  }
+  for (const value of allowed.slice(0, 2)) assert.ok(figures.some((item) => item.value === value), `the measured ${value} is shown`);
+  assert.ok(copy.includes("medido"));
+  assert.ok(!/https?:/.test(copy));
+  assert.ok(!/openai|anthropic|claude|gpt|gemini|google|azure|amazon|aws|bedrock|mistral|cohere|ollama cloud|\bcloud\b.*\b(?:pro|plus)\b/i.test(copy), "no vendor or cloud model is named");
+});
+
+test("the hibrido copy uses usted and never voseo or tuteo", () => {
+  const joined = hybridCopy().toLowerCase();
+  for (const word of ["pulsá", "validá", "mirá", "tenés", "podés", "elegí", "avanzá", "hacé", "seleccioná", "fijate", "tienes", "puedes", "mira ", "registra ", "verifica ", "usa "]) {
+    assert.ok(!joined.includes(word), word);
+  }
+});
+
+test("the hibrido beats feed the navigation reducer in the 60-minute talk", () => {
+  const transcripts = { ...model.buildTranscripts(report, profile), ...model.buildPuduTranscripts(snapshot, profile, smoke) };
+  const counts = model.CHAPTERS.map((chapter) => transcripts[chapter.id]?.beats.length ?? 1);
+  const visible = model.visibleChapterIndices("60");
+  const at = model.CHAPTERS.findIndex((chapter) => chapter.id === "hibrido");
+  assert.equal(counts[at], 9);
+  let state = { chapter: at, beat: 0 };
+  for (let step = 0; step < 8; step += 1) state = model.navigateIn(state, { type: "next" }, counts, visible);
+  assert.deepEqual(state, { chapter: at, beat: 8 });
+  assert.equal(model.navigateIn(state, { type: "next" }, counts, visible).chapter, at + 1);
+  assert.equal(model.navigateIn({ chapter: at, beat: 0 }, { type: "prev" }, counts, visible).chapter, at - 1);
 });

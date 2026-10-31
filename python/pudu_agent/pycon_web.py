@@ -150,6 +150,12 @@ JOURNEY_CODE_SPEC = (
     {"id": "gemma-tokens-per-second", "title": "Velocidad de generación a partir de los contadores de Ollama",
      "language": "python", "path": "python/pudu_agent/gemma4_smoke.py", "function": "tokens_per_second",
      "start": None, "end": None},
+    {"id": "redaction-scrub", "title": "La redacción que se aplicaría en la frontera: rutas, blobs y usuarios",
+     "language": "python", "path": "python/pudu_agent/gemma4_smoke.py", "function": "scrub",
+     "start": None, "end": None},
+    {"id": "cloud-tag-guard", "title": "Hoy el cliente rechaza las etiquetas de nube",
+     "language": "python", "path": "python/pudu_agent/model_client.py", "function": "select_model", "nested": True,
+     "start": None, "end": None},
 )
 
 

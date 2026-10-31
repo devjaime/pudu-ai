@@ -226,7 +226,7 @@ class JourneyShellTests(unittest.TestCase):
     def test_step_chapters_follow_the_journey_order_and_close_with_the_build_recap(self):
         html = (WEB / "index.html").read_text(encoding="utf-8")
         order = ["portada", "maquina", "estimar", "medir", "variacion", "contraste", "puntaje", "elegir",
-                 "lanzamiento", "gemma", "agentlab", "trabajador", "repositorio", "impacto", "metodo", "identidad", "ast",
+                 "lanzamiento", "gemma", "agentlab", "trabajador", "hibrido", "repositorio", "impacto", "metodo", "identidad", "ast",
                  "ubicaciones", "medicion", "estados", "demostracion", "cierre"]
         self.assertEqual(re.findall(r'<section class="chapter[^"]*"[^>]*data-chapter="([a-z]+)"', html), order)
         for chapter in ("identidad", "ast", "ubicaciones", "medicion", "estados"):
@@ -278,8 +278,8 @@ class JourneyShellTests(unittest.TestCase):
 
 class LocalModelChapterTests(unittest.TestCase):
     NEW = ("maquina", "estimar", "medir", "variacion", "contraste", "puntaje", "elegir", "lanzamiento", "gemma",
-           "agentlab", "trabajador")
-    OPTIONAL = ("variacion", "puntaje", "lanzamiento", "gemma", "trabajador")
+           "agentlab", "trabajador", "hibrido")
+    OPTIONAL = ("variacion", "puntaje", "lanzamiento", "gemma", "trabajador", "hibrido")
 
     def setUp(self):
         self.html = (WEB / "index.html").read_text(encoding="utf-8")
@@ -365,6 +365,31 @@ class LocalModelChapterTests(unittest.TestCase):
                 self.assertIn(phrase, self.model)
         self.assertIn("Un modelo local, varios sentidos", self.html)
         self.assertIn('data-nav="gemma"', self.html)
+
+    def test_hybrid_chapter_is_illustrative_loopback_only_and_renders_without_unsafe_apis(self):
+        self.assertIn("Local y nube, sin perder el control", self.html)
+        self.assertIn('data-nav="hibrido"', self.html)
+        self.assertIn("Local + cloud", self.html)
+        section = self.html[self.html.index('data-chapter="hibrido"'):self.html.index('data-chapter="repositorio"')]
+        self.assertIn("diseño ilustrativo · no se ejecuta en esta charla", section.casefold())
+        self.assertNotRegex(self.html + self.model, r"https?://")
+        for phrase in ("diseño ilustrativo · no se ejecuta en esta charla", "solo evidencia redactada, nunca el repositorio completo",
+                       "nube con evidencia redactada", "siempre local + humano", "hybrid"):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, self.model)
+        self.assertIn("Solo en este equipo", self.html)
+        self.assertIn("hibrido", self.script)
+        for forbidden in ("innerHTML", "eval(", "new Function"):
+            self.assertNotIn(forbidden, self.script)
+
+    def test_hybrid_redaction_example_is_what_the_real_scrub_function_produces(self):
+        from pudu_agent.gemma4_smoke import scrub
+
+        before = "error en /Users/ana/proyecto/src/auth.py (blob sha256-cafebabedeadbeef) de ana"
+        after = "error en [path] (blob [blob]) de [user]"
+        self.assertEqual(scrub(before, extra_terms=("ana",)), after)
+        self.assertIn(before, self.model)
+        self.assertIn(after, self.model)
 
     def test_stat_counters_never_wrap(self):
         rule = re.search(r"\.stat-value\{[^}]*\}", self.css).group(0)
