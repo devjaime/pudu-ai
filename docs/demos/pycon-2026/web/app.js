@@ -105,7 +105,7 @@ async function refreshPreflight() {
     preflight.dataset.state = state.ready ? "ready" : "blocked";
   } catch {
     preflightReady = false;
-    preflight.replaceChildren(element("span", "", "No se pudo verificar el servicio local. Puedes revisar el informe estático."));
+    preflight.replaceChildren(element("span", "", "No se pudo verificar el servicio local. Puede revisar el informe estático."));
     preflight.dataset.state = "error";
   }
 }
@@ -118,7 +118,7 @@ async function refreshModels() {
     installedModels = Array.isArray(inventory.models) ? inventory.models.filter((model) =>
       typeof model.tag === "string" && typeof model.digest === "string" && model.tag && model.digest) : [];
     modelSelect.replaceChildren();
-    modelSelect.append(new Option(installedModels.length ? "Selecciona un modelo" : "No hay modelos instalados", ""));
+    modelSelect.append(new Option(installedModels.length ? "Seleccione un modelo" : "No hay modelos instalados", ""));
     installedModels.forEach((model, index) => {
       modelSelect.append(new Option(`${model.tag} · ${model.digest}`, String(index)));
     });
@@ -190,7 +190,7 @@ async function pollActiveRun(runId) {
       },
     );
     if (outcome.kind === "pending") {
-      runStatus.textContent = `La consulta de ${runId} alcanzó su límite local. El servidor puede seguir trabajando; continúa consultando esta misma corrida.`;
+      runStatus.textContent = `La consulta de ${runId} alcanzó su límite local. El servidor puede seguir trabajando; continúe consultando esta misma corrida.`;
       return;
     }
     activeRunId = null;

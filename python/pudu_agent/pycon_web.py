@@ -73,6 +73,8 @@ PRESENTATION_UI_ASSETS = {
     "/web/journey.js": ("docs/demos/pycon-2026/web/journey.js", "text/javascript; charset=utf-8",
                         MAX_UI_ASSET_BYTES),
     "/web/journey.css": ("docs/demos/pycon-2026/web/journey.css", "text/css; charset=utf-8", MAX_UI_ASSET_BYTES),
+    "/web/journey-model.mjs": ("docs/demos/pycon-2026/web/journey-model.mjs", "text/javascript; charset=utf-8",
+                               MAX_UI_ASSET_BYTES),
     "/web/vendor/three.module.js": ("docs/demos/pycon-2026/web/vendor/three.module.js",
                                     "text/javascript; charset=utf-8", MAX_VENDOR_ASSET_BYTES),
     "/web/vendor/three.core.js": ("docs/demos/pycon-2026/web/vendor/three.core.js",

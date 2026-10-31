@@ -34,13 +34,15 @@ class PresentationUiTests(unittest.TestCase):
     def test_fixed_ui_routes_are_exact_and_traversal_is_not_routed(self):
         self.assertEqual(set(PRESENTATION_UI_ASSETS), {
             "/", "/web/styles.css", "/web/app.js", "/web/run-state.mjs", "/web/journey.js", "/web/journey.css",
-            "/web/vendor/three.module.js", "/web/vendor/three.core.js"})
+            "/web/journey-model.mjs", "/web/vendor/three.module.js", "/web/vendor/three.core.js"})
         self.assertEqual(PRESENTATION_UI_ASSETS["/"],
                          ("docs/demos/pycon-2026/web/index.html", "text/html; charset=utf-8", 256 * 1024))
         self.assertEqual(PRESENTATION_UI_ASSETS["/web/journey.js"],
                          ("docs/demos/pycon-2026/web/journey.js", "text/javascript; charset=utf-8", 256 * 1024))
         self.assertEqual(PRESENTATION_UI_ASSETS["/web/journey.css"],
                          ("docs/demos/pycon-2026/web/journey.css", "text/css; charset=utf-8", 256 * 1024))
+        self.assertEqual(PRESENTATION_UI_ASSETS["/web/journey-model.mjs"],
+                         ("docs/demos/pycon-2026/web/journey-model.mjs", "text/javascript; charset=utf-8", 256 * 1024))
         for route in ("/web/vendor/three.module.js", "/web/vendor/three.core.js"):
             relative, content_type, limit = PRESENTATION_UI_ASSETS[route]
             self.assertEqual(relative, "docs/demos/pycon-2026" + route)
@@ -125,8 +127,8 @@ class PresentationUiTests(unittest.TestCase):
         html = (WEB / "index.html").read_text(encoding="utf-8")
         visible_text = re.sub(r"<[^>]+>", " ", html)
         visible_text = re.sub(r"\s+", " ", visible_text).casefold()
-        self.assertLess(html.index("id=\"impacto\""), html.index("id=\"repositorio\""))
-        self.assertLess(html.index("id=\"repositorio\""), html.index("id=\"metodo\""))
+        self.assertLess(html.index("id=\"repositorio\""), html.index("id=\"impacto\""))
+        self.assertLess(html.index("id=\"impacto\""), html.index("id=\"metodo\""))
         for phrase in ("framework de definición de modelos", "2.764 archivos python",
                        "1.709 archivos python de pruebas", "531 directorios de modelos",
                        "python 3.10+", "pytorch 2.6+", "huggingface-hub", "tokenizers",
@@ -152,6 +154,70 @@ class PresentationUiTests(unittest.TestCase):
         self.assertIn("prefers-reduced-motion", css)
         self.assertIn(":focus-visible", css)
         self.assertRegex(css, r"min-width:\s*320px")
+
+
+class JourneyShellTests(unittest.TestCase):
+    def test_repository_chapter_comes_first_after_the_cover(self):
+        html = (WEB / "index.html").read_text(encoding="utf-8")
+        positions = [html.index(f'data-chapter="{chapter}"') for chapter in ("portada", "repositorio", "impacto", "metodo")]
+        self.assertEqual(positions, sorted(positions))
+
+    def test_index_loads_journey_assets_and_exposes_chapter_navigation(self):
+        html = (WEB / "index.html").read_text(encoding="utf-8")
+        parser = Landmarks()
+        parser.feed(html)
+        self.assertIn('<link rel="stylesheet" href="/web/journey.css">', html)
+        self.assertIn('<script type="module" src="/web/journey.js"></script>', html)
+        for element_id in ("journey-nav", "journey-progress", "journey-announcer", "repo-stage", "repo-stats",
+                           "repo-view-toggle", "repo-tooltip"):
+            with self.subTest(element_id=element_id):
+                self.assertIn(element_id, parser.ids)
+        self.assertRegex(html, r'<nav[^>]*id="journey-nav"[^>]*aria-label="[^"]+"')
+        self.assertRegex(html, r'id="journey-announcer"[^>]*aria-live="polite"')
+        self.assertRegex(html, r'aria-label="Capítulo anterior"')
+        self.assertRegex(html, r'aria-label="Capítulo siguiente"')
+
+    def test_visible_copy_in_new_markup_uses_usted_not_voseo(self):
+        html = (WEB / "index.html").read_text(encoding="utf-8")
+        visible = re.sub(r"<[^>]+>", " ", html)
+        for voseo in ("pulsá", "validá", "mirá", "tenés", "podés", "elegí", "avanzá", "hacé"):
+            with self.subTest(word=voseo):
+                self.assertNotIn(voseo, visible.casefold())
+
+    def test_journey_scripts_follow_the_same_safe_rendering_rules(self):
+        for name in ("journey.js", "journey-model.mjs"):
+            text = (WEB / name).read_text(encoding="utf-8")
+            with self.subTest(name=name):
+                self.assertNotRegex(text, r"https?://|//(?:fonts|cdn)\.")
+                self.assertNotRegex(text, r"\beval\s*\(|new\s+Function\s*\(")
+                self.assertNotRegex(text, r"innerHTML|insertAdjacentHTML|outerHTML|document\.write")
+                self.assertNotRegex(text, r"setAttribute\(\s*[\"']style[\"']")
+                self.assertNotRegex(text, r"<style|importScripts|XMLHttpRequest|WebSocket")
+        script = (WEB / "journey.js").read_text(encoding="utf-8")
+        self.assertIn("textContent", script)
+        self.assertIn("/api/presentation/repo-profile.json", script)
+        self.assertIn("/web/vendor/three.module.js", script)
+        self.assertIn("prefers-reduced-motion", script)
+        self.assertIn("/web/journey-model.mjs", script)
+        css = (WEB / "journey.css").read_text(encoding="utf-8")
+        self.assertIn("prefers-reduced-motion", css)
+        self.assertIn(":focus-visible", css)
+        self.assertNotRegex(css, r"https?://|@import|url\(\s*[\"']?(?!data:)")
+
+    def test_html_has_no_inline_styles_or_style_blocks(self):
+        html = (WEB / "index.html").read_text(encoding="utf-8")
+        self.assertNotRegex(html, r"\sstyle\s*=")
+        self.assertNotRegex(html, r"<style\b")
+
+    def test_static_repository_numbers_match_the_committed_profile(self):
+        import json
+        profile = json.loads((ROOT / "docs/demos/pycon-2026/evidence/repo-profile.json").read_text(encoding="utf-8"))
+        html = (WEB / "index.html").read_text(encoding="utf-8")
+        visible = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
+        dotted = lambda value: f"{value:,}".replace(",", ".")
+        self.assertIn(f"{dotted(profile['totals']['source_files'])} archivos Python", visible)
+        self.assertIn(f"{dotted(profile['totals']['test_files'])} archivos Python de pruebas", visible)
+        self.assertIn(f"{profile['totals']['model_directories']} directorios de modelos", visible)
 
 
 if __name__ == "__main__":

@@ -141,6 +141,7 @@ class WebApiTests(unittest.TestCase):
             "docs/demos/pycon-2026/web/run-state.mjs": "export {};",
             "docs/demos/pycon-2026/web/journey.js": "export {};",
             "docs/demos/pycon-2026/web/journey.css": "/* journey */",
+            "docs/demos/pycon-2026/web/journey-model.mjs": "export const CHAPTERS = [];",
             "docs/demos/pycon-2026/web/vendor/three.module.js": "export const REVISION = '187';",
             "docs/demos/pycon-2026/web/vendor/three.core.js": "export const CORE = true;",
             "docs/demos/pycon-2026/evidence/report.json": '{"schema":"pudu.report/v1"}',
@@ -312,7 +313,7 @@ class WebApiTests(unittest.TestCase):
 
     def test_presentation_asset_routes_use_only_the_fixed_allowlist(self):
         for route in ("/", "/web/styles.css", "/web/app.js", "/web/run-state.mjs", "/web/journey.js",
-                      "/web/journey.css", "/web/vendor/three.module.js", "/web/vendor/three.core.js"):
+                      "/web/journey.css", "/web/journey-model.mjs", "/web/vendor/three.module.js", "/web/vendor/three.core.js"):
             with self.subTest(route=route):
                 response = self.request(route)
                 self.assertIn(response.headers.get_content_type(), {"text/html", "text/css", "text/javascript"})
