@@ -55,7 +55,7 @@ Show the PyCon audience how to use local models for concrete tasks, one task at 
 
 ## Tasks
 
-- [ ] UC-001 — Tool-call engine (`pudu_agent.tool_loop`): a multi-turn `/api/chat` client with an allowlisted tool registry, argument validation (types, enums, ranges), a max-iterations cap, structured events, and loopback-only access. Route: delegated writer.
+- [x] UC-001 — Tool-call engine (`pudu_agent.tool_loop`): a multi-turn `/api/chat` client with an allowlisted tool registry, argument validation (types, enums, ranges), a max-iterations cap, structured events, and loopback-only access. Route: delegated writer.
 - [ ] UC-002 — House simulator and live run:
   - `pudu_agent.house`, a device registry for 3 bedrooms, 3 bathrooms, living room, kitchen, and entrance. Devices: lights, per-zone climate, blinds, locks, motion, humidity and leak sensors, an alarm, and a water valve.
   - Deterministic safety rules.
@@ -103,7 +103,8 @@ Show the PyCon audience how to use local models for concrete tasks, one task at 
 ## Progress
 
 - 2026-10-31: Plan approved by the user ("ok avisame cuando termines"). Feature document created.
+- 2026-10-31: UC-001 done in `bc250c4` (`feat(agent): add validated tool-call loop engine`). Route: delegated writer, writer trigger: 2+ non-trivial files. `pudu_agent.tool_loop` adds `Tool`, `ToolRegistry`, `ChatTransport` and `run_tool_loop`. TDD: RED (import error) then GREEN, 92 tests in the two suites with 1 live test skipped. Live smoke (`PUDU_LIVE_OLLAMA=1`, `gemma4:e4b`, `num_ctx` 4096, seed 7, temperature 0): `add(17, 25)` then `get_time_of_day()` both executed, final text "The sum is 42 and it is morning.", 3 model requests, 27.5 s wall (25.5 s first request includes the model load), 42 tokens at 30.7 tok/s. `/api/ps` is empty after unload. No live output committed.
 
 ## Next step
 
-UC-001.
+UC-002.
