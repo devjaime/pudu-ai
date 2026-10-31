@@ -36,3 +36,15 @@ load per configuration on one machine; re-run it on the presentation day after c
 ```sh
 PYTHONPATH=python python3 -m pudu_agent.model_memory_probe --ollama-url http://127.0.0.1:11435
 ```
+
+## Simulated house runs
+
+`house-runs.json` (schema `pudu.house-runs/v1`) records one real `gemma4:e4b` run per scenario of the simulated
+house (`pudu_agent.house`), at `num_ctx` 4096, temperature 0 and a fixed seed. The devices are simulated: no
+action touches real hardware. Success is graded by deterministic predicates over the final state
+("comprobación determinista del estado final"), never by the model's own text, and failed checks are kept as they
+happened. The first run includes the model load. Regenerate it with:
+
+```sh
+PYTHONPATH=python python3 -m pudu_agent.house_record --ollama-url http://127.0.0.1:11435 --model gemma4:e4b --seed 7
+```

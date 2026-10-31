@@ -57,9 +57,10 @@ class PresentationUiTests(unittest.TestCase):
         self.assertEqual(PRESENTATION_ASSETS["gemma4-e4b-smoke.json"][1], "application/json")
         self.assertEqual(PRESENTATION_ASSETS["gemma4-vision-input.png"][1], "image/png")
         self.assertEqual(PRESENTATION_ASSETS["model-memory.json"][1], "application/json")
+        self.assertEqual(PRESENTATION_ASSETS["house-runs.json"][1], "application/json")
 
     def test_every_committed_presentation_asset_exists_and_fits_its_own_size_cap(self):
-        for name in ("gemma4-e4b-smoke.json", "gemma4-vision-input.png", "model-memory.json"):
+        for name in ("gemma4-e4b-smoke.json", "gemma4-vision-input.png", "model-memory.json", "house-runs.json"):
             relative, _content_type, limit = PRESENTATION_ASSETS[name]
             with self.subTest(name=name):
                 path = ROOT / relative
