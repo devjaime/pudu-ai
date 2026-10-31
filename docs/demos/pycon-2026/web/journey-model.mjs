@@ -24,12 +24,13 @@ export const CHAPTERS = [
   { id: "repositorio", domId: "repositorio", title: "El repositorio", short: "Repositorio", anchors: ["repository-title"], minutes: [3, 3] },
   { id: "impacto", domId: "impacto", title: "La pregunta de cambio", short: "Pregunta", anchors: ["impact-title"], minutes: [1, 2] },
   { id: "metodo", domId: "metodo", title: "Método", short: "Método", anchors: ["method-title"], minutes: [1, 1] },
-  { id: "identidad", domId: "identidad", title: "Identidad del fixture", short: "Identidad", anchors: [], minutes: [1, 2] },
-  { id: "ast", domId: "recoleccion", title: "Recolección acotada con AST", short: "AST", anchors: [], minutes: [1, 2] },
-  { id: "ubicaciones", domId: "ubicaciones", title: "Ubicaciones candidatas", short: "Ubicaciones", anchors: [], minutes: [1, 2] },
+  { id: "identidad", domId: "identidad", title: "Identidad del fixture", short: "Identidad", anchors: [], minutes: [1, 1] },
+  { id: "ast", domId: "recoleccion", title: "Recolección acotada con AST", short: "AST", anchors: [], minutes: [1, 1] },
+  { id: "ubicaciones", domId: "ubicaciones", title: "Ubicaciones candidatas", short: "Ubicaciones", anchors: [], minutes: [1, 1] },
   { id: "medicion", domId: "medicion", title: "Medición del contexto", short: "Medición", anchors: [], minutes: [1, 2] },
   { id: "estados", domId: "estados", title: "Estados y límites", short: "Límites", anchors: ["evidencia", "evidence-title"], minutes: [1, 2] },
-  { id: "demostracion", domId: "demostracion", title: "Modelo local en vivo", short: "Modelo local", anchors: ["demo-title"], minutes: [2, 4] },
+  { id: "demostracion", domId: "demostracion", title: "Modelo local en vivo", short: "Modelo local", anchors: ["demo-title"], minutes: [0, 2], optional: true },
+  { id: "casa", domId: "casa", title: "Una casa completa, controlada por un modelo local", short: "Casa", anchors: ["casa-title"], minutes: [2, 5] },
   { id: "cierre", domId: "artifacts", title: "Cierre y material", short: "Cierre", anchors: ["artifact-title"], minutes: [1, 2] },
 ];
 

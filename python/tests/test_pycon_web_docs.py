@@ -54,10 +54,36 @@ class PyConJourneyDocumentationTests(unittest.TestCase):
 
     def test_registry_is_parsed_completely(self):
         chapters = journey_chapters()
-        self.assertEqual(len(chapters), 23)
+        self.assertEqual(len(chapters), 24)
         self.assertEqual(sum(row[3] for row in chapters), 30)
         self.assertEqual(sum(row[4] for row in chapters), 60)
-        self.assertEqual(sum(1 for row in chapters if row[2]), 6)
+        self.assertEqual(sum(1 for row in chapters if row[2]), 7)
+
+    def test_the_house_closes_both_modes_and_replaces_the_live_transformers_run_in_the_short_talk(self):
+        chapters = {row[0]: row for row in journey_chapters()}
+        self.assertEqual([row[0] for row in journey_chapters()][-3:], ["demostracion", "casa", "cierre"])
+        self.assertTrue(chapters["demostracion"][2])
+        self.assertEqual(chapters["demostracion"][3], 0)
+        self.assertGreaterEqual(chapters["demostracion"][4], 2, "optional chapters keep at least two minutes")
+        self.assertFalse(chapters["casa"][2])
+        self.assertEqual(chapters["casa"][3], 2, "the house takes the 30-minute budget of the live run")
+        self.assertGreaterEqual(chapters["casa"][4], 2)
+        for chapter_id, _title, optional, short, long in journey_chapters():
+            with self.subTest(chapter=chapter_id):
+                self.assertGreaterEqual(long, 2 if optional else 1)
+                self.assertGreaterEqual(short, 0 if optional else 1)
+
+    def test_runbook_documents_the_house_chapter_and_its_plan_b(self):
+        notes = self.runbook[self.runbook.index("Qué decir en cada capítulo"):]
+        casa = next(line for line in notes.splitlines() if line.startswith("| `casa` |"))
+        for required in ("gemma4:e4b", "dispositivos simulados", "comprobación determinista", "El modelo dijo",
+                         "El código comprobó", "puerta_con_alarma", "buenas_noches"):
+            with self.subTest(required=required):
+                self.assertIn(required, casa)
+        for required in ("Plan B", "Ollama", "reproduce la grabación automáticamente", "house-runs.json",
+                         "pudu_agent.house_record"):
+            with self.subTest(required=required):
+                self.assertIn(required, self.runbook)
 
     def test_runbook_documents_the_web_journey_controls_and_launch(self):
         for required in ("Recorrido web de la charla", "export PUDU_TRANSFORMERS_FIXTURE", "ArrowLeft", "PageUp",

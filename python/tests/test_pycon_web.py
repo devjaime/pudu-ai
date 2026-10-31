@@ -142,6 +142,8 @@ class WebApiTests(unittest.TestCase):
             "docs/demos/pycon-2026/web/journey.js": "export {};",
             "docs/demos/pycon-2026/web/journey.css": "/* journey */",
             "docs/demos/pycon-2026/web/journey-model.mjs": "export const CHAPTERS = [];",
+            "docs/demos/pycon-2026/web/house-model.mjs": "export const HEADER_LABEL = 'x';",
+            "docs/demos/pycon-2026/web/house.js": "export {};",
             "docs/demos/pycon-2026/web/vendor/three.module.js": "export const REVISION = '187';",
             "docs/demos/pycon-2026/web/vendor/three.core.js": "export const CORE = true;",
             "docs/demos/pycon-2026/evidence/report.json": '{"schema":"pudu.report/v1"}',
@@ -319,7 +321,8 @@ class WebApiTests(unittest.TestCase):
 
     def test_presentation_asset_routes_use_only_the_fixed_allowlist(self):
         for route in ("/", "/web/styles.css", "/web/app.js", "/web/run-state.mjs", "/web/journey.js",
-                      "/web/journey.css", "/web/journey-model.mjs", "/web/vendor/three.module.js", "/web/vendor/three.core.js"):
+                      "/web/journey.css", "/web/journey-model.mjs", "/web/house-model.mjs", "/web/house.js",
+                      "/web/vendor/three.module.js", "/web/vendor/three.core.js"):
             with self.subTest(route=route):
                 response = self.request(route)
                 self.assertIn(response.headers.get_content_type(), {"text/html", "text/css", "text/javascript"})
@@ -582,14 +585,15 @@ class JourneyCodeSpecTests(unittest.TestCase):
                 "intent-router", "rg-search", "code-graph"]
     GEMMA_IDS = ["gemma-probe-payload", "gemma-tokens-per-second"]
     HYBRID_IDS = ["redaction-scrub", "cloud-tag-guard"]
-    EXPECTED_IDS = PYTHON_IDS + PUDU_IDS + GEMMA_IDS + HYBRID_IDS
+    HOUSE_IDS = ["house-policy-lock", "tool-call-validation"]
+    EXPECTED_IDS = PYTHON_IDS + PUDU_IDS + GEMMA_IDS + HYBRID_IDS + HOUSE_IDS
     ALLOWED_PATHS = {
         "python/pudu_agent/transformers_evidence.py", "python/pudu_agent/transformers_report.py",
         "python/pudu_agent/transformers_repo_profile.py", "python/pudu_agent/transformers_ollama_demo.py",
         "python/pudu_agent/protocol.py", "python/pudu_agent/search.py", "python/pudu_agent/graph.py",
         "src/compatibility/local.ts", "src/benchmark/engine.ts", "src/benchmark/presets.ts",
         "src/benchmark/score.ts", "src/storage/benchmarks.ts", "python/pudu_agent/gemma4_smoke.py",
-        "python/pudu_agent/model_client.py",
+        "python/pudu_agent/model_client.py", "python/pudu_agent/house.py", "python/pudu_agent/tool_loop.py",
     }
 
     def setUp(self):
@@ -621,7 +625,7 @@ class JourneyCodeSpecTests(unittest.TestCase):
                 self.assertEqual(item["language"], "typescript" if item["path"].endswith(".ts") else "python")
         self.assertEqual([item["language"] for item in self.snippets.values()],
                          ["python"] * len(self.PYTHON_IDS) + ["typescript"] * 5 + ["python"] * 3 + ["python"] * len(self.GEMMA_IDS)
-                         + ["python"] * len(self.HYBRID_IDS))
+                         + ["python"] * len(self.HYBRID_IDS) + ["python"] * len(self.HOUSE_IDS))
 
     def test_snippets_show_the_code_the_chapters_describe(self):
         expectations = {
@@ -647,6 +651,9 @@ class JourneyCodeSpecTests(unittest.TestCase):
             "gemma-tokens-per-second": ("def tokens_per_second", "eval_count", "eval_duration"),
             "redaction-scrub": ("def scrub", "PATH_RE", "BLOB_RE", '"[blob]"', '"[user]"'),
             "cloud-tag-guard": ("def select_model", "_is_cloud_tag", "cloud model tags are not supported"),
+            "house-policy-lock": ("def set_lock", "unlock_blocked_alarm_away", "PolicyViolation", '== "away"'),
+            "tool-call-validation": ("def validate", "unknown_tool", "unexpected_argument", "missing_argument",
+                                     "_validate_value"),
         }
         for snippet_id, needles in expectations.items():
             for needle in needles:

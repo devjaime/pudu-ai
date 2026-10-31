@@ -38,8 +38,9 @@
         <li><a class="journey-dot" href="#ubicaciones" data-nav="ubicaciones"><span class="dot-num">19</span><span class="dot-title">Ubicaciones</span></a></li>
         <li><a class="journey-dot" href="#medicion" data-nav="medicion"><span class="dot-num">20</span><span class="dot-title">Medición</span></a></li>
         <li><a class="journey-dot" href="#estados" data-nav="estados"><span class="dot-num">21</span><span class="dot-title">Límites</span></a></li>
-        <li><a class="journey-dot" href="#demostracion" data-nav="demostracion"><span class="dot-num">22</span><span class="dot-title">Modelo local</span></a></li>
-        <li><a class="journey-dot" href="#artifacts" data-nav="cierre"><span class="dot-num">23</span><span class="dot-title">Cierre</span></a></li>
+        <li data-optional="true"><a class="journey-dot" href="#demostracion" data-nav="demostracion"><span class="dot-num">22</span><span class="dot-title">Modelo local</span></a></li>
+        <li><a class="journey-dot" href="#casa" data-nav="casa"><span class="dot-num">23</span><span class="dot-title">Casa</span></a></li>
+        <li><a class="journey-dot" href="#artifacts" data-nav="cierre"><span class="dot-num">24</span><span class="dot-title">Cierre</span></a></li>
       </ol>
     </nav>
     <div class="journey-controls">
@@ -315,9 +316,9 @@
       </section>
     </section>
 
-    <section class="chapter demo" id="demostracion" data-chapter="demostracion" aria-labelledby="demo-title">
+    <section class="chapter demo" id="demostracion" data-chapter="demostracion" data-optional="true" aria-labelledby="demo-title">
       <header class="chapter-head">
-        <p class="eyebrow"><span class="chap-no" aria-hidden="true"></span>Análisis opcional</p>
+        <p class="eyebrow"><span class="chap-no" aria-hidden="true"></span><span class="opt-badge">Opcional</span> Análisis con Ollama</p>
         <h2 id="demo-title">Una corrida local,<br>con límites visibles.</h2>
         <p class="chapter-lede">La exploración estática ya está documentada. Si Ollama está disponible, puede solicitar una síntesis local de esa evidencia; el modelo no ejecuta código del repositorio.</p>
       </header>
@@ -338,6 +339,15 @@
         </div>
         <aside class="demo-side" id="demo-code-root" aria-label="Código que valida el fixture antes de consultar al modelo"></aside>
       </div>
+    </section>
+
+    <section class="chapter house-chapter" id="casa" data-chapter="casa" aria-labelledby="casa-title">
+      <header class="chapter-head">
+        <p class="eyebrow"><span class="chap-no" aria-hidden="true"></span>Gran final · dispositivos simulados</p>
+        <h2 id="casa-title">Una casa completa, controlada por un modelo local</h2>
+        <p class="chapter-lede">Una casa estándar de un piso, con dormitorios y baños. Un modelo que corre en este equipo la controla con llamadas a herramientas validadas por el código. Los dispositivos son simulados: ninguna acción toca hardware real.</p>
+      </header>
+      <div class="house-root" id="house-root"><p class="muted">Cargando la casa…</p></div>
     </section>
 
     <section class="chapter artifacts" id="artifacts" data-chapter="cierre" aria-labelledby="artifact-title">

@@ -205,7 +205,7 @@ const PUDU_IDS_WITH_SMOKE = PUDU_IDS.flatMap((id) => (id === "lanzamiento" ? [id
 
 test("the journey has the step chapters between the method and the live model", () => {
   const ids = model.CHAPTERS.map((chapter) => chapter.id);
-  assert.deepEqual(ids, ["portada", ...PUDU_IDS_WITH_SMOKE, "repositorio", "impacto", "metodo", ...STEP_IDS, "demostracion", "cierre"]);
+  assert.deepEqual(ids, ["portada", ...PUDU_IDS_WITH_SMOKE, "repositorio", "impacto", "metodo", ...STEP_IDS, "demostracion", "casa", "cierre"]);
   assert.equal(model.parseHash("#evidencia", model.CHAPTERS).chapter, ids.indexOf("estados"));
   assert.equal(model.parseHash("#artifacts", model.CHAPTERS).chapter, ids.indexOf("cierre"));
 });
@@ -352,7 +352,7 @@ test("talk-length modes hide optional chapters in 30 min and keep the registry o
   assert.equal(model.normalizeTalkMode("45"), "30");
   assert.equal(model.normalizeTalkMode(null), "30");
   const optional = model.CHAPTERS.filter((chapter) => chapter.optional).map((chapter) => chapter.id);
-  assert.deepEqual(optional, ["variacion", "puntaje", "lanzamiento", "gemma", "trabajador", "hibrido"]);
+  assert.deepEqual(optional, ["variacion", "puntaje", "lanzamiento", "gemma", "trabajador", "hibrido", "demostracion"]);
   assert.equal(visibleIds("60").length, model.CHAPTERS.length);
   assert.equal(visibleIds("30").length, model.CHAPTERS.length - optional.length);
   for (const id of optional) assert.ok(!visibleIds("30").includes(id), id);
@@ -949,7 +949,7 @@ test("the gemma chapter sits after lanzamiento, only in the 60-minute talk, and 
   assert.equal(chapter.anchors[0], "gemma-title");
   assert.ok(!visibleIds("30").includes("gemma"));
   assert.equal(visibleIds("30").length, 17);
-  assert.equal(visibleIds("60").length, 23);
+  assert.equal(visibleIds("60").length, 24);
   assert.equal(model.talkPlan("30").total, 30);
   assert.equal(model.talkPlan("60").total, 60);
   assert.equal(model.parseHash("#cap-gemma.2", model.CHAPTERS).chapter, at);
@@ -1170,16 +1170,17 @@ test("the hibrido chapter sits between trabajador and repositorio, only in the 6
   assert.equal(chapter.anchors[0], "hibrido-title");
   assert.ok(!visibleIds("30").includes("hibrido"));
   assert.equal(visibleIds("30").length, 17);
-  assert.equal(visibleIds("60").length, 23);
+  assert.equal(visibleIds("60").length, 24);
   assert.equal(model.talkPlan("30").total, 30);
   assert.equal(model.talkPlan("60").total, 60);
   assert.equal(model.parseHash("#cap-hibrido.3", model.CHAPTERS).chapter, at);
   for (const item of model.talkPlan("60").items) assert.ok(item.minutes >= (item.optional ? 2 : 1), item.id);
-  // The 60-minute budgets after the trims (maquina 4 to 3, variacion 3 to 2, puntaje 3 to 2, trabajador 3 to 2).
+  // The 60-minute budgets after the trims (maquina 4 to 3, variacion 3 to 2, puntaje 3 to 2, trabajador 3 to 2) and the
+  // house finale (demostracion 4 to 2 and optional, identidad/ast/ubicaciones 2 to 1, casa 5).
   assert.deepEqual(Object.fromEntries(model.CHAPTERS.map((entry) => [entry.id, entry.minutes[1]])), {
     portada: 1, maquina: 3, estimar: 3, medir: 4, variacion: 2, contraste: 4, puntaje: 2, elegir: 3, lanzamiento: 2, gemma: 4,
-    agentlab: 4, trabajador: 2, hibrido: 4, repositorio: 3, impacto: 2, metodo: 1, identidad: 2, ast: 2, ubicaciones: 2,
-    medicion: 2, estados: 2, demostracion: 4, cierre: 2,
+    agentlab: 4, trabajador: 2, hibrido: 4, repositorio: 3, impacto: 2, metodo: 1, identidad: 1, ast: 1, ubicaciones: 1,
+    medicion: 2, estados: 2, demostracion: 2, casa: 5, cierre: 2,
   });
   // The 30-minute budgets are untouched.
   assert.equal(model.CHAPTERS.filter((entry) => !entry.optional).map((entry) => entry.minutes[0]).join(","), "1,3,2,3,3,2,3,3,1,1,1,1,1,1,1,2,1");
@@ -1519,4 +1520,26 @@ test("the memory beat copy uses usted and never voseo or tuteo", () => {
   for (const word of ["pulsá", "validá", "mirá", "tenés", "podés", "elegí", "avanzá", "hacé", "seleccioná", "fijate", "tienes", "puedes", "mira ", "cierra ", "vuelve ", "precalienta"]) {
     assert.ok(!joined.includes(word), word);
   }
+});
+
+// ---------------------------------------------------------------- UC-003: the house finale
+
+test("the casa chapter closes both modes, replaces the live Transformers run in the short talk and keeps exact totals", () => {
+  const ids = model.CHAPTERS.map((chapter) => chapter.id);
+  const at = ids.indexOf("casa");
+  assert.equal(ids[at - 1], "demostracion");
+  assert.equal(ids[at + 1], "cierre");
+  const casa = model.CHAPTERS[at];
+  assert.deepEqual({ domId: casa.domId, short: casa.short, optional: Boolean(casa.optional), minutes: casa.minutes, title: casa.title },
+    { domId: "casa", short: "Casa", optional: false, minutes: [2, 5], title: "Una casa completa, controlada por un modelo local" });
+  const live = model.CHAPTERS[ids.indexOf("demostracion")];
+  assert.equal(live.optional, true);
+  assert.deepEqual(live.minutes, [0, 2]);
+  assert.ok(visibleIds("30").includes("casa") && !visibleIds("30").includes("demostracion"));
+  assert.ok(visibleIds("60").includes("casa") && visibleIds("60").includes("demostracion"));
+  assert.equal(model.talkPlan("30").total, 30);
+  assert.equal(model.talkPlan("60").total, 60);
+  assert.equal(model.parseHash("#casa", model.CHAPTERS).chapter, at);
+  assert.equal(model.parseHash("#casa-title", model.CHAPTERS).chapter, at);
+  assert.equal(model.parseHash("#cap-casa", model.CHAPTERS).chapter, at);
 });

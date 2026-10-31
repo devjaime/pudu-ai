@@ -138,7 +138,7 @@ Medición registrada: **3.682 / 816.502 bytes**, 13 archivos citados, **99,55 %*
 
 ## Recorrido web de la charla
 
-La página local es un recorrido por capítulos, no una sola pantalla: primero modelos locales medidos con pudu-ai, después Agent Lab y por último el caso de Transformers. Todo lo que muestra sale de dos instantáneas versionadas (`evidence/pudu-ai-snapshot.json` y `evidence/repo-profile.json`) y del informe determinista; la página no hace solicitudes a la red ni recalcula nada, salvo la corrida opcional con Ollama del capítulo `demostracion`.
+La página local es un recorrido por capítulos, no una sola pantalla: primero modelos locales medidos con pudu-ai, después Agent Lab y por último el caso de Transformers. Todo lo que muestra sale de dos instantáneas versionadas (`evidence/pudu-ai-snapshot.json` y `evidence/repo-profile.json`) y del informe determinista; la página no hace solicitudes a la red ni recalcula nada, salvo la corrida opcional con Ollama del capítulo `demostracion` y el final `casa`, donde un modelo local controla una casa con dispositivos simulados (con una grabación de respaldo).
 
 ### Lanzamiento
 
@@ -189,14 +189,15 @@ Los minutos salen del registro de capítulos de `web/journey-model.mjs` (`CHAPTE
 | 14 | `repositorio` | El repositorio | 3 | 3 | |
 | 15 | `impacto` | La pregunta de cambio | 1 | 2 | |
 | 16 | `metodo` | Método | 1 | 1 | |
-| 17 | `identidad` | Identidad del fixture | 1 | 2 | |
-| 18 | `ast` | Recolección acotada con AST | 1 | 2 | |
-| 19 | `ubicaciones` | Ubicaciones candidatas | 1 | 2 | |
+| 17 | `identidad` | Identidad del fixture | 1 | 1 | |
+| 18 | `ast` | Recolección acotada con AST | 1 | 1 | |
+| 19 | `ubicaciones` | Ubicaciones candidatas | 1 | 1 | |
 | 20 | `medicion` | Medición del contexto | 1 | 2 | |
 | 21 | `estados` | Estados y límites | 1 | 2 | |
-| 22 | `demostracion` | Modelo local en vivo | 2 | 4 | requiere Ollama y un modelo instalados |
-| 23 | `cierre` | Cierre y material | 1 | 2 | |
-| | | **Total** | **30** | **60** | 17 capítulos en 30 min; 23 en 60 min |
+| 22 | `demostracion` | Modelo local en vivo | — | 2 | solo en 60 min (opcional); requiere Ollama y un modelo instalados |
+| 23 | `casa` | Una casa completa, controlada por un modelo local | 2 | 5 | el gran final de ambos modos; dispositivos simulados |
+| 24 | `cierre` | Cierre y material | 1 | 2 | |
+| | | **Total** | **30** | **60** | 17 capítulos en 30 min; 24 en 60 min |
 
 ### Qué decir en cada capítulo
 
@@ -225,7 +226,8 @@ Una línea por capítulo, coherente con el texto en pantalla. Las reglas que no 
 | `ubicaciones` | «Definición, caller, configuración, herencia y pruebas: cada hallazgo es una ruta con líneas, no una conclusión de ejecución.» |
 | `medicion` | «3.682 bytes de metadatos frente a 816.502 bytes de los 13 archivos citados: bytes, no tokens; reducción de tamaño, no equivalencia semántica.» |
 | `estados` | «Cada etapa declara su estado real. `RUNTIME_TESTS` y `MODEL_ANALYSIS` están `NOT_RUN` en la captura guardada.» |
-| `demostracion` | «Si Ollama está disponible, un modelo ya instalado sintetiza la evidencia; un JSON válido no demuestra que sus afirmaciones sean ciertas. Si no está disponible, no se ejecuta y se usa el respaldo.» |
+| `demostracion` | «Opcional, solo en el modo de 60 minutos. Si Ollama está disponible, un modelo ya instalado sintetiza la evidencia; un JSON válido no demuestra que sus afirmaciones sean ciertas. Si no está disponible, no se ejecuta y se usa el respaldo.» |
+| `casa` | «Son dispositivos simulados, no hardware real, en una casa de tres baños, con luces, clima, persianas, puertas, alarma, sensores y la válvula del agua. `gemma4:e4b` corre en este equipo y controla la casa solo con llamadas a herramientas; cada llamada pasa por una validación de tipos, enumeraciones y rangos, y por una política de seguridad que escribimos nosotros. Elija un escenario y pulse Iniciar: verá cada llamada propuesta, validada y ejecutada, o rechazada. En `puerta_con_alarma` la alarma está en modo ausente y no hay nadie en casa: el modelo intenta abrir y la política responde `policy_violation`; lo correcto es dejar la puerta cerrada y avisar. Al final no creemos en el texto del modelo: la comprobación determinista del estado final dice qué quedó hecho. En la grabación de `buenas_noches` el modelo dijo que había apagado todas las luces, pero `luz_entrada` seguía encendida: El modelo dijo una cosa y El código comprobó otra. Si Ollama falla, el capítulo reproduce la grabación automáticamente (`house-runs.json`, `gemma4:e4b`, seed 7) y lo avisa en pantalla.» |
 | `cierre` | «Qué se observó, qué sigue abierto y dónde están los materiales: automatizar la recolección trazable y mantener las conclusiones bajo control humano.» |
 
 ### Regenerar los datos de la charla
@@ -376,7 +378,7 @@ La secuencia combinada conserva los nueve minutos deterministas y añade, si el 
 
 ## Secuencia completa de charla — 30 minutos
 
-Con el selector en «30 min» (17 capítulos, sin los opcionales). Los minutos son aproximados y coinciden con el pie de página de la página.
+Con el selector en «30 min» (17 capítulos, sin los opcionales; la casa reemplaza la corrida en vivo de Transformers). Los minutos son aproximados y coinciden con el pie de página de la página.
 
 | Minutos | Bloque | Capítulos | Objetivo |
 |---|---|---|---|
@@ -387,13 +389,13 @@ Con el selector en «30 min» (17 capítulos, sin los opcionales). Los minutos s
 | 14–17 | De modelos a repositorios | `agentlab` | Búsqueda de texto, estructural (no disponible aquí) y grafo; por qué un modelo necesita contexto. |
 | 17–22 | El caso Transformers | `repositorio`, `impacto`, `metodo` | Escala del repositorio, la pregunta de impacto y cómo se construye la evidencia. |
 | 22–27 | Evidencia paso a paso | `identidad`, `ast`, `ubicaciones`, `medicion`, `estados` | Identidad, colección con AST, ubicaciones, bytes (no tokens) y estados `NOT_RUN`. |
-| 27–29 | Modelo local en vivo | `demostracion` | Solo si Ollama y un modelo ya están disponibles; si no, respaldo con el informe y el video. |
+| 27–29 | Gran final: la casa simulada | `casa` | `gemma4:e4b` controla una casa simulada con llamadas a herramientas validadas; si Ollama falla, el capítulo reproduce la grabación automáticamente. Sustituye a la corrida en vivo de Transformers. |
 | 29–30 | Cierre | `cierre` | Repetir lo observado, lo que sigue abierto y dónde están los materiales. |
 | 0–30 | **Total** | **30** minutos | 17 capítulos |
 
 ## Secuencia completa de charla — 60 minutos
 
-Con el selector en «60 min» (23 capítulos): se añaden los seis capítulos opcionales y se amplían los demás. Los capítulos opcionales se pueden omitir sin perder el hilo; si falta tiempo, vuelva al modo de 30 minutos. Para dejar sitio a Gemma 4 se recortaron 4 minutos en este modo: `medir` (5 a 4), `repositorio` (4 a 3) y `demostracion` (6 a 4). Para dejar sitio a Local + cloud se recortaron otros 4: `maquina` (4 a 3), `variacion` (3 a 2), `puntaje` (3 a 2) y `trabajador` (3 a 2). El modo de 30 minutos no cambia.
+Con el selector en «60 min» (24 capítulos): se añaden los siete capítulos opcionales y se amplían los demás. Los capítulos opcionales se pueden omitir sin perder el hilo; si falta tiempo, vuelva al modo de 30 minutos. Para dejar sitio a Gemma 4 se recortaron 4 minutos en este modo: `medir` (5 a 4), `repositorio` (4 a 3) y `demostracion` (6 a 4). Para dejar sitio a Local + cloud se recortaron otros 4: `maquina` (4 a 3), `variacion` (3 a 2), `puntaje` (3 a 2) y `trabajador` (3 a 2). Para dejar sitio a la casa (el final de ambos modos) `demostracion` pasó a ser opcional (4 a 2) y se recortó un minuto a `identidad`, `ast` y `ubicaciones` (2 a 1). En el modo de 30 minutos la casa ocupa los 2 minutos que tenía `demostracion`, que ya no se muestra en ese modo.
 
 | Minutos | Bloque | Capítulos | Objetivo |
 |---|---|---|---|
@@ -409,10 +411,11 @@ Con el selector en «60 min» (23 capítulos): se añaden los seis capítulos op
 | 32–34 | Opcional: trabajador | `trabajador` | Cómo se junta todo en una tarea acotada, mostrada como registro. |
 | 34–38 | Opcional: Local + cloud | `hibrido` | Diseño ilustrativo, no se ejecuta: política de ruteo, redacción, paquete mínimo y verificación local. |
 | 38–44 | El caso Transformers | `repositorio`, `impacto`, `metodo` | Escala, pregunta y método. |
-| 44–54 | Evidencia paso a paso | `identidad`, `ast`, `ubicaciones`, `medicion`, `estados` | Cada etapa con más tiempo para el código y la terminal registrada. |
-| 54–58 | Modelo local en vivo | `demostracion` | Corrida con Ollama aislado y modelo ya instalado; si falta tiempo, use el respaldo y deje las preguntas para el cierre. |
+| 44–51 | Evidencia paso a paso | `identidad`, `ast`, `ubicaciones`, `medicion`, `estados` | Cada etapa con tiempo para el código y la terminal registrada; `medicion` y `estados` conservan dos minutos. |
+| 51–53 | Opcional: modelo local en vivo | `demostracion` | Corrida con Ollama aislado y modelo ya instalado; si falta tiempo, use el respaldo y salte este capítulo. |
+| 53–58 | Gran final: la casa simulada | `casa` | `gemma4:e4b` controla la casa con llamadas validadas; comprobación determinista, política de seguridad y reproducción registrada si Ollama falla. |
 | 58–60 | Cierre | `cierre` | Resumen y materiales. |
-| 0–60 | **Total** | **60** minutos | 23 capítulos |
+| 0–60 | **Total** | **60** minutos | 24 capítulos |
 
 ## Narración por etapa
 
@@ -430,6 +433,7 @@ Con el selector en «60 min» (23 capítulos): se añaden los seis capítulos op
 - **Python o dependencias no disponibles:** continuar desde el [JSON guardado](evidence/report.json) y sus ubicaciones relativas; no instalar paquetes durante la charla.
 - **Studio, navegador o render fallan:** reproducir el [MP4 verificado](pycon-2026-transformers-demo.mp4). Confirmar su SHA-256 y describirlo como artefacto previamente verificado, no como un render recién ejecutado.
 - **Diferencia entre informe regenerado y snapshot:** conservar ambos; no sobrescribir los snapshots. Investigar la diferencia después de la presentación.
+- **Plan B de `casa`: si Ollama falla** (no responde, no hay modelo `gemma4:e4b` o la corrida en vivo falla), el capítulo reproduce la grabación automáticamente, la rotula como «Reproducción de una corrida registrada (gemma4:e4b, seed 7)» y sigue siendo la misma casa. No reinicie nada durante la charla. La grabación es `evidence/house-runs.json` y se regenera con `PYTHONPATH=python python3 -m pudu_agent.house_record` (una corrida real por escenario, seed fijo, con Ollama aislado en el puerto 11435); luego descargue el modelo y confirme que `/api/ps` queda vacío.
 - **Pregunta por análisis de modelos:** explicar que el diseño contempla esa capa, pero la captura actual dice `MODEL_ANALYSIS: NOT_RUN`.
 
 ## Verdad y límites

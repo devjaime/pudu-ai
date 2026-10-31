@@ -88,6 +88,9 @@ PRESENTATION_UI_ASSETS = {
     "/web/journey.css": ("docs/demos/pycon-2026/web/journey.css", "text/css; charset=utf-8", MAX_UI_ASSET_BYTES),
     "/web/journey-model.mjs": ("docs/demos/pycon-2026/web/journey-model.mjs", "text/javascript; charset=utf-8",
                                MAX_UI_ASSET_BYTES),
+    "/web/house-model.mjs": ("docs/demos/pycon-2026/web/house-model.mjs", "text/javascript; charset=utf-8",
+                             MAX_UI_ASSET_BYTES),
+    "/web/house.js": ("docs/demos/pycon-2026/web/house.js", "text/javascript; charset=utf-8", MAX_UI_ASSET_BYTES),
     "/web/vendor/three.module.js": ("docs/demos/pycon-2026/web/vendor/three.module.js",
                                     "text/javascript; charset=utf-8", MAX_VENDOR_ASSET_BYTES),
     "/web/vendor/three.core.js": ("docs/demos/pycon-2026/web/vendor/three.core.js",
@@ -165,6 +168,12 @@ JOURNEY_CODE_SPEC = (
      "start": None, "end": None},
     {"id": "cloud-tag-guard", "title": "Hoy el cliente rechaza las etiquetas de nube",
      "language": "python", "path": "python/pudu_agent/model_client.py", "function": "select_model", "nested": True,
+     "start": None, "end": None},
+    {"id": "house-policy-lock", "title": "Política: la puerta principal no se abre con la alarma ausente",
+     "language": "python", "path": "python/pudu_agent/house.py", "function": "set_lock", "nested": True,
+     "start": None, "end": None},
+    {"id": "tool-call-validation", "title": "El registro valida cada llamada antes de ejecutarla",
+     "language": "python", "path": "python/pudu_agent/tool_loop.py", "function": "validate", "nested": True,
      "start": None, "end": None},
 )
 

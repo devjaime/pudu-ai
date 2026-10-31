@@ -2357,6 +2357,28 @@ function buildLiveCode() {
   hostNode.append(concept);
 }
 
+// ---------------------------------------------------------------- house finale
+
+// The finale lives in its own module (three.js scene, controls, polling and the recorded replay). It only receives the
+// shared code panel and the two whitelisted snippets it explains.
+async function setupHouse() {
+  const hostNode = byId("house-root");
+  if (!hostNode) return;
+  try {
+    const { createHouseChapter } = await import("/web/house.js");
+    const snippets = new Map(["house-policy-lock", "tool-call-validation"].map((id) => [id, journeyData.snippets.get(id)]).filter(([, snippet]) => snippet));
+    const chapter = createHouseChapter({ host: hostNode, snippets, buildCodePanel });
+    hooks.casa = {
+      beats: 1,
+      enter() { chapter.enter(); },
+      leave() { chapter.leave(); },
+      describe() { return chapter.describe(); },
+    };
+  } catch {
+    hostNode.replaceChildren(el("p", "notice error", "No se pudo cargar la casa simulada; el resto de la presentación sigue disponible."));
+  }
+}
+
 // ---------------------------------------------------------------- boot
 
 async function boot() {
@@ -2394,6 +2416,7 @@ async function boot() {
   for (const snippet of snippets) journeyData.snippets.set(snippet.id, snippet);
   buildSteps(journeyData);
   buildLiveCode();
+  await setupHouse();
   // A deep link to a step chapter was parsed before its beats existed: apply it again now.
   const wanted = initial && initial.chapter === state.chapter ? initial.beat : state.beat;
   show(navigateIn(state, { type: "goto", chapter: state.chapter, beat: wanted }, beatCounts(), talk.visible), { force: true });

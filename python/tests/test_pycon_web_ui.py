@@ -35,7 +35,8 @@ class PresentationUiTests(unittest.TestCase):
     def test_fixed_ui_routes_are_exact_and_traversal_is_not_routed(self):
         self.assertEqual(set(PRESENTATION_UI_ASSETS), {
             "/", "/web/styles.css", "/web/app.js", "/web/run-state.mjs", "/web/journey.js", "/web/journey.css",
-            "/web/journey-model.mjs", "/web/vendor/three.module.js", "/web/vendor/three.core.js"})
+            "/web/journey-model.mjs", "/web/house-model.mjs", "/web/house.js",
+            "/web/vendor/three.module.js", "/web/vendor/three.core.js"})
         self.assertEqual(PRESENTATION_UI_ASSETS["/"],
                          ("docs/demos/pycon-2026/web/index.html", "text/html; charset=utf-8", 256 * 1024))
         self.assertEqual(PRESENTATION_UI_ASSETS["/web/journey.js"],
@@ -44,6 +45,10 @@ class PresentationUiTests(unittest.TestCase):
                          ("docs/demos/pycon-2026/web/journey.css", "text/css; charset=utf-8", 256 * 1024))
         self.assertEqual(PRESENTATION_UI_ASSETS["/web/journey-model.mjs"],
                          ("docs/demos/pycon-2026/web/journey-model.mjs", "text/javascript; charset=utf-8", 256 * 1024))
+        self.assertEqual(PRESENTATION_UI_ASSETS["/web/house-model.mjs"],
+                         ("docs/demos/pycon-2026/web/house-model.mjs", "text/javascript; charset=utf-8", 256 * 1024))
+        self.assertEqual(PRESENTATION_UI_ASSETS["/web/house.js"],
+                         ("docs/demos/pycon-2026/web/house.js", "text/javascript; charset=utf-8", 256 * 1024))
         for route in ("/web/vendor/three.module.js", "/web/vendor/three.core.js"):
             relative, content_type, limit = PRESENTATION_UI_ASSETS[route]
             self.assertEqual(relative, "docs/demos/pycon-2026" + route)
@@ -230,7 +235,7 @@ class JourneyShellTests(unittest.TestCase):
         html = (WEB / "index.html").read_text(encoding="utf-8")
         order = ["portada", "maquina", "estimar", "medir", "variacion", "contraste", "puntaje", "elegir",
                  "lanzamiento", "gemma", "agentlab", "trabajador", "hibrido", "repositorio", "impacto", "metodo", "identidad", "ast",
-                 "ubicaciones", "medicion", "estados", "demostracion", "cierre"]
+                 "ubicaciones", "medicion", "estados", "demostracion", "casa", "cierre"]
         self.assertEqual(re.findall(r'<section class="chapter[^"]*"[^>]*data-chapter="([a-z]+)"', html), order)
         for chapter in ("identidad", "ast", "ubicaciones", "medicion", "estados"):
             with self.subTest(chapter=chapter):
@@ -282,7 +287,7 @@ class JourneyShellTests(unittest.TestCase):
 class LocalModelChapterTests(unittest.TestCase):
     NEW = ("maquina", "estimar", "medir", "variacion", "contraste", "puntaje", "elegir", "lanzamiento", "gemma",
            "agentlab", "trabajador", "hibrido")
-    OPTIONAL = ("variacion", "puntaje", "lanzamiento", "gemma", "trabajador", "hibrido")
+    OPTIONAL = ("variacion", "puntaje", "lanzamiento", "gemma", "trabajador", "hibrido", "demostracion")
 
     def setUp(self):
         self.html = (WEB / "index.html").read_text(encoding="utf-8")
@@ -424,6 +429,104 @@ class LocalModelChapterTests(unittest.TestCase):
         self.assertIn("white-space:nowrap", rule)
         self.assertIn("tabular-nums", rule)
         self.assertIn("overflow", rule)
+
+
+class HouseChapterTests(unittest.TestCase):
+    """The finale: a three.js house that a local model controls through validated tool calls on simulated devices."""
+
+    def setUp(self):
+        self.html = (WEB / "index.html").read_text(encoding="utf-8")
+        self.script = (WEB / "house.js").read_text(encoding="utf-8")
+        self.model = (WEB / "house-model.mjs").read_text(encoding="utf-8")
+        self.css = (WEB / "journey.css").read_text(encoding="utf-8")
+        self.journey = (WEB / "journey.js").read_text(encoding="utf-8")
+        start = self.html.index('data-chapter="casa"')
+        self.section = self.html[start:self.html.index('data-chapter="cierre"')]
+        self.visible = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", self.section))
+
+    def test_casa_is_the_finale_right_before_the_closing_chapter_and_has_a_nav_dot(self):
+        self.assertLess(self.html.index('data-chapter="demostracion"'), self.html.index('data-chapter="casa"'))
+        self.assertLess(self.html.index('data-chapter="casa"'), self.html.index('data-chapter="cierre"'))
+        self.assertRegex(self.html, r'<a class="journey-dot" href="#casa" data-nav="casa">')
+        dots = re.findall(r'data-nav="([a-z]+)"', self.html)
+        self.assertEqual(dots[-2:], ["casa", "cierre"])
+        self.assertNotRegex(self.section, r'data-optional="true"')
+        self.assertIn('id="casa-title"', self.section)
+        self.assertIn("Una casa completa, controlada por un modelo local", self.section)
+        self.assertIn('id="house-root"', self.section)
+
+    def test_the_transformers_live_run_is_optional_so_the_short_talk_ends_with_the_house(self):
+        self.assertRegex(self.html, r'<section class="chapter demo"[^>]*data-chapter="demostracion"[^>]*data-optional="true"')
+        self.assertRegex(self.html, r'<li[^>]*data-optional="true"[^>]*><a class="journey-dot"[^>]*data-nav="demostracion"')
+
+    def test_the_labels_name_simulation_live_mode_and_the_recording(self):
+        for label in ("Dispositivos simulados · el modelo corre en este equipo", "En vivo",
+                      "Reproducción de una corrida registrada (", "Ver corrida registrada", "Iniciar",
+                      "Comprobación determinista del estado final", "El modelo dijo", "El código comprobó", "política: "):
+            with self.subTest(label=label):
+                self.assertTrue(label in self.script or label in self.model or label in self.section, label)
+        self.assertIn("ninguna acción toca hardware real", self.visible.casefold())
+
+    def test_the_controller_uses_the_house_api_polls_and_falls_back_to_the_recording(self):
+        for needle in ("/api/house", "/api/house/runs", "/api/models", "/api/presentation/house-runs.json",
+                       "runRequest", "pollPath", "chooseModel", "recordedRun", "recordedLabel", "replaySchedule",
+                       "promptStatus", "setTimeout", "AbortController"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, self.script)
+        self.assertRegex(self.script, r"600")
+        self.assertIn("HTTP", self.script)
+
+    def test_house_scripts_follow_the_safe_rendering_rules_and_use_the_vendored_three(self):
+        for name, text in (("house.js", self.script), ("house-model.mjs", self.model)):
+            with self.subTest(name=name):
+                self.assertNotRegex(text, r"https?://|//(?:fonts|cdn)\.")
+                self.assertNotRegex(text, r"\beval\s*\(|new\s+Function\s*\(")
+                self.assertNotRegex(text, r"innerHTML|insertAdjacentHTML|outerHTML|document\.write")
+                self.assertNotRegex(text, r"setAttribute\(\s*[\"']style[\"']")
+                self.assertNotRegex(text, r"<style|importScripts|XMLHttpRequest|WebSocket")
+        self.assertIn('import("/web/vendor/three.module.js")', self.script)
+        self.assertIn('from "/web/house-model.mjs"', self.script)
+        self.assertIn("textContent", self.script)
+        self.assertNotIn("document.", self.model)
+
+    def test_reduced_motion_and_missing_webgl_use_the_top_down_svg_view(self):
+        for needle in ("prefers-reduced-motion", "reduceMotion", "webglAvailable", "HouseSvgView", "HouseScene3D",
+                       "forceContextLoss", "visibilitychange", "devicePixelRatio", "PointLight", "emissive",
+                       "createElementNS", "Vista 2D", "Vista 3D", "webglcontextlost"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, self.script)
+        self.assertIn("prefers-reduced-motion", self.css)
+        self.assertRegex(self.css, r"\.house-layout\{[^}]*grid-template-columns")
+
+    def test_the_layout_never_overflows_on_narrow_screens(self):
+        self.assertRegex(self.css, r"\.house-layout>\*\{[^}]*min-width:0")
+        self.assertRegex(self.css, r"@media\(max-width:1100px\)\{[^@]*\.house-layout\{grid-template-columns:minmax\(0,1fr\)")
+        for needle in (".house-log", "overflow-wrap:anywhere", ".house-policy", ".house-contrast"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, self.css)
+        self.assertNotRegex(self.css, r"https?://|@import")
+
+    def test_copy_uses_usted_and_never_tutea(self):
+        copy = f"{self.visible} {self.script} {self.model}".casefold()
+        for tuteo in ("puedes", "tienes", "elige ", "pulsa ", "haz ", "mira ", "escribe ", "selecciona "):
+            with self.subTest(word=tuteo):
+                self.assertNotIn(tuteo, copy)
+        for voseo in ("pulsá", "tenés", "podés", "elegí", "escribí"):
+            self.assertNotIn(voseo, copy)
+
+    def test_every_number_comes_from_the_api_or_the_evidence_not_from_literals_in_the_copy(self):
+        # The limits and counts are read from the API (`limits`, `layout`) and the recording; the copy has no literals.
+        self.assertNotRegex(self.visible, r"\d")
+        self.assertIn("limits.max_prompt_chars", self.script)
+        self.assertIn("total_area_m2", self.script)
+        self.assertNotRegex(self.script, r"[\"'`][^\"'`\n]*\b(?:280|130[.,]5)\b[^\"'`\n]*[\"'`]")
+
+    def test_journey_wires_the_chapter_and_hands_it_the_shared_code_panel(self):
+        self.assertIn('import("/web/house.js")', self.journey)
+        self.assertIn("createHouseChapter", self.journey)
+        self.assertIn("house-policy-lock", self.journey)
+        self.assertIn("tool-call-validation", self.journey)
+        self.assertNotRegex(self.journey, r"hooks\.casa\s*=\s*\{[^}]*innerHTML")
 
 
 if __name__ == "__main__":
