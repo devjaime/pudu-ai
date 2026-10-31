@@ -1,5 +1,6 @@
 """Static and route contracts for the local PyCon presentation UI."""
 
+import hashlib
 from html.parser import HTMLParser
 from pathlib import Path
 import re
@@ -31,11 +32,42 @@ class Landmarks(HTMLParser):
 
 class PresentationUiTests(unittest.TestCase):
     def test_fixed_ui_routes_are_exact_and_traversal_is_not_routed(self):
-        self.assertEqual(set(PRESENTATION_UI_ASSETS), {"/", "/web/styles.css", "/web/app.js", "/web/run-state.mjs"})
-        self.assertEqual(set(PRESENTATION_UI_ASSETS["/"]),
-                         {"docs/demos/pycon-2026/web/index.html", "text/html; charset=utf-8"})
+        self.assertEqual(set(PRESENTATION_UI_ASSETS), {
+            "/", "/web/styles.css", "/web/app.js", "/web/run-state.mjs", "/web/journey.js", "/web/journey.css",
+            "/web/vendor/three.module.js", "/web/vendor/three.core.js"})
+        self.assertEqual(PRESENTATION_UI_ASSETS["/"],
+                         ("docs/demos/pycon-2026/web/index.html", "text/html; charset=utf-8", 256 * 1024))
+        self.assertEqual(PRESENTATION_UI_ASSETS["/web/journey.js"],
+                         ("docs/demos/pycon-2026/web/journey.js", "text/javascript; charset=utf-8", 256 * 1024))
+        self.assertEqual(PRESENTATION_UI_ASSETS["/web/journey.css"],
+                         ("docs/demos/pycon-2026/web/journey.css", "text/css; charset=utf-8", 256 * 1024))
+        for route in ("/web/vendor/three.module.js", "/web/vendor/three.core.js"):
+            relative, content_type, limit = PRESENTATION_UI_ASSETS[route]
+            self.assertEqual(relative, "docs/demos/pycon-2026" + route)
+            self.assertEqual(content_type, "text/javascript; charset=utf-8")
+            self.assertEqual(limit, 2 * 1024 * 1024)
         self.assertNotIn("/web/../../etc/passwd", PRESENTATION_UI_ASSETS)
         self.assertNotIn("/web/other.js", PRESENTATION_UI_ASSETS)
+        self.assertNotIn("/web/vendor/other.js", PRESENTATION_UI_ASSETS)
+
+    def test_every_ui_asset_exists_and_fits_its_own_size_cap(self):
+        for route, (relative, _content_type, limit) in PRESENTATION_UI_ASSETS.items():
+            with self.subTest(route=route):
+                path = ROOT / relative
+                self.assertTrue(path.is_file(), relative)
+                self.assertLessEqual(path.stat().st_size, limit)
+
+    def test_vendored_three_matches_the_recorded_hashes_and_license(self):
+        vendor = WEB / "vendor"
+        readme = (vendor / "README.md").read_text(encoding="utf-8")
+        self.assertIn("three@0.187.0", readme)
+        self.assertIn("MIT", readme)
+        for name in ("three.module.js", "three.core.js", "three.LICENSE"):
+            with self.subTest(name=name):
+                digest = hashlib.sha256((vendor / name).read_bytes()).hexdigest()
+                self.assertIn(f"`{name}` | `{digest}`", readme)
+        self.assertIn("MIT License", (vendor / "three.LICENSE").read_text(encoding="utf-8"))
+        self.assertIn("./three.core.js", (vendor / "three.module.js").read_text(encoding="utf-8"))
 
     def test_stage_status_is_not_rendered_as_evidence_or_marked_confirmed(self):
         script = (WEB / "app.js").read_text(encoding="utf-8")

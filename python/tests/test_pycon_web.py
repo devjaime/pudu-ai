@@ -1,8 +1,11 @@
+import ast
 import json
 import io
 import os
+import shutil
 import threading
 import tempfile
+import textwrap
 import time
 import unittest
 from contextlib import redirect_stdout
@@ -136,7 +139,12 @@ class WebApiTests(unittest.TestCase):
             "docs/demos/pycon-2026/web/styles.css": "body { color: white; }",
             "docs/demos/pycon-2026/web/app.js": "'use strict';",
             "docs/demos/pycon-2026/web/run-state.mjs": "export {};",
+            "docs/demos/pycon-2026/web/journey.js": "export {};",
+            "docs/demos/pycon-2026/web/journey.css": "/* journey */",
+            "docs/demos/pycon-2026/web/vendor/three.module.js": "export const REVISION = '187';",
+            "docs/demos/pycon-2026/web/vendor/three.core.js": "export const CORE = true;",
             "docs/demos/pycon-2026/evidence/report.json": '{"schema":"pudu.report/v1"}',
+            "docs/demos/pycon-2026/evidence/repo-profile.json": '{"schema":"pudu.transformers-repo-profile/v1"}',
             "docs/demos/pycon-2026/evidence/report.md": "# Deterministic report\n",
             "docs/demos/pycon-2026/DEMO_RUNBOOK.es.md": "# Guía de demostración\n",
             "docs/demos/pycon-2026/transformers-demo.captions.es.vtt": "WEBVTT\n",
@@ -146,6 +154,10 @@ class WebApiTests(unittest.TestCase):
             path = self.project_root / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8")
+        for relative in sorted({spec["path"] for spec in pycon_web.JOURNEY_CODE_SPEC}):
+            target = self.project_root / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(pycon_web.PROJECT_ROOT / relative, target)
         manifest = self.project_root / ".pudu-ai" / "pycon-demo" / f"{self.manifest_id}.json"
         manifest.parent.mkdir(parents=True)
         manifest.write_text('{"model":{"tag":"local"},"api_key":"example-secret",'
@@ -299,15 +311,17 @@ class WebApiTests(unittest.TestCase):
             self.request(f"/api/manifests/{self.manifest_id}")
 
     def test_presentation_asset_routes_use_only_the_fixed_allowlist(self):
-        for route in ("/", "/web/styles.css", "/web/app.js", "/web/run-state.mjs"):
+        for route in ("/", "/web/styles.css", "/web/app.js", "/web/run-state.mjs", "/web/journey.js",
+                      "/web/journey.css", "/web/vendor/three.module.js", "/web/vendor/three.core.js"):
             with self.subTest(route=route):
                 response = self.request(route)
                 self.assertIn(response.headers.get_content_type(), {"text/html", "text/css", "text/javascript"})
                 self.assertGreater(len(response.read()), 0)
-        for route in ("/web/../../etc/passwd", "/web/other.js"):
+        for route in ("/web/../../etc/passwd", "/web/other.js", "/web/vendor/other.js",
+                      "/web/vendor/../app.js", "/web/vendor/three.module.min.js"):
             with self.subTest(route=route), self.assertRaises(HTTPError):
                 self.request(route)
-        routes = ("report.json", "report.md", "runbook.es.md", "captions.es.vtt", "video.mp4")
+        routes = ("report.json", "report.md", "runbook.es.md", "captions.es.vtt", "video.mp4", "repo-profile.json")
         for route in routes:
             with self.subTest(route=route):
                 response = self.request(f"/api/presentation/{route}")
@@ -317,10 +331,177 @@ class WebApiTests(unittest.TestCase):
             with self.subTest(route=route), self.assertRaises(HTTPError):
                 self.request(f"/api/presentation/{route}")
 
+    def test_repo_profile_is_served_as_json_from_the_evidence_directory(self):
+        response = self.request("/api/presentation/repo-profile.json")
+        self.assertEqual(response.headers.get_content_type(), "application/json")
+        self.assertEqual(json.load(response)["schema"], "pudu.transformers-repo-profile/v1")
+        self.assertEqual(pycon_web.PRESENTATION_ASSETS["repo-profile.json"],
+                         ("docs/demos/pycon-2026/evidence/repo-profile.json", "application/json", 512 * 1024))
+
+    def test_every_response_carries_the_strict_same_origin_csp_and_referrer_policy(self):
+        expected = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+                    "media-src 'self'; connect-src 'self'; font-src 'self'; base-uri 'none'; "
+                    "form-action 'self'; frame-ancestors 'none'")
+        self.assertEqual(pycon_web.CONTENT_SECURITY_POLICY, expected)
+        routes = ("/", "/web/app.js", "/web/vendor/three.module.js", "/api/preflight", "/api/models",
+                  "/api/presentation/report.json", "/api/presentation/repo-profile.json",
+                  "/api/journey/code", f"/api/manifests/{self.manifest_id}")
+        for route in routes:
+            with self.subTest(route=route):
+                response = self.request(route)
+                self.assertEqual(response.headers["Content-Security-Policy"], expected)
+                self.assertEqual(response.headers["Referrer-Policy"], "no-referrer")
+                self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
+        for route in ("/api/anything", "/web/other.js", "/api/journey/other"):
+            with self.subTest(route=route), self.assertRaises(HTTPError) as raised:
+                self.request(route)
+            self.assertEqual(raised.exception.headers["Content-Security-Policy"], expected)
+            self.assertEqual(raised.exception.headers["Referrer-Policy"], "no-referrer")
+        with self.assertRaises(HTTPError) as raised:
+            self.request("/api/preflight", "PUT", {})
+        self.assertEqual(raised.exception.headers["Content-Security-Policy"], expected)
+
+    def test_journey_code_route_returns_resolved_snippets_as_json(self):
+        response = self.request("/api/journey/code")
+        self.assertEqual(response.headers.get_content_type(), "application/json")
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        raw = response.read()
+        self.assertLessEqual(len(raw), 128 * 1024)
+        payload = json.loads(raw)
+        self.assertEqual(payload["schema"], "pudu.journey-code/v1")
+        self.assertEqual([item["id"] for item in payload["snippets"]],
+                         [spec["id"] for spec in pycon_web.JOURNEY_CODE_SPEC])
+        for item in payload["snippets"]:
+            self.assertEqual(set(item), {"id", "title", "path", "start_line", "end_line", "code"})
+
+    def test_unknown_journey_routes_and_traversal_are_not_found(self):
+        for route in ("/api/journey/other", "/api/journey/code/extra", "/api/journey/", "/api/journey/../code",
+                      "/api/journey/code?path=/etc/passwd"):
+            with self.subTest(route=route), self.assertRaises(HTTPError) as raised:
+                self.request(route)
+            self.assertEqual(raised.exception.code, 404)
+
+    def test_journey_code_failure_is_reported_without_exposing_paths(self):
+        (self.project_root / "python/pudu_agent/transformers_report.py").write_text("x = 1\n", encoding="utf-8")
+        with self.assertRaises(HTTPError) as raised:
+            self.request("/api/journey/code")
+        self.assertEqual(raised.exception.code, 503)
+        body = raised.exception.read().decode("utf-8")
+        self.assertNotIn(str(self.project_root), body)
+        self.assertIn("unavailable", body)
+
     def test_start_rejects_unknown_fields_and_bad_json(self):
         with self.assertRaises(HTTPError):
             self.request("/api/runs", "POST", {"model": "qwen2.5:7b", "digest": "sha256:abc", "path": "/tmp"})
         self.assertEqual(self.calls, [])
+
+
+MODULE = '''"""Module doc."""
+
+
+def alpha(x):
+    """Doc."""
+    first = 1
+    marker_start = 2
+    middle = 3
+    marker_end = 4
+    return first
+
+
+@decorator
+def beta():
+    return 1
+'''
+
+
+def _spec(**changes):
+    spec = {"id": "demo", "title": "Demo", "path": "demo.py", "function": "alpha", "start": None, "end": None}
+    spec.update(changes)
+    return spec
+
+
+class JourneyCodeResolverTests(unittest.TestCase):
+    def test_whole_function_includes_decorators_and_exact_lines(self):
+        resolved = pycon_web._resolve_snippet(_spec(function="beta"), MODULE)
+        self.assertEqual((resolved["start_line"], resolved["end_line"]), (13, 15))
+        self.assertEqual(resolved["code"], "@decorator\ndef beta():\n    return 1")
+        whole = pycon_web._resolve_snippet(_spec(), MODULE)
+        self.assertEqual((whole["start_line"], whole["end_line"]), (4, 10))
+        self.assertTrue(whole["code"].startswith("def alpha(x):\n"))
+
+    def test_anchors_select_an_inclusive_statement_range_and_skip_the_docstring(self):
+        resolved = pycon_web._resolve_snippet(_spec(start="marker_start", end="marker_end"), MODULE)
+        self.assertEqual((resolved["start_line"], resolved["end_line"]), (7, 9))
+        self.assertEqual(resolved["code"], "    marker_start = 2\n    middle = 3\n    marker_end = 4")
+        first = pycon_web._resolve_snippet(_spec(end="middle"), MODULE)
+        self.assertEqual((first["start_line"], first["end_line"]), (6, 8))
+        last = pycon_web._resolve_snippet(_spec(start="middle"), MODULE)
+        self.assertEqual((last["start_line"], last["end_line"]), (8, 10))
+
+    def test_missing_function_or_anchor_raises_a_clear_error(self):
+        with self.assertRaisesRegex(ValueError, "function 'gamma'"):
+            pycon_web._resolve_snippet(_spec(function="gamma"), MODULE)
+        with self.assertRaisesRegex(ValueError, "start anchor 'nowhere'"):
+            pycon_web._resolve_snippet(_spec(start="nowhere"), MODULE)
+        with self.assertRaisesRegex(ValueError, "end anchor 'nowhere'"):
+            pycon_web._resolve_snippet(_spec(end="nowhere"), MODULE)
+
+    def test_end_anchor_is_only_searched_from_the_start_statement(self):
+        with self.assertRaisesRegex(ValueError, "end anchor 'first = 1'"):
+            pycon_web._resolve_snippet(_spec(start="middle", end="first = 1"), MODULE)
+
+    def test_oversized_payload_is_refused(self):
+        with patch.object(pycon_web, "MAX_JOURNEY_CODE_BYTES", 64):
+            with self.assertRaisesRegex(ValueError, "exceeds"):
+                pycon_web._journey_code_payload(pycon_web.PROJECT_ROOT)
+
+
+class JourneyCodeSpecTests(unittest.TestCase):
+    EXPECTED_IDS = ["fixture-identity", "python-files", "ast-parse", "targeted-scan", "inheritance-scan",
+                    "context-measurement", "report-stages", "repo-profile-complexity", "ollama-fixture-guard"]
+
+    def setUp(self):
+        self.payload = pycon_web._journey_code_payload(pycon_web.PROJECT_ROOT)
+        self.snippets = {item["id"]: item for item in self.payload["snippets"]}
+
+    def test_every_spec_id_resolves_in_order(self):
+        self.assertEqual([spec["id"] for spec in pycon_web.JOURNEY_CODE_SPEC], self.EXPECTED_IDS)
+        self.assertEqual(list(self.snippets), self.EXPECTED_IDS)
+        self.assertEqual(self.payload["schema"], "pudu.journey-code/v1")
+
+    def test_line_numbers_match_the_real_files(self):
+        for item in self.snippets.values():
+            with self.subTest(snippet=item["id"]):
+                lines = (pycon_web.PROJECT_ROOT / item["path"]).read_text(encoding="utf-8").split("\n")
+                self.assertGreaterEqual(item["start_line"], 1)
+                self.assertLessEqual(item["start_line"], item["end_line"])
+                self.assertEqual("\n".join(lines[item["start_line"] - 1:item["end_line"]]), item["code"])
+                self.assertFalse(item["path"].startswith("/"))
+                ast.parse(textwrap.dedent(item["code"]))
+
+    def test_snippets_show_the_code_the_chapters_describe(self):
+        expectations = {
+            "fixture-identity": ("EXPECTED_COMMIT", "EXPECTED_TAG"),
+            "python-files": ("def _python_files", "rglob"),
+            "ast-parse": ("def _parse", "ast.parse"),
+            "targeted-scan": ("GenerationMixin", "GenerationConfig"),
+            "inheritance-scan": ("models", "GenerationMixin"),
+            "context-measurement": ("def _context_measurement", "byte_reduction_percent"),
+            "report-stages": ("def build_report", "FIXTURE_IDENTITY"),
+            "repo-profile-complexity": ("def _function_complexity", "ast.BoolOp"),
+            "ollama-fixture-guard": ("def _validate_fixture", "fixture identity mismatch"),
+        }
+        for snippet_id, needles in expectations.items():
+            for needle in needles:
+                with self.subTest(snippet=snippet_id, needle=needle):
+                    self.assertIn(needle, self.snippets[snippet_id]["code"])
+        self.assertNotIn("def collect_evidence", self.snippets["fixture-identity"]["code"])
+        self.assertLessEqual(len(json.dumps(self.payload).encode("utf-8")), 128 * 1024)
+
+    def test_sources_are_only_fixed_pudu_agent_modules(self):
+        for spec in pycon_web.JOURNEY_CODE_SPEC:
+            with self.subTest(snippet=spec["id"]):
+                self.assertRegex(spec["path"], r"^python/pudu_agent/[a-z_]+\.py$")
 
 
 if __name__ == "__main__":
