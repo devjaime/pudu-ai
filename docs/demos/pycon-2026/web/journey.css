@@ -41,7 +41,7 @@ code{font-family:var(--mono);font-size:.92em;color:var(--mint)}
 /* ---------------------------------------------------------------- journey layout */
 .chapters{outline:none}
 .journey-ready body{height:100vh;height:100dvh;overflow:hidden;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto}
-.journey-ready .chapters{position:relative;overflow:hidden;min-height:0}
+.journey-ready .chapters{position:relative;overflow:clip;min-height:0}
 .journey-ready .chapter{position:absolute;inset:0;overflow-x:hidden;overflow-y:auto;opacity:0;visibility:hidden;transform:translate3d(3rem,0,0);transition:opacity .45s var(--ease),transform .45s var(--ease),visibility 0s linear .45s;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 .journey-ready .chapter[data-state="before"]{transform:translate3d(-3rem,0,0)}
 .journey-ready .chapter[data-state="active"]{opacity:1;visibility:visible;transform:none;transition-delay:0s}

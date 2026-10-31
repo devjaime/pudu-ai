@@ -204,6 +204,13 @@ class JourneyShellTests(unittest.TestCase):
         self.assertIn(":focus-visible", css)
         self.assertNotRegex(css, r"https?://|@import|url\(\s*[\"']?(?!data:)")
 
+    def test_chapter_stage_clips_offset_chapters_so_anchor_jumps_cannot_scroll_it(self):
+        # Inactive chapters sit translated 3rem sideways; overflow:hidden still lets a bare
+        # section hash (e.g. /#demostracion) scroll the stage and shift the visible chapter.
+        css = (WEB / "journey.css").read_text(encoding="utf-8")
+        rule = re.search(r"\.journey-ready \.chapters\{([^}]*)\}", css).group(1)
+        self.assertIn("overflow:clip", rule)
+
     def test_step_chapters_follow_the_journey_order_and_close_with_the_build_recap(self):
         html = (WEB / "index.html").read_text(encoding="utf-8")
         order = ["portada", "maquina", "estimar", "medir", "variacion", "contraste", "puntaje", "elegir",
