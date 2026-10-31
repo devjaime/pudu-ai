@@ -5,7 +5,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 README = ROOT / "README.md"
+README_ES = ROOT / "README.es.md"
 RUNBOOK = ROOT / "docs/demos/pycon-2026/DEMO_RUNBOOK.es.md"
+JOURNEY_MODEL = ROOT / "docs/demos/pycon-2026/web/journey-model.mjs"
 WEB_COMMAND = "PYTHONPATH=python python3 -m pudu_agent.pycon_web --ollama-url http://127.0.0.1:11435 --port 8765"
 
 
@@ -34,6 +36,82 @@ class PyConWebDocumentationTests(unittest.TestCase):
         for target in ("evidence/report.md", "evidence/report.json"):
             self.assertTrue((RUNBOOK.parent / target).exists(), target)
         self.assertIn("pycon-2026-transformers-demo.mp4", text)
+
+
+def journey_chapters():
+    """(id, title, optional, minutes30, minutes60) read from the CHAPTERS registry of the journey."""
+    text = JOURNEY_MODEL.read_text(encoding="utf-8")
+    block = text[text.index("export const CHAPTERS = ["):text.index("];", text.index("export const CHAPTERS = ["))]
+    rows = re.findall(r'\{ id: "([^"]+)".*?title: "([^"]+)".*?minutes: \[(\d+), (\d+)\](, optional: true)? \}', block)
+    return [(i, t, bool(o), int(a), int(b)) for i, t, a, b, o in rows]
+
+
+class PyConJourneyDocumentationTests(unittest.TestCase):
+    def setUp(self):
+        self.runbook = RUNBOOK.read_text(encoding="utf-8")
+        self.readme = README.read_text(encoding="utf-8")
+        self.readme_es = README_ES.read_text(encoding="utf-8")
+
+    def test_registry_is_parsed_completely(self):
+        chapters = journey_chapters()
+        self.assertEqual(len(chapters), 21)
+        self.assertEqual(sum(row[3] for row in chapters), 30)
+        self.assertEqual(sum(row[4] for row in chapters), 60)
+        self.assertEqual(sum(1 for row in chapters if row[2]), 4)
+
+    def test_runbook_documents_the_web_journey_controls_and_launch(self):
+        for required in ("Recorrido web de la charla", "export PUDU_TRANSFORMERS_FIXTURE", "ArrowLeft", "PageUp",
+                         "PageDown", "Espacio", "Home", "End", "1–9", "Charla: 30 min / 60 min",
+                         "Vista 2D", "WebGL", "puede estar ocupado", "--port 8766"):
+            with self.subTest(required=required):
+                self.assertIn(required, self.runbook)
+
+    def test_runbook_chapter_tables_follow_the_registry_in_both_modes(self):
+        chapters = journey_chapters()
+        for mode, column in (("30", 3), ("60", 4)):
+            heading = f"Secuencia completa de charla — {mode} minutos"
+            self.assertIn(heading, self.runbook)
+        for chapter_id, title, optional, short, long in chapters:
+            with self.subTest(chapter=chapter_id):
+                row = next((line for line in self.runbook.splitlines()
+                            if line.startswith("|") and f"`{chapter_id}`" in line and title in line), None)
+                self.assertIsNotNone(row, f"runbook table row for {chapter_id}")
+                self.assertEqual("opcional" in row, optional, row)
+                self.assertIn(f"| {short} " if short else "| — ", row)
+                self.assertIn(f"| {long} ", row)
+        self.assertIn("**Total** | **30**", self.runbook)
+        self.assertIn("**Total** | **60**", self.runbook)
+
+    def test_runbook_documents_data_regeneration_redaction_and_pudu_ai_commands(self):
+        for required in ('PYTHONPATH=python python3 -m pudu_agent.transformers_repo_profile "$DEMO_ROOT/transformers"',
+                         "PYTHONPATH=python python3 -m pudu_agent.talk_snapshot", "repo-profile.json",
+                         "pudu-ai-snapshot.json", "capture_conditions", "no es idéntico byte a byte",
+                         "nunca ejecuta un benchmark",
+                         "rg -n '/Users|/private|/Volumes|sha256-' docs/demos/pycon-2026/evidence/pudu-ai-snapshot.json",
+                         "npm run pudu-ai -- hardware --json --no-network", "npx --no-install tsx src/cli/index.ts",
+                         "npx pudu-ai", "0.2.18", "benchmark", "presión de memoria",
+                         "cierre las aplicaciones pesadas", "recarga forzada", "ast-grep", "no instale nada durante la charla"):
+            with self.subTest(required=required):
+                self.assertIn(required, self.runbook)
+
+    def test_runbook_presenter_notes_keep_the_honesty_rules(self):
+        for required in ("Qué decir en cada capítulo", "medido el 2026-09-07", "no se ejecuta en vivo", "bytes, no tokens", "NOT_RUN",
+                         "estimado", "medido"):
+            with self.subTest(required=required):
+                self.assertIn(required, self.runbook)
+        notes = self.runbook[self.runbook.index("Qué decir en cada capítulo"):]
+        for chapter_id, *_ in journey_chapters():
+            with self.subTest(chapter=chapter_id):
+                self.assertIn(f"`{chapter_id}`", notes)
+
+    def test_readmes_mention_the_journey_snapshots_and_the_npm_script(self):
+        for name, text in (("README.md", self.readme), ("README.es.md", self.readme_es)):
+            for required in ("Agent Lab", "pudu_agent.talk_snapshot", "pudu_agent.transformers_repo_profile",
+                             "npm run pudu-ai --", "docs/demos/pycon-2026/DEMO_RUNBOOK.es.md", "pudu-ai-snapshot.json"):
+                with self.subTest(file=name, required=required):
+                    self.assertIn(required, text)
+        self.assertIn("30", self.readme_es)
+        self.assertIn("60", self.readme_es)
 
 
 if __name__ == "__main__":

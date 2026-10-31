@@ -35,6 +35,10 @@ Ejecutar desde una terminal con el disco Kingston montado. Los comandos de gener
 - [ ] Confirmar que Node/npm y las dependencias del paquete Remotion ya están disponibles.
 - [ ] Mantener abiertos los snapshots y el MP4 verificados como fallback.
 - [ ] No descargar pesos, instalar paquetes ni activar llamadas a modelos.
+- [ ] Antes de la corrida viva con Ollama (equipo de 16 GB, donde se observó swap), cierre las aplicaciones pesadas para liberar memoria y revise la presión de memoria en el Monitor de actividad.
+- [ ] Hacer una recarga forzada del navegador (Cmd-Shift-R) después de cualquier actualización del código web o de los datos; una pestaña antigua puede mostrar archivos en caché.
+- [ ] Comprobar que las escenas WebGL se dibujan; si no lo hacen, pulsar «Vista 2D» en la escena.
+- [ ] Recordar que ast-grep no está instalado en este equipo: la búsqueda estructural se muestra como «no disponible en este equipo». Es intencional; no instale nada durante la charla.
 
 ### 1. Validar identidad y estado del fixture
 
@@ -77,7 +81,7 @@ PYTHONPATH=python python3 -m unittest python.tests.test_transformers_evidence py
 PYTHONPATH=python python3 -m unittest discover -s python/tests -v
 ```
 
-Resultado registrado: pruebas focalizadas del recolector/informe **8/8**; suite Python **101 pruebas, 1 omitida** por requerir `PUDU_INTEGRATION=1` y Ollama activo. Remotion: pruebas de timeline **12/12**, typecheck aprobado y dos composiciones descubiertas. La prueba de integración omitida no forma parte de la verificación de impacto del fixture.
+Resultado registrado: pruebas focalizadas del recolector/informe **8/8**; suite Python **202 pruebas, 1 omitida** por requerir `PUDU_INTEGRATION=1` y Ollama activo; pruebas Node de la web (`test_pycon_web_run_state.mjs` y `test_journey_model.mjs`) **50/50**. Remotion: pruebas de timeline **12/12**, typecheck aprobado y dos composiciones descubiertas. La prueba de integración omitida no forma parte de la verificación de impacto del fixture.
 
 ### 5. Vista previa y render Remotion
 
@@ -132,6 +136,128 @@ Medición registrada: **3.682 / 816.502 bytes**, 13 archivos citados, **99,55 %*
 | 7:15–8:15 | Presentar los límites | No se ejecutó ripgrep ni ast-grep como medición comparativa; no se hizo traversal completo de grafo, prueba de runtime ni llamada a modelo. La siguiente capa puede entregar esta evidencia acotada a modelos locales o de frontera. |
 | 8:15–9:00 | Cerrar o activar fallback | Si la demo en vivo sigue disponible, abrir el [MP4 verificado](pycon-2026-transformers-demo.mp4); resumir que la evidencia reduce contexto inspeccionable sin cerrar la pregunta de impacto en runtime. |
 
+## Recorrido web de la charla
+
+La página local es un recorrido por capítulos, no una sola pantalla: primero modelos locales medidos con pudu-ai, después Agent Lab y por último el caso de Transformers. Todo lo que muestra sale de dos instantáneas versionadas (`evidence/pudu-ai-snapshot.json` y `evidence/repo-profile.json`) y del informe determinista; la página no hace solicitudes a la red ni recalcula nada, salvo la corrida opcional con Ollama del capítulo `demostracion`.
+
+### Lanzamiento
+
+Use las dos terminales de la sección siguiente (Ollama aislado en el puerto `11435` y la web). En la Terminal 2 exporte antes la ruta del fixture, porque la web y los fragmentos de código dependen de ella:
+
+```sh
+cd "$PUDU_ROOT"
+export PUDU_TRANSFORMERS_FIXTURE="$DEMO_ROOT/transformers"
+PYTHONPATH=python python3 -m pudu_agent.pycon_web --ollama-url http://127.0.0.1:11435 --port 8766
+```
+
+En este equipo el puerto `8765` puede estar ocupado por otra aplicación local; no la detenga. Use `--port 8766` (o cualquier puerto libre de loopback) y abra `http://127.0.0.1:8766`. Si el puerto `8765` está libre, el comando con `--port 8765` de la sección siguiente funciona igual.
+
+### Controles
+
+| Control | Efecto |
+|---|---|
+| `ArrowRight` / `PageDown` (→) | Siguiente paso; al terminar los pasos de un capítulo, pasa al siguiente. |
+| `ArrowLeft` / `PageUp` (←) | Paso anterior. |
+| `Espacio` | Reproducir o pausar la reproducción del capítulo (animación o terminal registrada). |
+| `Home` / `End` | Primer y último capítulo visibles. |
+| `1`–`9` (1–9) | Saltar al capítulo número N de la lista visible; el número depende del modo de duración. |
+| Puntos de la barra superior y botones ← → | Saltar a un capítulo o moverse entre ellos con el ratón. |
+| Selector «Charla: 30 min / 60 min» | Cambia el modo. En 30 min los capítulos opcionales se ocultan; en 60 min aparecen con la insignia «opcional». El modo se conserva durante la sesión del navegador. |
+| «Vista 2D» / «Vista 3D» | Alterna la escena 3D (three.js, WebGL) con su equivalente SVG. Se activa sola si no hay WebGL o si el sistema pide movimiento reducido. |
+
+El pie de página muestra el tiempo aproximado del capítulo actual y el acumulado respecto de 30 o 60 minutos. Los pasos de reproducción dicen «Reproducción de una corrida registrada — no se ejecuta en vivo»: es un reflejo de datos guardados, no una ejecución.
+
+### Capítulos y minutos
+
+Los minutos salen del registro de capítulos de `web/journey-model.mjs` (`CHAPTERS`) y son aproximados. Un guion «—» significa que el capítulo no existe en ese modo.
+
+| # (60) | Id | Capítulo | 30 min | 60 min | Notas |
+|---:|---|---|---:|---:|---|
+| 1 | `portada` | Portada | 1 | 1 | |
+| 2 | `maquina` | IA local en su máquina | 3 | 4 | |
+| 3 | `estimar` | Estimar antes de medir | 2 | 3 | |
+| 4 | `medir` | Medir de verdad | 3 | 5 | |
+| 5 | `variacion` | Variación entre corridas y presets | — | 3 | solo en 60 min (opcional) |
+| 6 | `contraste` | Estimado frente a medido | 3 | 4 | |
+| 7 | `puntaje` | Cómo se calcula el puntaje | — | 3 | solo en 60 min (opcional) |
+| 8 | `elegir` | Elegir un modelo para una tarea | 2 | 3 | |
+| 9 | `lanzamiento` | Agentes y lanzamiento | — | 2 | solo en 60 min (opcional) |
+| 10 | `agentlab` | De modelos a repositorios | 3 | 4 | |
+| 11 | `trabajador` | Trabajador local de tareas | — | 3 | solo en 60 min (opcional) |
+| 12 | `repositorio` | El repositorio | 3 | 4 | |
+| 13 | `impacto` | La pregunta de cambio | 1 | 2 | |
+| 14 | `metodo` | Método | 1 | 1 | |
+| 15 | `identidad` | Identidad del fixture | 1 | 2 | |
+| 16 | `ast` | Recolección acotada con AST | 1 | 2 | |
+| 17 | `ubicaciones` | Ubicaciones candidatas | 1 | 2 | |
+| 18 | `medicion` | Medición del contexto | 1 | 2 | |
+| 19 | `estados` | Estados y límites | 1 | 2 | |
+| 20 | `demostracion` | Modelo local en vivo | 2 | 6 | requiere Ollama y un modelo instalados |
+| 21 | `cierre` | Cierre y material | 1 | 2 | |
+| | | **Total** | **30** | **60** | 17 capítulos en 30 min; 21 en 60 min |
+
+### Qué decir en cada capítulo
+
+Una línea por capítulo, coherente con el texto en pantalla. Las reglas que no se negocian: lo estimado se rotula como estimado y lo medido como medido; las mediciones tienen fecha; la reproducción registrada no es una ejecución en vivo; los bytes no son tokens; lo que no se ejecutó se dice `NOT_RUN`.
+
+| Id | Qué decir |
+|---|---|
+| `portada` | «Hoy veremos cómo un modelo local puede ayudar con un repositorio gigante, y cómo evitamos confundir estimaciones, mediciones y evidencia.» |
+| `maquina` | «Este es el equipo de la charla (Apple M4, 16 GB de memoria unificada); los modelos instalados se dibujan a su tamaño real. Estos datos se capturaron en este equipo, no son de otra máquina.» |
+| `estimar` | «pudu-ai puede decir si un modelo cabe sin ejecutarlo. Es una estimación: rápida, útil y siempre rotulada como estimada.» |
+| `medir` | «llama-bench sí ejecuta el modelo. Estas cifras se registraron en esta máquina (medido el 2026-09-07); la presentación no las vuelve a medir. El prompt (pp) y la generación (tg) son cosas distintas.» |
+| `variacion` | «Cinco corridas del mismo modelo no dan el mismo número; vea cuánto varían y qué cambia cada preset.» |
+| `contraste` | «El estimado acertó en velocidad, pero no ve el sistema: la memoria llegó cerca del límite y apareció swap. qwen3.5:4b solo tiene estimado; no lo presento como resultado.» |
+| `puntaje` | «El puntaje sale de grados por dimensión, puntos por grado y pesos; podemos reproducir la cuenta completa de dos modelos.» |
+| `elegir` | «Con estimados y mediciones por separado ya se puede elegir: recomendaciones por caso de uso y un plan para tareas de código.» |
+| `lanzamiento` | «Estos son los agentes de código detectados en este equipo. El lanzamiento no se ejecuta en esta presentación.» |
+| `agentlab` | «Un modelo local no ve un repositorio. Agent Lab le da contexto con búsqueda de texto, búsqueda estructural y un grafo de código. En este equipo ast-grep no está instalado, así que la búsqueda estructural figura como no disponible; es intencional y no se instala nada ahora.» |
+| `trabajador` | «Contexto de solo lectura, un modelo local y una respuesta verificable en su forma, no en su verdad. Se muestra registrado; no se ejecuta en vivo.» |
+| `repositorio` | «Transformers no es un solo modelo, es el punto de integración Python de familias completas; estas cifras salen de un perfil determinista con `ast`.» |
+| `impacto` | «Si cambia `GenerationMixin.generate`, ¿qué aparece como posible superficie de impacto? Candidatos estáticos, no comportamiento probado.» |
+| `metodo` | «Así se construye la evidencia: identidad, recolección acotada, ubicaciones y medición, en ese orden.» |
+| `identidad` | «Antes de mirar código sabemos exactamente qué se analiza: raíz, commit y etiqueta `v5.20.2`.» |
+| `ast` | «El colector lee Python con `ast`, no con búsqueda literal, y limita cuántos archivos recorre.» |
+| `ubicaciones` | «Definición, caller, configuración, herencia y pruebas: cada hallazgo es una ruta con líneas, no una conclusión de ejecución.» |
+| `medicion` | «3.682 bytes de metadatos frente a 816.502 bytes de los 13 archivos citados: bytes, no tokens; reducción de tamaño, no equivalencia semántica.» |
+| `estados` | «Cada etapa declara su estado real. `RUNTIME_TESTS` y `MODEL_ANALYSIS` están `NOT_RUN` en la captura guardada.» |
+| `demostracion` | «Si Ollama está disponible, un modelo ya instalado sintetiza la evidencia; un JSON válido no demuestra que sus afirmaciones sean ciertas. Si no está disponible, no se ejecuta y se usa el respaldo.» |
+| `cierre` | «Qué se observó, qué sigue abierto y dónde están los materiales: automatizar la recolección trazable y mantener las conclusiones bajo control humano.» |
+
+### Regenerar los datos de la charla
+
+Los dos archivos se versionan; regenérelos solo si cambia el fixture o el código que los produce, y revise el diff antes de confirmar.
+
+```sh
+cd "$PUDU_ROOT"
+PYTHONPATH=python python3 -m pudu_agent.transformers_repo_profile "$DEMO_ROOT/transformers"
+PYTHONPATH=python python3 -m pudu_agent.talk_snapshot
+```
+
+- `transformers_repo_profile` escribe `docs/demos/pycon-2026/evidence/repo-profile.json`: composición por subpaquete, conteos, aristas de importación, complejidad y herencia de `GenerationMixin`, calculado con `ast`. Es determinista: dos ejecuciones sobre el mismo fixture producen el mismo JSON byte a byte (`--output` cambia el destino).
+- `talk_snapshot` escribe `docs/demos/pycon-2026/evidence/pudu-ai-snapshot.json` (`pudu.talk-snapshot/v1`): hardware, modelos instalados con su cuantización (`ollama show`), el historial de las cinco mediciones del 2026-09-07, estimados, recomendaciones, plan de tareas, un ejemplo de Agent Lab sobre una copia temporal del fixture `python-small` y las fórmulas leídas del código TypeScript.
+- La instantánea solo ejecuta comandos de solo lectura de una lista permitida (`hardware`, `models`, `doctor`, `history`, `recommend`, `tasks --for code`, `repo search`, todos con `--json --no-network`) y nunca ejecuta un benchmark, `setup`, `launch` ni una instalación.
+- El bloque `capture_conditions` registra memoria disponible, presión de memoria y swap en el momento de la captura. Esos valores cambian entre ejecuciones, así que el archivo no es idéntico byte a byte entre equipos ni entre momentos; las mediciones fechadas, en cambio, vienen del historial y se conservan.
+- Compruebe la redacción antes de confirmar: este comando no debe imprimir nada (ni rutas de usuario, ni digests de blobs).
+
+```sh
+rg -n '/Users|/private|/Volumes|sha256-' docs/demos/pycon-2026/evidence/pudu-ai-snapshot.json
+```
+
+### Comandos pudu-ai en vivo
+
+En este equipo `npx pudu-ai` no usa el código de este checkout: no hay `dist/` ni un enlace `bin` local, y `npx` termina resolviendo un `pudu-ai` global antiguo (0.2.18, el checkout es 0.2.24), que además abre una interfaz interactiva. Use el script del checkout:
+
+```sh
+cd "$PUDU_ROOT"
+npm run pudu-ai -- hardware --json --no-network
+# equivalente: npx --no-install tsx src/cli/index.ts hardware --json --no-network
+```
+
+Verificado en este equipo: imprime un JSON con `os`, `osVersion`, `arch`, `machineModel`, `cpu` (nombre, núcleos físicos y lógicos, núcleos de rendimiento y eficiencia, generación Apple Silicon), `gpu` (nombre y `metal`) y `memory` (`totalBytes`, `availableBytes`, `unified`, `swapUsedBytes`, `pressure`). No requiere red.
+
+Durante la charla ejecute solo comandos de lectura: `hardware`, `models`, `recommend`, `tasks` e `history`, siempre con `--json --no-network`. No ejecute `benchmark` en vivo: tarda minutos, consume memoria y con presión de memoria alta provoca swap. Las mediciones que se muestran son las registradas el 2026-09-07.
+
 ## Presentación web local — pasos de lanzamiento
 
 Esta interfaz agrega una navegación de navegador al informe determinista y una ejecución opcional con modelos que ya estén instalados. No requiere cambios en el fixture ni en los informes guardados. El servidor web no inicia ni detiene Ollama y tampoco descarga modelos.
@@ -159,7 +285,7 @@ Si el puerto `8765` está ocupado, no detenga el proceso existente: repita solo 
 
 `ollama list` debe devolver el inventario de esta instancia; reutilice solo modelos ya presentes. La web valida que `--ollama-url` sea un endpoint HTTP de loopback sin ruta, credenciales, query ni fragmento. No admite URL arbitraria. El preflight de la interfaz comprueba la presencia del directorio del fixture y consulta el inventario de modelos, sin ejecutar una generación. Al iniciar una corrida, el demo valida la etiqueta y el commit fijados antes de invocar el modelo.
 
-Abra `http://127.0.0.1:8765` en el navegador. La página carga el informe y sus estados deterministas; revise la secuencia, los límites de evidencia y los enlaces al runbook, informe, subtítulos y video. Si el video no está en este checkout, use el fallback visible y confirme antes de la charla que el MP4 está disponible en el equipo de presentación.
+Abra `http://127.0.0.1:8765` en el navegador. La página abre el recorrido por capítulos descrito en «Recorrido web de la charla»; al final carga el informe y sus estados deterministas, los límites de evidencia y los enlaces al runbook, informe, subtítulos y video. Si el video no está en este checkout, use el fallback visible y confirme antes de la charla que el MP4 está disponible en el equipo de presentación.
 
 ### Recorrido del navegador y corrida local
 
@@ -227,15 +353,41 @@ La secuencia combinada conserva los nueve minutos deterministas y añade, si el 
 
 ## Secuencia completa de charla — 30 minutos
 
-| Minutos | Bloque | Objetivo |
-|---|---|---|
-| 0–3 | Apertura y problema | Presentar el costo de buscar impacto en un repositorio grande y formular una pregunta concreta. |
-| 3–6 | Caso y límites | Presentar `GenerationMixin.generate`, el snapshot fijado y la diferencia entre evidencia de código y prueba de runtime. |
-| 6–18 | Demostración | Mantener los nueve minutos deterministas: identidad, colección, ubicaciones, estados y medición; añadir hasta tres minutos de Ollama solo si el servidor y un modelo ya están disponibles. |
-| 18–21 | Lectura crítica | Distinguir `CONFIRMED`, `INFERRED` y `UNRESOLVED`; explicar por qué las ubicaciones de herencia no prueban uso dinámico. |
-| 21–24 | Siguiente capa de análisis | Explicar cómo modelos locales y de frontera podrían consumir evidencia acotada. Si no se ejecutó Ollama, no atribuir calidad, latencia ni resultado: `MODEL_ANALYSIS` está `NOT_RUN`. |
-| 24–27 | Fallos y reproducibilidad | Mostrar verificaciones de identidad y comparar snapshots; cubrir fallback con los artefactos guardados. |
-| 27–30 | Límites y cierre | Repetir qué se observó, qué sigue abierto y el takeaway: automatizar la recolección trazable; mantener las conclusiones bajo control humano. |
+Con el selector en «30 min» (17 capítulos, sin los opcionales). Los minutos son aproximados y coinciden con el pie de página de la página.
+
+| Minutos | Bloque | Capítulos | Objetivo |
+|---|---|---|---|
+| 0–1 | Apertura | `portada` | Presentar la pregunta: modelos locales y repositorios grandes sin confundir estimado, medido y evidencia. |
+| 1–9 | Modelos locales en esta máquina | `maquina`, `estimar`, `medir` | Mostrar el equipo, qué dice la estimación y qué midió llama-bench (medido el 2026-09-07). |
+| 9–12 | Estimado frente a medido | `contraste` | Mostrar que el estimado acierta en velocidad pero no ve la presión de memoria ni el swap. |
+| 12–14 | Elegir | `elegir` | Recomendaciones por caso de uso y plan de tareas, con estimados y mediciones separados. |
+| 14–17 | De modelos a repositorios | `agentlab` | Búsqueda de texto, estructural (no disponible aquí) y grafo; por qué un modelo necesita contexto. |
+| 17–22 | El caso Transformers | `repositorio`, `impacto`, `metodo` | Escala del repositorio, la pregunta de impacto y cómo se construye la evidencia. |
+| 22–27 | Evidencia paso a paso | `identidad`, `ast`, `ubicaciones`, `medicion`, `estados` | Identidad, colección con AST, ubicaciones, bytes (no tokens) y estados `NOT_RUN`. |
+| 27–29 | Modelo local en vivo | `demostracion` | Solo si Ollama y un modelo ya están disponibles; si no, respaldo con el informe y el video. |
+| 29–30 | Cierre | `cierre` | Repetir lo observado, lo que sigue abierto y dónde están los materiales. |
+| 0–30 | **Total** | **30** minutos | 17 capítulos |
+
+## Secuencia completa de charla — 60 minutos
+
+Con el selector en «60 min» (21 capítulos): se añaden los cuatro capítulos opcionales y se amplían los demás. Los capítulos opcionales se pueden omitir sin perder el hilo; si falta tiempo, vuelva al modo de 30 minutos.
+
+| Minutos | Bloque | Capítulos | Objetivo |
+|---|---|---|---|
+| 0–1 | Apertura | `portada` | Presentar la pregunta de la charla. |
+| 1–13 | Modelos locales en esta máquina | `maquina`, `estimar`, `medir` | Equipo, estimación y las cinco mediciones registradas. |
+| 13–16 | Opcional: variación | `variacion` | Cuánto varían corridas del mismo modelo y qué cambia cada preset. |
+| 16–20 | Estimado frente a medido | `contraste` | Velocidad acertada, memoria y swap no vistos por el estimado. |
+| 20–23 | Opcional: puntaje | `puntaje` | Cómo los grados y los pesos se convierten en el puntaje (53 y 81). |
+| 23–26 | Elegir | `elegir` | Recomendaciones y plan de tareas para código. |
+| 26–28 | Opcional: agentes | `lanzamiento` | Agentes de código detectados; el lanzamiento no se ejecuta en esta presentación. |
+| 28–32 | De modelos a repositorios | `agentlab` | Búsqueda de texto, estructural y grafo con el fixture pequeño. |
+| 32–35 | Opcional: trabajador | `trabajador` | Cómo se junta todo en una tarea acotada, mostrada como registro. |
+| 35–42 | El caso Transformers | `repositorio`, `impacto`, `metodo` | Escala, pregunta y método. |
+| 42–52 | Evidencia paso a paso | `identidad`, `ast`, `ubicaciones`, `medicion`, `estados` | Cada etapa con más tiempo para el código y la terminal registrada. |
+| 52–58 | Modelo local en vivo | `demostracion` | Corrida con Ollama aislado y modelo ya instalado, con tiempo para preguntas. |
+| 58–60 | Cierre | `cierre` | Resumen y materiales. |
+| 0–60 | **Total** | **60** minutos | 21 capítulos |
 
 ## Narración por etapa
 
@@ -275,6 +427,10 @@ La secuencia combinada conserva los nueve minutos deterministas y añade, si el 
 - [ ] Tener preparada la terminal en `$PUDU_ROOT`; no instalar dependencias ni descargar pesos.
 - [ ] Nombrar cada estado con precisión, en especial `NOT_RUN`.
 - [ ] No convertir ubicaciones candidatas en afirmaciones de runtime ni bytes en tokens.
+- [ ] Exportar `PUDU_TRANSFORMERS_FIXTURE` y lanzar la web en `--port 8766` si `8765` está ocupado; hacer una recarga forzada del navegador.
+- [ ] Elegir «30 min» o «60 min» antes de empezar y comprobar que las escenas WebGL se dibujan (o usar «Vista 2D»).
+- [ ] Cerrar las aplicaciones pesadas antes de la corrida viva; usar `npm run pudu-ai --` (no `npx pudu-ai`) y solo comandos de lectura.
+- [ ] Recordar que ast-grep no está instalado: «no disponible en este equipo» es el resultado esperado.
 
 ## Cierre
 
