@@ -1,0 +1,68 @@
+# Gemma 4 and hybrid local + cloud chapters
+
+## Objective
+
+Add two optional chapters to the 60-minute talk mode of the PyCon journey web:
+
+1. What a multimodal local model (Gemma 4 E4B) is actually useful for, with practical examples and animations backed by real measurements on this machine.
+2. How to combine local models with cloud models without losing control of data, cost, or verification.
+
+## Problem and why
+
+- The talk explains how to estimate, measure, and choose local models, but it never shows what a modern local model can do beyond text completion.
+- The audience will ask "when do I still need the cloud?". The talk needs an honest answer that is consistent with its "local first" framing.
+
+## Scope
+
+- In:
+  - A reproducible Gemma 4 smoke-evidence generator and a committed evidence JSON (text, vision, tools, thinking; tok/s, wall time, outputs, `ollama show` capabilities, capture date).
+  - Chapter "Gemma 4" (60-min only, optional): a three.js scene in the existing spec-scene system, plus practical example beats that use the recorded outputs.
+  - Chapter "Local + cloud" (60-min only, optional): an animated routing scene, labeled as an illustrative design that does not run in this talk.
+  - Rebalance the 60-minute budget so the total stays at 60. The 30-minute mode stays unchanged (user decision, 2026-10-31).
+  - Runbook tables, "Qué decir", and the 60-minute sequence.
+- Out:
+  - Live cloud calls. The page stays loopback-only and the client keeps rejecting cloud tags.
+  - A llama-bench run for gemma4 (possible follow-up; the smoke numbers are labeled as such).
+  - Audio examples. The capability is declared by `ollama show` but not exercised, and the page says so.
+
+## Evidence already captured (2026-10-31, Mac mini M4 16 GB, isolated Ollama 0.30.11 on 11435)
+
+- `gemma4:e4b`: 7.5B parameters, Q4_K_M, 131072 context. Capabilities: completion, vision, audio, tools, thinking. Stored on Kingston through the `~/.ollama/models` symlink.
+- Text: 21.2 tok/s, 13.3 s cold load.
+- Vision on a screenshot of the talk's own chapter 16: 16.7 tok/s. The description was correct overall, with OCR slips ("Corida", "par elagir"). This illustrates "structural validity ≠ truth".
+- Tools: a correct `search_code(pattern="def generate", path="src/transformers/generation")` call in 1.4 s.
+- Thinking: 19.0 tok/s, about 2.5k thinking characters, 32.3 s wall time.
+
+## Constraints
+
+- Keep strict CSP, the asset allowlist, no inline styles or scripts, `textContent` rendering, and "usted" copy. UI copy is neutral Spanish. Code, comments, and docs are in English.
+- Measured and illustrative data must be labeled differently ("medido" vs "ilustrativo"). Never present the cloud flow as executed.
+- `journey-model.mjs` (109 KB) and `journey.js` (100 KB) must stay under the 256 KiB asset cap.
+- Tests pin chapter order, counts, minutes, and runbook rows. Change them deliberately, with RED first.
+- TDD: enabled (session Strict TDD). Runners:
+  - `PYTHONPATH=python python3 -m unittest discover -s python/tests`
+  - `node --test python/tests/test_journey_model.mjs python/tests/test_pycon_web_run_state.mjs`
+- RDD: off (clone-local, per the previous tracker).
+- Delivery: feature branch `codex/pycon-demo-web`, fast-forwarded into `main` at the end. Push is the user's decision.
+
+## Tasks
+
+- [ ] GH-001 — Gemma 4 smoke evidence: `pudu_agent.gemma4_smoke` (stdlib only, loopback Ollama only) and the committed `docs/demos/pycon-2026/evidence/gemma4-e4b-smoke.json`, served through the presentation asset allowlist. Route: delegated writer.
+- [ ] GH-002 — Chapter "Gemma 4" (60-min, optional): a "senses" scene (text, image, tools, thinking into the memory volume; audio drawn as declared but not measured), plus example beats from the evidence JSON. Route: delegated writer.
+- [ ] GH-003 — Chapter "Local + cloud" (60-min, optional): a routing scene showing a task, local triage and redaction, cloud escalation with redacted evidence only, and local verification. Labeled illustrative. Route: delegated writer.
+- [ ] GH-004 — Runbook and closing: minutes tables, "Qué decir", the 60-minute sequence, visual QA at desktop and mobile widths, and a fast-forward of `main`. Route: inline plus a browser check.
+
+## Acceptance criteria
+
+- The 60-minute mode shows 23 chapters totaling 60 minutes. The 30-minute mode is unchanged (17 chapters, 30 minutes).
+- Every Gemma 4 number on the page comes from the committed evidence JSON.
+- The cloud chapter never claims execution, and the "Solo en este equipo" badge stays truthful.
+- All Python and node suites pass. There is no horizontal overflow at 390 px. Reduced-motion and 2D fallbacks work.
+
+## Progress
+
+- 2026-10-31: `gemma4:e4b` pulled and smoke-tested (see evidence above). Feature document created.
+
+## Next step
+
+GH-001.
