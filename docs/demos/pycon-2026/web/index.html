@@ -18,26 +18,41 @@
     <nav id="journey-nav" aria-label="Capítulos de la presentación">
       <ol class="journey-dots">
         <li><a class="journey-dot" href="#inicio" data-nav="portada"><span class="dot-num">1</span><span class="dot-title">Portada</span></a></li>
-        <li><a class="journey-dot" href="#repositorio" data-nav="repositorio"><span class="dot-num">2</span><span class="dot-title">Repositorio</span></a></li>
-        <li><a class="journey-dot" href="#impacto" data-nav="impacto"><span class="dot-num">3</span><span class="dot-title">Pregunta</span></a></li>
-        <li><a class="journey-dot" href="#metodo" data-nav="metodo"><span class="dot-num">4</span><span class="dot-title">Método</span></a></li>
-        <li><a class="journey-dot" href="#identidad" data-nav="identidad"><span class="dot-num">5</span><span class="dot-title">Identidad</span></a></li>
-        <li><a class="journey-dot" href="#recoleccion" data-nav="ast"><span class="dot-num">6</span><span class="dot-title">AST</span></a></li>
-        <li><a class="journey-dot" href="#ubicaciones" data-nav="ubicaciones"><span class="dot-num">7</span><span class="dot-title">Ubicaciones</span></a></li>
-        <li><a class="journey-dot" href="#medicion" data-nav="medicion"><span class="dot-num">8</span><span class="dot-title">Medición</span></a></li>
-        <li><a class="journey-dot" href="#estados" data-nav="estados"><span class="dot-num">9</span><span class="dot-title">Límites</span></a></li>
-        <li><a class="journey-dot" href="#demostracion" data-nav="demostracion"><span class="dot-num">10</span><span class="dot-title">Modelo local</span></a></li>
-        <li><a class="journey-dot" href="#artifacts" data-nav="cierre"><span class="dot-num">11</span><span class="dot-title">Cierre</span></a></li>
+        <li><a class="journey-dot" href="#maquina" data-nav="maquina"><span class="dot-num">2</span><span class="dot-title">Su máquina</span></a></li>
+        <li><a class="journey-dot" href="#estimar" data-nav="estimar"><span class="dot-num">3</span><span class="dot-title">Estimar</span></a></li>
+        <li><a class="journey-dot" href="#medir" data-nav="medir"><span class="dot-num">4</span><span class="dot-title">Medir</span></a></li>
+        <li data-optional="true"><a class="journey-dot" href="#variacion" data-nav="variacion"><span class="dot-num">5</span><span class="dot-title">Variación</span></a></li>
+        <li><a class="journey-dot" href="#contraste" data-nav="contraste"><span class="dot-num">6</span><span class="dot-title">Estimado/medido</span></a></li>
+        <li data-optional="true"><a class="journey-dot" href="#puntaje" data-nav="puntaje"><span class="dot-num">7</span><span class="dot-title">Puntaje</span></a></li>
+        <li><a class="journey-dot" href="#elegir" data-nav="elegir"><span class="dot-num">8</span><span class="dot-title">Elegir</span></a></li>
+        <li data-optional="true"><a class="journey-dot" href="#lanzamiento" data-nav="lanzamiento"><span class="dot-num">9</span><span class="dot-title">Agentes</span></a></li>
+        <li><a class="journey-dot" href="#agentlab" data-nav="agentlab"><span class="dot-num">10</span><span class="dot-title">Agent Lab</span></a></li>
+        <li data-optional="true"><a class="journey-dot" href="#trabajador" data-nav="trabajador"><span class="dot-num">11</span><span class="dot-title">Trabajador</span></a></li>
+        <li><a class="journey-dot" href="#repositorio" data-nav="repositorio"><span class="dot-num">12</span><span class="dot-title">Repositorio</span></a></li>
+        <li><a class="journey-dot" href="#impacto" data-nav="impacto"><span class="dot-num">13</span><span class="dot-title">Pregunta</span></a></li>
+        <li><a class="journey-dot" href="#metodo" data-nav="metodo"><span class="dot-num">14</span><span class="dot-title">Método</span></a></li>
+        <li><a class="journey-dot" href="#identidad" data-nav="identidad"><span class="dot-num">15</span><span class="dot-title">Identidad</span></a></li>
+        <li><a class="journey-dot" href="#recoleccion" data-nav="ast"><span class="dot-num">16</span><span class="dot-title">AST</span></a></li>
+        <li><a class="journey-dot" href="#ubicaciones" data-nav="ubicaciones"><span class="dot-num">17</span><span class="dot-title">Ubicaciones</span></a></li>
+        <li><a class="journey-dot" href="#medicion" data-nav="medicion"><span class="dot-num">18</span><span class="dot-title">Medición</span></a></li>
+        <li><a class="journey-dot" href="#estados" data-nav="estados"><span class="dot-num">19</span><span class="dot-title">Límites</span></a></li>
+        <li><a class="journey-dot" href="#demostracion" data-nav="demostracion"><span class="dot-num">20</span><span class="dot-title">Modelo local</span></a></li>
+        <li><a class="journey-dot" href="#artifacts" data-nav="cierre"><span class="dot-num">21</span><span class="dot-title">Cierre</span></a></li>
       </ol>
     </nav>
     <div class="journey-controls">
+      <div id="talk-mode" class="talk-mode" role="group" aria-label="Duración de la charla">
+        <span class="talk-mode-label">Charla:</span>
+        <button type="button" class="talk-mode-button" data-talk-mode="30" aria-pressed="true">30 min</button>
+        <button type="button" class="talk-mode-button" data-talk-mode="60" aria-pressed="false">60 min</button>
+      </div>
       <button id="journey-prev" class="icon-button" type="button" aria-label="Capítulo anterior"><span aria-hidden="true">←</span></button>
-      <span id="journey-counter" class="journey-counter">1 / 11</span>
+      <span id="journey-counter" class="journey-counter">1 / 17</span>
       <button id="journey-next" class="icon-button" type="button" aria-label="Capítulo siguiente"><span aria-hidden="true">→</span></button>
     </div>
     <span class="local-badge"><span aria-hidden="true"></span> Solo en este equipo</span>
   </header>
-  <div id="journey-progress" class="journey-progress" role="progressbar" aria-label="Avance de la presentación" aria-valuemin="1" aria-valuemax="11" aria-valuenow="1"><span class="journey-progress-fill"></span></div>
+  <div id="journey-progress" class="journey-progress" role="progressbar" aria-label="Avance de la presentación" aria-valuemin="1" aria-valuemax="17" aria-valuenow="1"><span class="journey-progress-fill"></span></div>
   <div id="journey-announcer" class="sr-only" role="status" aria-live="polite"></div>
   <main id="contenido" class="chapters" tabindex="-1">
     <section class="chapter cover" id="inicio" data-chapter="portada" aria-labelledby="titulo">
@@ -46,19 +61,109 @@
         <p class="eyebrow">PyCon 2026 · Decisión de cambio · Transformers v5.20.2</p>
         <h1 id="titulo">LLMs frente a<br><em>repositorios gigantes</em></h1>
         <p class="case-question"><span class="rule"></span>¿Qué puede romper este cambio?</p>
-        <p class="lede">Un pull request modifica <code>GenerationMixin.generate</code>. Esta demostración recorre el caso completo: primero el repositorio, después la evidencia que se puede reunir con AST y, al final, un modelo local con sus límites visibles.</p>
+        <p class="lede">Primero, la IA local en esta máquina: cómo se estima, cómo se mide y cómo se elige un modelo. Después, un caso concreto: un pull request modifica <code>GenerationMixin.generate</code> y hay que decidir qué revisar, con evidencia reunida con AST y un modelo local con sus límites visibles.</p>
         <p class="thesis">Primero la evidencia; después, una mejor pregunta.</p>
         <div class="cover-actions">
-          <a class="button primary" href="#repositorio">Ver el repositorio <span aria-hidden="true">→</span></a>
-          <a class="text-link" href="#impacto">Ir directo a la pregunta <span aria-hidden="true">↓</span></a>
+          <a class="button primary" href="#maquina">Empezar por su máquina <span aria-hidden="true">→</span></a>
+          <a class="text-link" href="#repositorio">Ir directo al caso de Transformers <span aria-hidden="true">↓</span></a>
         </div>
         <p class="cover-note">Objetivo: decidir qué revisar antes de aprobar, sin fingir que el análisis estático conoce todo el comportamiento en ejecución.</p>
       </div>
     </section>
 
+    <section class="chapter step-chapter pudu-chapter" id="maquina" data-chapter="maquina" aria-labelledby="machine-title">
+      <header class="chapter-head">
+        <p class="eyebrow"><span class="chap-no" aria-hidden="true"></span>Local primero · Su máquina</p>
+        <h2 id="machine-title">IA local en su máquina</h2>
+        <p class="chapter-lede">Antes de hablar de repositorios: qué máquina es, qué runtimes tiene y cuánta memoria ocupan los modelos que ya están instalados.</p>
+      </header>
+      <div class="step-root" data-step-root="maquina"><p class="muted">Cargando el recorrido registrado…</p></div>
+    </section>
+
+    <section class="chapter step-chapter pudu-chapter" id="estimar" data-chapter="estimar" aria-labelledby="estimate-title">
+      <header class="chapter-head">
+        <p class="eyebrow"><span class="chap-no" aria-hidden="true"></span>Local primero · Estimar</p>
+        <h2 id="estimate-title">Estimar antes de medir</h2>
+        <p class="chapter-lede">pudu-ai puede decir si un modelo cabe sin ejecutarlo. Es una estimación: rápida, útil y siempre rotulada como estimada.</p>
+      </header>
+      <div class="step-root" data-step-root="estimar"><p class="muted">Cargando el recorrido registrado…</p></div>
+    </section>
+
+    <section class="chapter step-chapter pudu-chapter" id="medir" data-chapter="medir" aria-labelledby="measure-title">
+      <header class="chapter-head">
+        <p class="eyebrow"><span class="chap-no" aria-hidden="true"></span>Local primero · Medir</p>
+        <h2 id="measure-title">Medir de verdad</h2>
+        <p class="chapter-lede">llama-bench ejecuta el modelo y mide. Las cifras ya estaban registradas, con su fecha, en esta misma máquina; la presentación no las vuelve a medir.</p>
+      </header>
+      <div class="step-root" data-step-root="medir"><p class="muted">Cargando el recorrido registrado…</p></div>
+    </section>
+
+    <section class="chapter step-chapter pudu-chapter" id="variacion" data-chapter="variacion" data-optional="true" aria-labelledby="variation-title">
+      <header class="chapter-head">
+        <p class="eyebrow"><span class="chap-no" aria-hidden="true"></span><span class="opt-badge">Opcional</span> Variación y presets</p>
+        <h2 id="variation-title">Variación entre corridas y presets</h2>
+        <p class="chapter-lede">Varias corridas del mismo modelo no dan el mismo número. Aquí se ve cuánto varían y qué cambia cada preset.</p>
+      </header>
+      <div class="step-root" data-step-root="variacion"><p class="muted">Cargando el recorrido registrado…</p></div>
+    </section>
+
+    <section class="chapter step-chapter pudu-chapter" id="contraste" data-chapter="contraste" aria-labelledby="contrast-title">
+      <header class="chapter-head">
+        <p class="eyebrow"><span class="chap-no" aria-hidden="true"></span>Local primero · Contraste</p>
+        <h2 id="contrast-title">Estimado frente a medido</h2>
+        <p class="chapter-lede">El estimado acierta en velocidad, pero no ve el sistema: la memoria llegó cerca del límite y apareció swap.</p>
+      </header>
+      <div class="step-root" data-step-root="contraste"><p class="muted">Cargando el recorrido registrado…</p></div>
+    </section>
+
+    <section class="chapter step-chapter pudu-chapter" id="puntaje" data-chapter="puntaje" data-optional="true" aria-labelledby="score-title">
+      <header class="chapter-head">
+        <p class="eyebrow"><span class="chap-no" aria-hidden="true"></span><span class="opt-badge">Opcional</span> Puntaje</p>
+        <h2 id="score-title">Cómo se calcula el puntaje</h2>
+        <p class="chapter-lede">De los grados por dimensión al puntaje: pesos, puntos por grado y la cuenta completa de dos modelos.</p>
+      </header>
+      <div class="step-root" data-step-root="puntaje"><p class="muted">Cargando el recorrido registrado…</p></div>
+    </section>
+
+    <section class="chapter step-chapter pudu-chapter" id="elegir" data-chapter="elegir" aria-labelledby="choose-title">
+      <header class="chapter-head">
+        <p class="eyebrow"><span class="chap-no" aria-hidden="true"></span>Local primero · Elegir</p>
+        <h2 id="choose-title">Elegir un modelo para una tarea</h2>
+        <p class="chapter-lede">Con estimados y mediciones por separado ya se puede elegir: recomendaciones por caso de uso y un plan para tareas de código.</p>
+      </header>
+      <div class="step-root" data-step-root="elegir"><p class="muted">Cargando el recorrido registrado…</p></div>
+    </section>
+
+    <section class="chapter step-chapter pudu-chapter" id="lanzamiento" data-chapter="lanzamiento" data-optional="true" aria-labelledby="launch-title">
+      <header class="chapter-head">
+        <p class="eyebrow"><span class="chap-no" aria-hidden="true"></span><span class="opt-badge">Opcional</span> Agentes</p>
+        <h2 id="launch-title">Agentes y lanzamiento</h2>
+        <p class="chapter-lede">Qué agentes de código hay instalados en este equipo. El lanzamiento no se ejecuta en esta presentación.</p>
+      </header>
+      <div class="step-root" data-step-root="lanzamiento"><p class="muted">Cargando el recorrido registrado…</p></div>
+    </section>
+
+    <section class="chapter step-chapter pudu-chapter" id="agentlab" data-chapter="agentlab" aria-labelledby="agentlab-title">
+      <header class="chapter-head">
+        <p class="eyebrow"><span class="chap-no" aria-hidden="true"></span>De modelos a repositorios</p>
+        <h2 id="agentlab-title">De modelos a repositorios</h2>
+        <p class="chapter-lede">Un modelo local no ve un repositorio. Agent Lab le da contexto con búsqueda de texto, búsqueda estructural y un grafo de código.</p>
+      </header>
+      <div class="step-root" data-step-root="agentlab"><p class="muted">Cargando el recorrido registrado…</p></div>
+    </section>
+
+    <section class="chapter step-chapter pudu-chapter" id="trabajador" data-chapter="trabajador" data-optional="true" aria-labelledby="worker-title">
+      <header class="chapter-head">
+        <p class="eyebrow"><span class="chap-no" aria-hidden="true"></span><span class="opt-badge">Opcional</span> Trabajador local</p>
+        <h2 id="worker-title">Trabajador local de tareas</h2>
+        <p class="chapter-lede">Cómo se junta todo en una tarea acotada: contexto de solo lectura, un modelo local y una respuesta verificable en su forma.</p>
+      </header>
+      <div class="step-root" data-step-root="trabajador"><p class="muted">Cargando el recorrido registrado…</p></div>
+    </section>
+
     <section class="chapter repo-chapter" id="repositorio" data-chapter="repositorio" aria-labelledby="repository-title">
       <header class="chapter-head">
-        <p class="eyebrow">01 / El repositorio Python</p>
+        <p class="eyebrow"><span class="chap-no" aria-hidden="true"></span>El repositorio Python</p>
         <h2 id="repository-title">Qué hace Transformers y por qué es un buen caso.</h2>
         <p class="chapter-lede">Antes de recorrer el grafo hay que entender el sistema: Hugging Face Transformers no es un único modelo, sino el punto de integración Python que define cómo cargar, configurar, entrenar y ejecutar familias completas de modelos.</p>
       </header>
@@ -108,7 +213,7 @@
 
     <section class="chapter impact" id="impacto" data-chapter="impacto" aria-labelledby="impact-title">
       <header class="chapter-head">
-        <p class="eyebrow">02 / La pregunta de cambio</p>
+        <p class="eyebrow"><span class="chap-no" aria-hidden="true"></span>La pregunta de cambio</p>
         <h2 id="impact-title">De una respuesta plausible<br>a una decisión auditable.</h2>
         <p class="chapter-lede">El valor no es “usar un LLM”. Es impedir que una afirmación convincente se convierta en una decisión de ingeniería sin evidencia verificable.</p>
       </header>
@@ -123,7 +228,7 @@
 
     <section class="chapter method" id="metodo" data-chapter="metodo" aria-labelledby="method-title">
       <header class="chapter-head">
-        <p class="eyebrow">03 / Cómo se consigue</p>
+        <p class="eyebrow"><span class="chap-no" aria-hidden="true"></span>Cómo se consigue</p>
         <h2 id="method-title">Después, cómo se construye<br>la evidencia.</h2>
       </header>
       <ol class="steps">
@@ -139,7 +244,7 @@
 
     <section class="chapter step-chapter" id="identidad" data-chapter="identidad" aria-labelledby="identidad-title">
       <header class="chapter-head">
-        <p class="eyebrow">04 / Paso 1 · Identidad</p>
+        <p class="eyebrow"><span class="chap-no" aria-hidden="true"></span>Paso 1 · Identidad</p>
         <h2 id="identidad-title">Identidad del fixture</h2>
         <p class="chapter-lede">Antes de mirar código hay que saber exactamente qué se analiza: la raíz, el commit y la etiqueta del repositorio fijado.</p>
       </header>
@@ -148,7 +253,7 @@
 
     <section class="chapter step-chapter" id="recoleccion" data-chapter="ast" aria-labelledby="ast-title">
       <header class="chapter-head">
-        <p class="eyebrow">05 / Paso 2 · Recolección</p>
+        <p class="eyebrow"><span class="chap-no" aria-hidden="true"></span>Paso 2 · Recolección</p>
         <h2 id="ast-title">Recolección acotada con AST</h2>
         <p class="chapter-lede">El colector lee archivos Python con <code>ast</code>, no con búsqueda literal, y limita cuántos archivos recorre.</p>
       </header>
@@ -157,7 +262,7 @@
 
     <section class="chapter step-chapter" id="ubicaciones" data-chapter="ubicaciones" aria-labelledby="ubicaciones-title">
       <header class="chapter-head">
-        <p class="eyebrow">06 / Paso 3 · Ubicaciones</p>
+        <p class="eyebrow"><span class="chap-no" aria-hidden="true"></span>Paso 3 · Ubicaciones</p>
         <h2 id="ubicaciones-title">Ubicaciones candidatas</h2>
         <p class="chapter-lede">Definición, caller, configuración, herencia y pruebas: cada hallazgo es una ubicación con ruta y líneas.</p>
       </header>
@@ -166,7 +271,7 @@
 
     <section class="chapter step-chapter" id="medicion" data-chapter="medicion" aria-labelledby="medicion-title">
       <header class="chapter-head">
-        <p class="eyebrow">07 / Paso 4 · Medición</p>
+        <p class="eyebrow"><span class="chap-no" aria-hidden="true"></span>Paso 4 · Medición</p>
         <h2 id="medicion-title">Medición del contexto</h2>
         <p class="chapter-lede">Cuánto material tendría que leer una persona o un modelo si recibiera los archivos completos frente a los metadatos citados.</p>
       </header>
@@ -175,7 +280,7 @@
 
     <section class="chapter step-chapter" id="estados" data-chapter="estados" aria-labelledby="estados-title">
       <header class="chapter-head">
-        <p class="eyebrow">08 / Paso 5 · Estados y límites</p>
+        <p class="eyebrow"><span class="chap-no" aria-hidden="true"></span>Paso 5 · Estados y límites</p>
         <h2 id="estados-title">Estados y límites</h2>
         <p class="chapter-lede">Cada etapa del informe declara su estado real. Lo que no se ejecutó figura como <code>NOT_RUN</code>.</p>
       </header>
@@ -192,7 +297,7 @@
 
     <section class="chapter demo" id="demostracion" data-chapter="demostracion" aria-labelledby="demo-title">
       <header class="chapter-head">
-        <p class="eyebrow">09 / Análisis opcional</p>
+        <p class="eyebrow"><span class="chap-no" aria-hidden="true"></span>Análisis opcional</p>
         <h2 id="demo-title">Una corrida local,<br>con límites visibles.</h2>
         <p class="chapter-lede">La exploración estática ya está documentada. Si Ollama está disponible, puede solicitar una síntesis local de esa evidencia; el modelo no ejecuta código del repositorio.</p>
       </header>
@@ -217,7 +322,7 @@
 
     <section class="chapter artifacts" id="artifacts" data-chapter="cierre" aria-labelledby="artifact-title">
       <header class="chapter-head">
-        <p class="eyebrow">10 / Cierre</p>
+        <p class="eyebrow"><span class="chap-no" aria-hidden="true"></span>Cierre</p>
         <h2 id="artifact-title">Material de la charla.</h2>
       </header>
       <p class="takeaway">Automatizar la recolección trazable; las conclusiones quedan bajo control humano.</p>
@@ -242,6 +347,7 @@
   </main>
   <footer class="journey-footer">
     <span>PyCon 2026 · Demostración local</span>
+    <span id="talk-timing" class="talk-timing" role="status" aria-live="polite">Tiempo aproximado: charla de 30 min</span>
     <span class="key-hint" id="key-hint">Use ← → para avanzar · Espacio para reproducir · 1–9 para saltar de capítulo</span>
     <a href="#inicio">Volver al inicio ↑</a>
   </footer>

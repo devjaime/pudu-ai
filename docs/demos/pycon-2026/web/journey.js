@@ -2,9 +2,12 @@
 // All DOM is built with createElement/createElementNS and textContent. Pure logic lives in journey-model.mjs.
 
 import {
-  CHAPTERS, formatInt, formatDecimal, formatPercent, rampColor, displayName, layoutNodes, layoutHalo,
+  CHAPTERS, formatInt, formatDecimal, formatPercent, formatNum, rampColor, displayName, layoutNodes, layoutHalo,
   pickLargestIndices, buildEdges, quadBezier, projectIso, compositionShares, histogramBars, tooltipRows,
-  navigate, parseHash, hashFor, dedent, highlightPython, matchLines, buildTranscripts, DISCLAIMER,
+  navigate, navigateIn, parseHash, hashFor, dedent, highlightCode, matchLines, buildTranscripts, buildPuduTranscripts,
+  buildSceneSpecs, createSpecState, applySpec, stepSpec, streamParticles, cameraDistance, projectOblique, shadeColor,
+  FIXTURE_GRAPH, WORKER_FLOW, DISCLAIMER, TALK_MODES, DEFAULT_TALK_MODE, normalizeTalkMode, visibleChapterIndices,
+  talkPlan, chapterPosition,
 } from "/web/journey-model.mjs";
 import { presentStage } from "/web/run-state.mjs";
 
@@ -44,15 +47,63 @@ const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 const chapterEls = CHAPTERS.map((chapter) => doc.querySelector(`[data-chapter="${chapter.id}"]`));
 const hooks = {}; // chapter id -> { beats, enter(beat), leave(), beat(beat), toggle() }
 let state = { chapter: 0, beat: 0 };
+const talk = { mode: DEFAULT_TALK_MODE, visible: visibleChapterIndices(DEFAULT_TALK_MODE) };
 
 const prevButton = byId("journey-prev");
 const nextButton = byId("journey-next");
 const counter = byId("journey-counter");
 const progress = byId("journey-progress");
 const announcer = byId("journey-announcer");
+const timingNote = byId("talk-timing");
 
 function beatCounts() {
   return CHAPTERS.map((chapter) => Math.max(1, hooks[chapter.id]?.beats || 1));
+}
+
+function storedValue(key, fallback) {
+  try {
+    return sessionStorage.getItem(key) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function storeValue(key, value) {
+  try {
+    sessionStorage.setItem(key, value);
+  } catch {
+    // Storage can be blocked in embedded contexts; the choice then lasts only for this page load.
+  }
+}
+
+// Counter, progress bar, dots and the presenter timing hint follow the visible chapters of the talk mode.
+function updateChrome(next) {
+  const counts = beatCounts();
+  const total = talk.visible.length;
+  const position = chapterPosition(next.chapter, talk.visible);
+  const plan = talkPlan(talk.mode);
+  const item = plan.items[position];
+  counter.textContent = `${position + 1} / ${total}`;
+  prevButton.disabled = position === 0;
+  nextButton.disabled = position === total - 1;
+  progress.setAttribute("aria-valuemax", String(total));
+  progress.setAttribute("aria-valuenow", String(position + 1));
+  progress.querySelector(".journey-progress-fill").style.setProperty(
+    "--p", String((position + (next.beat + 1) / counts[next.chapter]) / total));
+  for (const link of doc.querySelectorAll("[data-nav]")) {
+    const index = CHAPTERS.findIndex((chapter) => chapter.id === link.dataset.nav);
+    if (index === next.chapter) {
+      link.setAttribute("aria-current", "step");
+      link.scrollIntoView?.({ block: "nearest", inline: "center" });
+    } else {
+      link.removeAttribute("aria-current");
+    }
+    link.dataset.visited = String(index < next.chapter);
+  }
+  if (timingNote && item) {
+    const optional = item.optional ? " · opcional" : "";
+    timingNote.textContent = `Este capítulo ≈${item.minutes} min${optional} · acumulado ≈${item.cumulative} de ${plan.total} min`;
+  }
 }
 
 function show(next, { scrollTo = null, force = false } = {}) {
@@ -69,26 +120,13 @@ function show(next, { scrollTo = null, force = false } = {}) {
     if (previous.chapter >= 0 && previous.chapter !== next.chapter) hooks[CHAPTERS[previous.chapter].id]?.leave?.();
     chapterEls[next.chapter].scrollTop = 0;
   }
-  for (const link of doc.querySelectorAll("[data-nav]")) {
-    const index = CHAPTERS.findIndex((chapter) => chapter.id === link.dataset.nav);
-    if (index === next.chapter) {
-      link.setAttribute("aria-current", "step");
-      link.scrollIntoView({ block: "nearest", inline: "center" });
-    }
-    else link.removeAttribute("aria-current");
-    link.dataset.visited = String(index < next.chapter);
-  }
-  const total = CHAPTERS.length;
-  counter.textContent = `${next.chapter + 1} / ${total}`;
-  prevButton.disabled = next.chapter === 0;
-  nextButton.disabled = next.chapter === total - 1;
-  progress.setAttribute("aria-valuenow", String(next.chapter + 1));
-  progress.querySelector(".journey-progress-fill").style.setProperty(
-    "--p", String((next.chapter + (next.beat + 1) / counts[next.chapter]) / total));
+  updateChrome(next);
+  const total = talk.visible.length;
+  const position = chapterPosition(next.chapter, talk.visible);
   const chapter = CHAPTERS[next.chapter];
   const beatText = counts[next.chapter] > 1 ? ` Paso ${next.beat + 1} de ${counts[next.chapter]}.` : "";
   const detail = hooks[chapter.id]?.describe?.(next.beat) || "";
-  announcer.textContent = `${chapter.title}. Capítulo ${next.chapter + 1} de ${total}.${beatText} ${detail}`.trim();
+  announcer.textContent = `${chapter.title}. Capítulo ${position + 1} de ${total}.${beatText} ${detail}`.trim();
   try {
     history.replaceState(null, "", hashFor(chapter.id, next.beat));
   } catch {
@@ -103,15 +141,45 @@ function show(next, { scrollTo = null, force = false } = {}) {
 }
 
 function go(action, scrollTo = null) {
-  show(navigate(state, action, beatCounts()), { scrollTo });
+  show(navigateIn(state, action, beatCounts(), talk.visible), { scrollTo });
+}
+
+function applyTalkMode(mode, { persist = true } = {}) {
+  talk.mode = normalizeTalkMode(mode);
+  talk.visible = visibleChapterIndices(talk.mode);
+  if (persist) storeValue("pudu.talkMode", talk.mode);
+  const plan = talkPlan(talk.mode);
+  for (const button of doc.querySelectorAll("[data-talk-mode]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.talkMode === talk.mode));
+  }
+  CHAPTERS.forEach((chapter, index) => {
+    const position = talk.visible.indexOf(index);
+    const shown = position >= 0;
+    const label = shown ? String(position + 1).padStart(2, "0") : "";
+    const link = doc.querySelector(`[data-nav="${chapter.id}"]`);
+    if (link) {
+      link.parentElement.hidden = !shown;
+      const dotNumber = link.querySelector(".dot-num");
+      if (dotNumber) dotNumber.textContent = shown ? String(position + 1) : "";
+      const minutes = shown ? plan.items[position].minutes : 0;
+      link.title = shown ? `${chapter.title} (≈${minutes} min)` : chapter.title;
+    }
+    const numberNode = chapterEls[index]?.querySelector(".chap-no");
+    if (numberNode) numberNode.textContent = shown ? `${label} / ` : "";
+  });
+  if (state.chapter >= 0) {
+    if (talk.visible.includes(state.chapter)) updateChrome(state);
+    else show(navigateIn(state, { type: "goto", chapter: state.chapter }, beatCounts(), talk.visible));
+  }
 }
 
 function goToHash(hash) {
   const target = parseHash(hash);
   if (!target) return false;
+  if (!talk.visible.includes(target.chapter)) applyTalkMode("60");
   const id = String(hash).replace(/^#/, "");
   const anchor = id.startsWith("cap-") ? null : byId(id);
-  const next = navigate(state, { type: "goto", chapter: target.chapter, beat: target.beat }, beatCounts());
+  const next = navigateIn(state, { type: "goto", chapter: target.chapter, beat: target.beat }, beatCounts(), talk.visible);
   show(next, { scrollTo: anchor });
   return true;
 }
@@ -137,7 +205,7 @@ doc.addEventListener("keydown", (event) => {
       hooks[CHAPTERS[state.chapter].id]?.toggle?.();
       return;
     default:
-      if (/^[1-9]$/.test(event.key)) action = { type: "goto", chapter: Number(event.key) - 1 };
+      if (/^[1-9]$/.test(event.key)) action = { type: "nth", position: Number(event.key) - 1 };
   }
   if (!action) return;
   event.preventDefault();
@@ -150,8 +218,11 @@ doc.addEventListener("click", (event) => {
   if (goToHash(link.getAttribute("href"))) event.preventDefault();
 });
 
-prevButton.addEventListener("click", () => go({ type: "goto", chapter: state.chapter - 1 }));
-nextButton.addEventListener("click", () => go({ type: "goto", chapter: state.chapter + 1 }));
+prevButton.addEventListener("click", () => go({ type: "nth", position: chapterPosition(state.chapter, talk.visible) - 1 }));
+nextButton.addEventListener("click", () => go({ type: "nth", position: chapterPosition(state.chapter, talk.visible) + 1 }));
+for (const button of doc.querySelectorAll("[data-talk-mode]")) {
+  button.addEventListener("click", () => applyTalkMode(button.dataset.talkMode));
+}
 window.addEventListener("hashchange", () => { goToHash(location.hash); });
 
 // ---------------------------------------------------------------- count-up
@@ -175,6 +246,9 @@ function countUp(node, final, duration = 1100) {
 }
 
 // ---------------------------------------------------------------- repository chapter
+
+// The Vista 2D/3D choice is shared by every scene and survives reloads of the tab.
+const viewPreference = { value: storedValue("pudu.view", "3d") === "2d" ? "2d" : "3d" };
 
 const repo = {
   profile: null, nodes: [], edges: [], halo: [], bigPicks: [], view: null, scene3d: null,
@@ -500,15 +574,79 @@ function applySvgFocus() {
 
 // ------------------------------ 3D scene (three.js, loaded lazily)
 
-class Graph3D {
-  constructor(THREE, host, data) {
+// Shared three.js plumbing for every 3D scene: renderer with a device-pixel-ratio cap of 2, resize observation,
+// pausing while the chapter or the tab is not visible, and complete disposal (including the WebGL context).
+class SceneBase {
+  constructor(THREE, host) {
     this.THREE = THREE;
     this.host = host;
-    this.data = data;
     this.active = false;
     this.dirty = true;
     this.raf = 0;
     this.last = 0;
+    this.abort = new AbortController();
+    this.frame = this.frame.bind(this);
+    this.onFail = () => {};
+    const canvas = doc.createElement("canvas");
+    canvas.setAttribute("aria-hidden", "true");
+    this.canvas = canvas;
+    host.append(canvas);
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
+    this.renderer.setClearColor(0x000000, 0);
+    this.scene = new THREE.Scene();
+    this.observer = new ResizeObserver(() => this.resize());
+    this.observer.observe(host);
+    canvas.addEventListener("webglcontextlost", (event) => { event.preventDefault(); this.onFail(); }, { signal: this.abort.signal });
+  }
+
+  resize() {
+    const width = Math.max(1, this.host.clientWidth);
+    const height = Math.max(1, this.host.clientHeight);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setSize(width, height, false);
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+    this.width = width;
+    this.height = height;
+    this.dirty = true;
+  }
+
+  setActive(active) {
+    if (active === this.active) return;
+    this.active = active;
+    if (active) {
+      this.last = performance.now();
+      this.dirty = true;
+      this.raf = requestAnimationFrame(this.frame);
+    } else {
+      cancelAnimationFrame(this.raf);
+      this.raf = 0;
+      this.onDeactivate?.();
+    }
+  }
+
+  dispose() {
+    this.setActive(false);
+    this.abort.abort();
+    this.observer.disconnect();
+    this.scene.traverse((object) => {
+      object.geometry?.dispose?.();
+      const materials = Array.isArray(object.material) ? object.material : object.material ? [object.material] : [];
+      for (const material of materials) {
+        material.map?.dispose?.();
+        material.dispose?.();
+      }
+    });
+    this.renderer.dispose();
+    this.renderer.forceContextLoss?.();
+    this.canvas.remove();
+  }
+}
+
+class Graph3D extends SceneBase {
+  constructor(THREE, host, data) {
+    super(THREE, host);
+    this.data = data;
     this.time = 0;
     this.yaw = 0.4;
     this.pitch = 0.28;
@@ -520,37 +658,20 @@ class Graph3D {
     this.hover = null;
     this.pointer = null;
     this.drag = null;
-    this.abort = new AbortController();
-    this.frame = this.frame.bind(this);
-    this.onFail = () => {};
     this.build();
   }
 
+  onDeactivate() {
+    hideTooltip();
+  }
+
   glowTexture() {
-    const canvas = doc.createElement("canvas");
-    canvas.width = canvas.height = 64;
-    const context = canvas.getContext("2d");
-    const gradient = context.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gradient.addColorStop(0, "rgba(255,255,255,1)");
-    gradient.addColorStop(0.35, "rgba(255,255,255,0.55)");
-    gradient.addColorStop(1, "rgba(255,255,255,0)");
-    context.fillStyle = gradient;
-    context.fillRect(0, 0, 64, 64);
-    const texture = new this.THREE.CanvasTexture(canvas);
-    texture.colorSpace = this.THREE.SRGBColorSpace;
-    return texture;
+    return makeGlow(this.THREE);
   }
 
   build() {
     const T = this.THREE;
     const { nodes, edges, halo, bigPicks } = this.data;
-    const canvas = doc.createElement("canvas");
-    canvas.setAttribute("aria-hidden", "true");
-    this.canvas = canvas;
-    this.host.append(canvas);
-    this.renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
-    this.renderer.setClearColor(0x000000, 0);
-    this.scene = new T.Scene();
     this.camera = new T.PerspectiveCamera(42, 1.5, 0.1, 200);
     this.world = new T.Group();
     this.scene.add(this.world);
@@ -635,22 +756,7 @@ class Graph3D {
     }
 
     this.bindPointer();
-    this.observer = new ResizeObserver(() => this.resize());
-    this.observer.observe(this.host);
-    canvas.addEventListener("webglcontextlost", (event) => { event.preventDefault(); this.onFail(); }, { signal: this.abort.signal });
     this.resize();
-  }
-
-  resize() {
-    const width = Math.max(1, this.host.clientWidth);
-    const height = Math.max(1, this.host.clientHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    this.renderer.setSize(width, height, false);
-    this.camera.aspect = width / height;
-    this.camera.updateProjectionMatrix();
-    this.width = width;
-    this.height = height;
-    this.dirty = true;
   }
 
   bindPointer() {
@@ -731,20 +837,6 @@ class Graph3D {
     else if (best.kind === "node") subpackageTooltip(best.node, this.pointer.x, this.pointer.y);
     else modelTooltip(best.pick, this.pointer.x, this.pointer.y);
     this.dirty = true;
-  }
-
-  setActive(active) {
-    if (active === this.active) return;
-    this.active = active;
-    if (active) {
-      this.last = performance.now();
-      this.dirty = true;
-      this.raf = requestAnimationFrame(this.frame);
-    } else {
-      cancelAnimationFrame(this.raf);
-      this.raf = 0;
-      hideTooltip();
-    }
   }
 
   setFocus(name) {
@@ -843,18 +935,8 @@ class Graph3D {
   }
 
   dispose() {
-    this.setActive(false);
-    this.abort.abort();
-    this.observer.disconnect();
-    this.scene.traverse((object) => {
-      object.geometry?.dispose?.();
-      const materials = Array.isArray(object.material) ? object.material : object.material ? [object.material] : [];
-      for (const material of materials) material.dispose?.();
-    });
+    super.dispose();
     this.glow.dispose();
-    this.renderer.dispose();
-    this.renderer.forceContextLoss?.();
-    this.canvas.remove();
     for (const { label } of this.labels) label.remove();
     this.labels = [];
   }
@@ -875,6 +957,7 @@ async function start3d() {
   if (repo.scene3d) return true;
   if (!webglAvailable()) throw new Error("WebGL no está disponible");
   threeModule = threeModule || await import("/web/vendor/three.module.js");
+  if (repo.scene3d) return true;
   const scene = new Graph3D(threeModule, canvasHost, { nodes: repo.nodes, edges: repo.edges, halo: repo.halo, bigPicks: repo.bigPicks });
   scene.onFail = () => { setView("2d", "El contexto WebGL se perdió: se muestra la vista 2D."); };
   repo.scene3d = scene;
@@ -888,11 +971,12 @@ function stop3d() {
   repo.scene3d = null;
 }
 
+// The 3D scene (and its WebGL context) only exists while the repository chapter is the active one.
 async function setView(view, reason = "") {
   hideTooltip();
   let next = view;
   let notice = reason;
-  if (next === "3d") {
+  if (next === "3d" && repo.active) {
     try {
       await start3d();
     } catch (error) {
@@ -906,6 +990,8 @@ async function setView(view, reason = "") {
     if (!svgModel) render2d();
   }
   repo.view = next;
+  viewPreference.value = next;
+  storeValue("pudu.view", next);
   canvasHost.hidden = next !== "3d";
   svgHost.hidden = next !== "2d";
   labelsHost.hidden = next !== "3d";
@@ -952,7 +1038,7 @@ async function setupRepository(profileRequest) {
     loadingNote.hidden = true;
     repo.ready = true;
     setBeat(state.chapter === CHAPTERS.findIndex((chapter) => chapter.id === "repositorio") ? state.beat : 0);
-    await setView(!reduceMotion && webglAvailable() ? "3d" : "2d",
+    await setView(!reduceMotion && webglAvailable() && viewPreference.value === "3d" ? "3d" : "2d",
       reduceMotion ? "Movimiento reducido: se muestra la vista 2D estática." : "");
     if (repo.active) runCounters();
   } catch (error) {
@@ -966,12 +1052,16 @@ hooks.repositorio = {
   beats: 2,
   enter(beat) {
     repo.active = true;
-    if (repo.ready) { setBeat(beat); runCounters(); }
+    if (repo.ready) {
+      setBeat(beat);
+      runCounters();
+      if (repo.view === "3d" && !repo.scene3d) setView("3d");
+    }
     repo.scene3d?.setActive(!doc.hidden);
   },
   leave() {
     repo.active = false;
-    repo.scene3d?.setActive(false);
+    stop3d();
   },
   beat(beat) { setBeat(beat); },
   toggle() {
@@ -1011,7 +1101,8 @@ function buildCodePanel() {
       if (current === snippet.id) return lineNodes.map((node) => node.dataset.text);
       current = snippet.id;
       const text = dedent(snippet.code);
-      const tokens = highlightPython(text);
+      const tokens = highlightCode(text, snippet.language);
+      root.setAttribute("aria-label", `Código ${snippet.language === "typescript" ? "TypeScript" : "Python"} correspondiente`);
       body.replaceChildren();
       lineNodes = tokens.map((lineTokens, index) => {
         const row = el("div", "code-line");
@@ -1042,15 +1133,764 @@ function buildCodePanel() {
   };
 }
 
+// ---------------------------------------------------------------- spec-driven scenes (3D with an SVG fallback)
+
+function makeGlow(THREE) {
+  const canvas = doc.createElement("canvas");
+  canvas.width = canvas.height = 64;
+  const context = canvas.getContext("2d");
+  const gradient = context.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gradient.addColorStop(0, "rgba(255,255,255,1)");
+  gradient.addColorStop(0.35, "rgba(255,255,255,0.55)");
+  gradient.addColorStop(1, "rgba(255,255,255,0)");
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, 64, 64);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+const STREAM_POOL = 300;
+
+// Draws a scene spec (boxes that ease toward each beat, particle streams, projected labels) with three.js.
+// Spec z points away from the viewer, so the world z axis is mirrored.
+class SpecScene3D extends SceneBase {
+  constructor(THREE, host, labelsHost) {
+    super(THREE, host);
+    const T = THREE;
+    this.labelsHost = labelsHost;
+    this.camera = new T.PerspectiveCamera(30, 1.5, 0.1, 400);
+    this.scene.add(new T.AmbientLight(0xffffff, 1.15));
+    const key = new T.DirectionalLight(0xffffff, 1.7);
+    key.position.set(8, 14, 12);
+    this.scene.add(key);
+    this.world = new T.Group();
+    this.scene.add(this.world);
+    this.unit = new T.BoxGeometry(1, 1, 1);
+    this.unitEdges = new T.EdgesGeometry(this.unit);
+    this.glow = makeGlow(T);
+    this.items = new Map();
+    this.streams = new Map();
+    this.state = createSpecState();
+    this.time = 0;
+    this.yawUser = 0;
+    this.pitchUser = 0;
+    this.drag = null;
+    this.vector = new T.Vector3();
+    this.bindDrag();
+    this.resize();
+  }
+
+  bindDrag() {
+    const options = { signal: this.abort.signal };
+    const canvas = this.canvas;
+    canvas.addEventListener("pointerdown", (event) => {
+      canvas.setPointerCapture?.(event.pointerId);
+      this.drag = { x: event.clientX, y: event.clientY };
+    }, options);
+    canvas.addEventListener("pointermove", (event) => {
+      if (!this.drag) return;
+      this.yawUser = clamp(this.yawUser + (event.clientX - this.drag.x) * 0.006, -0.9, 0.9);
+      this.pitchUser = clamp(this.pitchUser + (event.clientY - this.drag.y) * 0.005, -0.5, 0.5);
+      this.drag.x = event.clientX;
+      this.drag.y = event.clientY;
+      this.dirty = true;
+    }, options);
+    const release = (event) => {
+      this.drag = null;
+      canvas.releasePointerCapture?.(event.pointerId);
+    };
+    canvas.addEventListener("pointerup", release, options);
+    canvas.addEventListener("pointercancel", release, options);
+  }
+
+  setSpec(spec, { instant = false } = {}) {
+    applySpec(this.state, spec, { instant: instant || reduceMotion });
+    this.dirty = true;
+  }
+
+  createItem(box) {
+    const T = this.THREE;
+    const group = new T.Group();
+    let fill = null;
+    let edges = null;
+    if (box.kind !== "tag") {
+      const material = box.wire
+        ? new T.MeshBasicMaterial({ color: box.color, transparent: true, depthWrite: false })
+        : new T.MeshStandardMaterial({ color: box.color, transparent: true, roughness: 0.5, metalness: 0.05 });
+      fill = new T.Mesh(this.unit, material);
+      edges = new T.LineSegments(this.unitEdges, new T.LineBasicMaterial({ color: box.wire ? box.color : shadeColor(box.color, -0.45), transparent: true }));
+      group.add(fill, edges);
+    }
+    this.world.add(group);
+    const item = { group, fill, edges, label: null, text: "" };
+    this.items.set(box.id, item);
+    return item;
+  }
+
+  syncBoxes(view) {
+    const seen = new Set();
+    for (const box of view.boxes) {
+      seen.add(box.id);
+      const item = this.items.get(box.id) || this.createItem(box);
+      item.box = box;
+      item.group.position.set(box.x, box.y, -box.z);
+      item.group.scale.set(Math.max(box.w, 0.001), Math.max(box.h, 0.001), Math.max(box.d, 0.001));
+      if (item.fill) {
+        item.fill.material.color.set(box.color);
+        item.fill.material.opacity = box.wire ? box.opacity * 0.55 : box.opacity;
+        item.edges.material.opacity = box.wire ? Math.min(1, 0.25 + box.opacity * 5) : Math.min(1, box.opacity);
+        item.edges.visible = box.opacity > 0.02;
+      }
+      if (box.label) {
+        if (!item.label) {
+          item.label = el("div", "scene-label");
+          this.labelsHost.append(item.label);
+        }
+        if (item.text !== box.label) {
+          item.label.textContent = box.label;
+          item.text = box.label;
+        }
+        item.label.classList.toggle("label-end", box.anchor === "end");
+        item.label.classList.toggle("label-start", box.anchor === "start");
+      } else if (item.label) {
+        item.label.textContent = "";
+        item.text = "";
+      }
+    }
+    for (const [id, item] of [...this.items]) {
+      if (seen.has(id)) continue;
+      item.group.removeFromParent();
+      item.fill?.material.dispose();
+      item.edges?.material.dispose();
+      item.label?.remove();
+      this.items.delete(id);
+    }
+  }
+
+  syncCamera(view) {
+    const camera = view.camera;
+    const sway = reduceMotion ? 0 : Math.sin(this.time * 0.35) * 0.05;
+    const yaw = camera.yaw + this.yawUser + sway;
+    const pitch = clamp(camera.pitch + this.pitchUser, 0.05, 1.3);
+    const distance = cameraDistance(camera.span, this.camera.aspect, this.camera.fov);
+    const [cx, cy, cz] = camera.center;
+    this.camera.position.set(
+      cx + Math.sin(yaw) * Math.cos(pitch) * distance,
+      cy + Math.sin(pitch) * distance,
+      -cz + Math.cos(yaw) * Math.cos(pitch) * distance);
+    this.camera.lookAt(cx, cy, -cz);
+    this.camera.updateMatrixWorld(true);
+  }
+
+  syncStreams(view) {
+    const T = this.THREE;
+    const live = new Set();
+    for (const stream of view.streams) {
+      live.add(stream.id);
+      let entry = this.streams.get(stream.id);
+      if (!entry) {
+        const positions = new Float32Array(STREAM_POOL * 3);
+        const geometry = new T.BufferGeometry();
+        geometry.setAttribute("position", new T.BufferAttribute(positions, 3));
+        const points = new T.Points(geometry, new T.PointsMaterial({
+          size: 0.85, map: this.glow, color: stream.color, transparent: true, depthWrite: false, blending: T.AdditiveBlending, sizeAttenuation: true,
+        }));
+        points.frustumCulled = false;
+        this.scene.add(points);
+        entry = { points, positions };
+        this.streams.set(stream.id, entry);
+      }
+      entry.points.material.color.set(stream.color);
+      const particles = streamParticles(stream, reduceMotion ? 1 : this.time, STREAM_POOL);
+      particles.forEach((particle, index) => {
+        entry.positions[index * 3] = particle.position[0];
+        entry.positions[index * 3 + 1] = particle.position[1];
+        entry.positions[index * 3 + 2] = -particle.position[2];
+      });
+      entry.points.geometry.setDrawRange(0, particles.length);
+      entry.points.geometry.attributes.position.needsUpdate = true;
+    }
+    for (const [id, entry] of [...this.streams]) {
+      if (live.has(id)) continue;
+      entry.points.removeFromParent();
+      entry.points.geometry.dispose();
+      entry.points.material.dispose();
+      this.streams.delete(id);
+    }
+  }
+
+  syncLabels() {
+    for (const item of this.items.values()) {
+      if (!item.label || !item.text) continue;
+      const box = item.box;
+      this.vector.set(box.anchor === "start" ? box.x + box.w / 2 : box.x, box.y + (box.kind === "tag" ? 0 : box.h / 2), -box.z).project(this.camera);
+      const x = (this.vector.x * 0.5 + 0.5) * this.width;
+      const y = (-this.vector.y * 0.5 + 0.5) * this.height;
+      item.label.style.transform = `translate(${Math.round(x)}px, ${Math.round(y - 6)}px)`;
+      item.label.style.opacity = String(clamp(box.wire ? box.opacity * 8 : box.opacity * 1.25, 0, 1));
+    }
+  }
+
+  frame(now) {
+    if (!this.active) return;
+    this.raf = requestAnimationFrame(this.frame);
+    const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
+    this.last = now;
+    const animate = !reduceMotion;
+    if (animate) this.time += dt;
+    const view = stepSpec(this.state, animate ? dt : 10);
+    if (!animate && !this.dirty && !view.animating) return;
+    this.syncBoxes(view);
+    this.syncCamera(view);
+    this.syncStreams(view);
+    this.renderer.render(this.scene, this.camera);
+    this.syncLabels();
+    this.dirty = view.animating;
+  }
+
+  dispose() {
+    for (const item of this.items.values()) item.label?.remove();
+    this.items.clear();
+    for (const entry of this.streams.values()) {
+      entry.points.geometry.dispose();
+      entry.points.material.dispose();
+    }
+    this.streams.clear();
+    this.unit.dispose();
+    this.unitEdges.dispose();
+    this.glow.dispose();
+    super.dispose();
+  }
+}
+
+// The same spec drawn as an oblique SVG: the accessible fallback when WebGL is unavailable or motion is reduced.
+class SpecSvgView {
+  constructor(host) {
+    this.host = host;
+    this.state = createSpecState();
+    this.time = 0;
+    this.active = false;
+    this.raf = 0;
+    this.last = 0;
+    this.boxes = new Map();
+    this.pools = new Map();
+    this.order = "";
+    this.dirty = true;
+    this.frame = this.frame.bind(this);
+    this.svg = svgEl("svg", { role: "img", preserveAspectRatio: "xMidYMid meet", "aria-label": "Escena en vista 2D" });
+    this.boxLayer = svgEl("g");
+    this.dotLayer = svgEl("g");
+    this.labelLayer = svgEl("g");
+    this.svg.append(this.boxLayer, this.dotLayer, this.labelLayer);
+    host.append(this.svg);
+    this.box = { x: 0, y: 0, w: 20, h: 12 };
+    this.observer = new ResizeObserver(() => { this.dirty = true; if (!this.active) this.draw(); });
+    this.observer.observe(host);
+  }
+
+  setSpec(spec, { instant = false } = {}) {
+    this.fit(spec);
+    applySpec(this.state, spec, { instant: instant || reduceMotion });
+    this.dirty = true;
+    if (!this.active || reduceMotion) this.draw();
+  }
+
+  fit(spec) {
+    let [minX, maxX, minY, maxY] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (const box of spec.boxes) {
+      for (const dx of [-1, 1]) for (const dz of [-1, 1]) for (const dy of [-1, 1]) {
+        const point = projectOblique([box.x + (dx * box.w) / 2, box.y + (dy * box.h) / 2, box.z + (dz * box.d) / 2]);
+        minX = Math.min(minX, point.x);
+        maxX = Math.max(maxX, point.x);
+        minY = Math.min(minY, point.y);
+        maxY = Math.max(maxY, point.y);
+      }
+    }
+    for (const stream of spec.streams) {
+      for (const end of [stream.from, stream.to]) {
+        const point = projectOblique(end);
+        minX = Math.min(minX, point.x);
+        maxX = Math.max(maxX, point.x);
+      }
+    }
+    this.box = { x: minX - 2.2, y: minY - 1.2, w: maxX - minX + 6.4, h: maxY - minY + 3.4 };
+    this.svg.setAttribute("viewBox", `${this.box.x.toFixed(2)} ${this.box.y.toFixed(2)} ${this.box.w.toFixed(2)} ${this.box.h.toFixed(2)}`);
+  }
+
+  unitPx() {
+    return Math.min(this.host.clientWidth / this.box.w, this.host.clientHeight / this.box.h) || 20;
+  }
+
+  setActive(active) {
+    if (active === this.active) return;
+    this.active = active;
+    cancelAnimationFrame(this.raf);
+    if (active) {
+      this.last = performance.now();
+      this.draw();
+      if (!reduceMotion) this.raf = requestAnimationFrame(this.frame);
+    }
+  }
+
+  frame(now) {
+    if (!this.active) return;
+    this.raf = requestAnimationFrame(this.frame);
+    const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
+    this.last = now;
+    this.time += dt;
+    this.draw(dt);
+  }
+
+  draw(dt = 0) {
+    const view = stepSpec(this.state, reduceMotion ? 10 : dt);
+    const scale = this.unitPx();
+    const fontUnits = clamp(12.5 / scale, 0.3, 1.25);
+    const seen = new Set();
+    const ordered = [...view.boxes].sort((a, b) => (a.kind === "volume" ? -1000 : 0) - a.z * 10 - ((b.kind === "volume" ? -1000 : 0) - b.z * 10));
+    const key = ordered.map((box) => box.id).join("|");
+    for (const box of ordered) {
+      seen.add(box.id);
+      let entry = this.boxes.get(box.id);
+      if (!entry) {
+        const group = svgEl("g");
+        const faces = ["front", "top", "side"].map((face) => {
+          const polygon = svgEl("polygon");
+          polygon.setAttribute("class", `sv-face sv-${face}`);
+          group.append(polygon);
+          return polygon;
+        });
+        const label = svgEl("text");
+        label.setAttribute("class", "sv-label");
+        entry = { group, faces, label };
+        this.boxes.set(box.id, entry);
+        this.boxLayer.append(group);
+        this.labelLayer.append(label);
+        this.order = "";
+      }
+      this.paintBox(entry, box, fontUnits);
+    }
+    for (const [id, entry] of [...this.boxes]) {
+      if (seen.has(id)) continue;
+      entry.group.remove();
+      entry.label.remove();
+      this.boxes.delete(id);
+    }
+    if (key !== this.order) {
+      for (const box of ordered) this.boxLayer.append(this.boxes.get(box.id).group);
+      this.order = key;
+    }
+    this.paintStreams(view.streams, scale);
+    this.dirty = false;
+  }
+
+  paintBox(entry, box, fontUnits) {
+    const { x, y, z, w, h, d } = box;
+    const p = (px, py, pz) => { const q = projectOblique([px, py, pz]); return `${q.x.toFixed(3)},${q.y.toFixed(3)}`; };
+    const [x0, x1, y0, y1, z0, z1] = [x - w / 2, x + w / 2, y - h / 2, y + h / 2, z - d / 2, z + d / 2];
+    const [front, top, side] = entry.faces;
+    const hasMass = box.kind !== "tag";
+    entry.group.setAttribute("opacity", String(hasMass ? Math.max(0, box.opacity).toFixed(3) : 0));
+    entry.group.classList.toggle("sv-wire", Boolean(box.wire));
+    if (hasMass) {
+      front.setAttribute("points", [p(x0, y0, z0), p(x1, y0, z0), p(x1, y1, z0), p(x0, y1, z0)].join(" "));
+      top.setAttribute("points", [p(x0, y1, z0), p(x1, y1, z0), p(x1, y1, z1), p(x0, y1, z1)].join(" "));
+      side.setAttribute("points", [p(x1, y0, z0), p(x1, y0, z1), p(x1, y1, z1), p(x1, y1, z0)].join(" "));
+      front.setAttribute("fill", box.color);
+      top.setAttribute("fill", shadeColor(box.color, 0.28));
+      side.setAttribute("fill", shadeColor(box.color, -0.3));
+      front.setAttribute("stroke", box.wire ? box.color : shadeColor(box.color, -0.5));
+      top.setAttribute("stroke", box.wire ? box.color : shadeColor(box.color, -0.5));
+      side.setAttribute("stroke", box.wire ? box.color : shadeColor(box.color, -0.5));
+    }
+    const tagged = box.kind === "tag";
+    const anchor = projectOblique([box.anchor === "start" ? x1 : x, tagged ? y : y1, tagged ? z : z0]);
+    entry.label.textContent = box.label || "";
+    entry.label.setAttribute("x", anchor.x.toFixed(3));
+    entry.label.setAttribute("y", (anchor.y - 0.3).toFixed(3));
+    entry.label.setAttribute("text-anchor", box.anchor === "end" ? "end" : box.anchor === "start" ? "start" : "middle");
+    entry.label.setAttribute("opacity", String(clamp(box.wire ? box.opacity * 8 : box.opacity * 1.25, 0, 1).toFixed(3)));
+    entry.label.style.fontSize = `${fontUnits.toFixed(3)}px`;
+  }
+
+  paintStreams(streams, scale) {
+    const radius = clamp(3.5 / scale, 0.08, 0.3);
+    const live = new Set();
+    for (const stream of streams) {
+      live.add(stream.id);
+      let pool = this.pools.get(stream.id);
+      if (!pool) {
+        pool = { circles: [] };
+        this.pools.set(stream.id, pool);
+      }
+      const particles = streamParticles(stream, reduceMotion ? 1 : this.time, STREAM_POOL);
+      while (pool.circles.length < particles.length) {
+        const circle = svgEl("circle");
+        circle.setAttribute("class", "sv-dot");
+        this.dotLayer.append(circle);
+        pool.circles.push(circle);
+      }
+      pool.circles.forEach((circle, index) => {
+        const particle = particles[index];
+        circle.setAttribute("visibility", particle ? "visible" : "hidden");
+        if (!particle) return;
+        const point = projectOblique(particle.position);
+        circle.setAttribute("cx", point.x.toFixed(3));
+        circle.setAttribute("cy", point.y.toFixed(3));
+        circle.setAttribute("r", radius.toFixed(3));
+        circle.setAttribute("fill", stream.color);
+      });
+    }
+    for (const [id, pool] of [...this.pools]) {
+      if (live.has(id)) continue;
+      for (const circle of pool.circles) circle.remove();
+      this.pools.delete(id);
+    }
+  }
+
+  dispose() {
+    this.setActive(false);
+    this.observer.disconnect();
+    this.svg.remove();
+  }
+}
+
+let viewTouched = false;
+const stages = new Set();
+
+// One stage = canvas + SVG fallback + labels + the Vista 2D/3D toggle. The WebGL context only exists while the
+// stage is visible; hiding the beat pauses it and leaving the chapter releases it.
+function createSceneStage({ label }) {
+  const root = el("figure", "scene-stage");
+  const frame = el("div", "scene-frame");
+  frame.setAttribute("role", "group");
+  frame.setAttribute("aria-label", label);
+  const canvasHost = el("div", "scene-canvas-host");
+  const svgHost = el("div", "scene-svg-host");
+  svgHost.hidden = true;
+  const labelsHost = el("div", "scene-labels");
+  labelsHost.setAttribute("aria-hidden", "true");
+  const toolbar = el("div", "scene-toolbar");
+  const toggle = el("button", "button secondary compact", "Vista 2D");
+  toggle.type = "button";
+  toggle.setAttribute("aria-pressed", "false");
+  toolbar.append(toggle);
+  const hint = el("p", "scene-hint");
+  hint.setAttribute("aria-hidden", "true");
+  frame.append(canvasHost, svgHost, labelsHost, toolbar, hint);
+  const legend = el("ul", "scene-legend");
+  const caption = el("figcaption", "sr-only");
+  const status = el("p", "sr-only");
+  status.setAttribute("role", "status");
+  status.setAttribute("aria-live", "polite");
+  root.append(frame, legend, caption, status);
+
+  const self = { root };
+  let spec = null;
+  let instant = false;
+  let chapterActive = false;
+  let shown = false;
+  let scene3d = null;
+  let svgView = null;
+  let mode = "";
+  let token = 0;
+  let legendKey = "";
+
+  function dispose3d() {
+    scene3d?.dispose();
+    scene3d = null;
+  }
+
+  async function ensure3d() {
+    if (scene3d) return;
+    if (!webglAvailable()) throw new Error("WebGL no está disponible");
+    threeModule = threeModule || await import("/web/vendor/three.module.js");
+    if (scene3d) return;
+    scene3d = new SpecScene3D(threeModule, canvasHost, labelsHost);
+    scene3d.onFail = () => { viewPreference.value = "2d"; apply("El contexto WebGL se perdió: se muestra la vista 2D."); };
+  }
+
+  function paintLegend() {
+    const key = JSON.stringify(spec.legend || []);
+    if (key === legendKey) return;
+    legendKey = key;
+    legend.replaceChildren();
+    for (const item of spec.legend || []) {
+      const entry = el("li");
+      const swatch = el("i");
+      swatch.style.background = item.color;
+      entry.append(swatch, doc.createTextNode(item.label));
+      legend.append(entry);
+    }
+  }
+
+  async function apply(notice = "") {
+    const mine = ++token;
+    if (!spec) return;
+    if (!(chapterActive && shown)) {
+      scene3d?.setActive(false);
+      svgView?.setActive(false);
+      return;
+    }
+    paintLegend();
+    caption.textContent = spec.caption;
+    frame.setAttribute("aria-label", `${label}. ${spec.caption}`);
+    let next = reduceMotion && !viewTouched ? "2d" : viewPreference.value;
+    let message = notice;
+    if (next === "3d") {
+      try {
+        await ensure3d();
+      } catch (error) {
+        next = "2d";
+        message = message || (webglAvailable() ? "No se pudo cargar la vista 3D: se muestra la vista 2D." : "WebGL no está disponible en este navegador: se muestra la vista 2D.");
+      }
+      if (mine !== token) return;
+    }
+    if (next === "2d") {
+      dispose3d();
+      if (!svgView) svgView = new SpecSvgView(svgHost);
+    } else {
+      svgView?.setActive(false);
+    }
+    canvasHost.hidden = next !== "3d";
+    labelsHost.hidden = next !== "3d";
+    svgHost.hidden = next !== "2d";
+    toggle.textContent = next === "3d" ? "Vista 2D" : "Vista 3D";
+    toggle.setAttribute("aria-pressed", String(next === "2d"));
+    hint.textContent = next === "3d" ? "Arrastre para girar la escena" : "Vista 2D de la misma escena";
+    if (message || mode !== next) status.textContent = message || (next === "3d" ? "Vista 3D activa." : "Vista 2D activa.");
+    mode = next;
+    const view = next === "3d" ? scene3d : svgView;
+    view.setSpec(spec, { instant });
+    view.setActive(!doc.hidden);
+    instant = false;
+  }
+
+  toggle.addEventListener("click", () => {
+    viewTouched = true;
+    viewPreference.value = mode === "3d" ? "2d" : "3d";
+    storeValue("pudu.view", viewPreference.value);
+    apply();
+  });
+
+  self.setSpec = (next, options = {}) => { spec = next; instant = Boolean(options.instant); apply(); };
+  self.setActive = (value) => { chapterActive = value; apply(); };
+  self.setShown = (value) => { if (shown !== value) { shown = value; apply(); } };
+  self.refresh = () => { apply(); };
+  self.release = () => {
+    chapterActive = false;
+    token += 1;
+    svgView?.setActive(false);
+    dispose3d();
+    mode = "";
+  };
+  stages.add(self);
+  return self;
+}
+
+doc.addEventListener("visibilitychange", () => stages.forEach((stageEntry) => stageEntry.refresh()));
+motionQuery.addEventListener?.("change", () => stages.forEach((stageEntry) => stageEntry.refresh()));
+
+// ---------------------------------------------------------------- data visuals for the pudu-ai chapters
+
+function tableVisual(host, visual) {
+  const frame = el("div", "visual-frame");
+  frame.append(el("p", "visual-title", visual.title));
+  const table = el("table", "data-table");
+  const head = el("tr");
+  for (const column of visual.columns) head.append(el("th", "", column));
+  const thead = el("thead");
+  thead.append(head);
+  const tbody = el("tbody");
+  for (const row of visual.rows) {
+    const line = el("tr");
+    row.forEach((cell) => line.append(el("td", "", cell)));
+    tbody.append(line);
+  }
+  table.append(thead, tbody);
+  frame.append(table);
+  if (visual.caption) frame.append(el("p", "visual-caption", visual.caption));
+  host.replaceChildren(frame);
+}
+
+function bandsVisual(host, visual, animate) {
+  const frame = el("div", "visual-frame");
+  frame.append(el("p", "visual-title", visual.title));
+  const maxRatio = 1.3;
+  const [left, width] = [16, 488];
+  const at = (ratio) => left + (Math.min(ratio, maxRatio) / maxRatio) * width;
+  const svg = svgEl("svg", { viewBox: "0 0 520 168", role: "img", "aria-label": `${visual.title}. ${visual.markers.map((marker) => `${marker.label}: grado ${marker.grade}`).join(", ")}.` });
+  let from = 0;
+  visual.bands.forEach((band, index) => {
+    const upper = band.upper ?? maxRatio;
+    const rect = svgEl("rect", { x: at(from), y: 28, width: at(upper) - at(from), height: 34, fill: rampColor(index / (visual.bands.length - 1)).hex, "fill-opacity": 0.85, stroke: "#0b1416", "stroke-width": 1 });
+    svg.append(rect);
+    svg.append(svgEl("text", { x: (at(from) + at(upper)) / 2, y: 50, "text-anchor": "middle", class: "band-grade" }, band.grade));
+    svg.append(svgEl("text", { x: at(upper), y: 20, "text-anchor": index === visual.bands.length - 1 ? "end" : "middle", class: "band-limit" }, band.upper === null ? "" : band.label.replace("≤ ", "")));
+    from = upper;
+  });
+  visual.markers.forEach((marker, index) => {
+    const x = at(marker.ratio);
+    const labelY = 92 + index * 24;
+    const group = svgEl("g");
+    group.setAttribute("class", animate ? "band-marker band-marker-in" : "band-marker");
+    if (animate) group.style.animationDelay = `${index * 160}ms`;
+    group.append(svgEl("line", { x1: x, y1: 62, x2: x, y2: labelY - 10, class: "band-line" }));
+    group.append(svgEl("circle", { cx: x, cy: 62, r: 4, class: "band-dot" }));
+    group.append(svgEl("text", { x: x + 6, y: labelY, class: "band-text" }, `${marker.label} · ${formatNum(marker.ratio, 2)} → ${marker.grade}`));
+    svg.append(group);
+  });
+  frame.append(svg);
+  if (visual.caption) frame.append(el("p", "visual-caption", visual.caption));
+  host.replaceChildren(frame);
+}
+
+function rangeVisual(host, visual) {
+  const frame = el("div", "visual-frame");
+  frame.append(el("p", "visual-title", visual.title));
+  const rowHeight = 54;
+  const [left, width] = [92, 400];
+  const at = (value) => left + (value / visual.scaleMax) * width;
+  const svg = svgEl("svg", { viewBox: `0 0 520 ${visual.rows.length * rowHeight + 34}`, role: "img", "aria-label": `${visual.title}: ${visual.rows.map((row) => `${row.label} de ${formatNum(row.min, 2)} a ${formatNum(row.max, 2)}`).join("; ")}.` });
+  visual.rows.forEach((row, index) => {
+    const y = 20 + index * rowHeight;
+    svg.append(svgEl("text", { x: 4, y: y + 5, class: "range-label" }, row.label));
+    svg.append(svgEl("line", { x1: left, y1: y, x2: left + width, y2: y, class: "range-axis" }));
+    svg.append(svgEl("rect", { x: at(row.min), y: y - 8, width: Math.max(3, at(row.max) - at(row.min)), height: 16, rx: 3, class: `range-bar range-${row.color}` }));
+    row.values.forEach((value) => svg.append(svgEl("circle", { cx: at(value), cy: y, r: 3.4, class: "range-dot" })));
+    svg.append(svgEl("text", { x: left, y: y + 28, class: "range-value" }, `${formatNum(row.min, 2)}–${formatNum(row.max, 2)} ${visual.unit} · ${row.values.length} corridas`));
+  });
+  const axisY = visual.rows.length * rowHeight + 22;
+  for (const tick of [0, 50, 100]) {
+    svg.append(svgEl("text", { x: at(tick), y: axisY, "text-anchor": "middle", class: "range-tick" }, String(tick)));
+  }
+  frame.append(svg);
+  if (visual.caption) frame.append(el("p", "visual-caption", visual.caption));
+  host.replaceChildren(frame);
+}
+
+function cardsVisual(host, visual) {
+  const frame = el("div", "visual-frame");
+  frame.append(el("p", "visual-title", visual.title));
+  const grid = el("div", "rec-grid");
+  for (const card of visual.cards) {
+    const item = el("article", "rec-card");
+    const head = el("div", "rec-head");
+    head.append(el("h4", "", card.title), el("span", "rec-badge", card.badge));
+    item.append(head, el("p", "", card.text));
+    grid.append(item);
+  }
+  frame.append(grid);
+  host.replaceChildren(frame);
+}
+
+function graphVisual(host, visual, animate) {
+  const graph = FIXTURE_GRAPH;
+  const frame = el("div", "visual-frame");
+  frame.append(el("p", "visual-title", visual.title));
+  const svg = svgEl("svg", { class: "svg-tall", viewBox: "0 0 580 316", role: "img", "aria-label": `${visual.title}: ${graph.nodes.length} nodos y ${graph.edges.length} aristas.` });
+  const defs = svgEl("defs");
+  for (const [id, color] of [["g-arrow", "#7f908a"], ["g-arrow-hl", "#ffd18b"]]) {
+    const marker = svgEl("marker", { id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" });
+    marker.append(svgEl("path", { d: "M0 0 L10 5 L0 10 z", fill: color }));
+    defs.append(marker);
+  }
+  svg.append(defs);
+  const byId = new Map(graph.nodes.map((node) => [node.id, node]));
+  const target = "validate_user";
+  const focus = visual.highlight === "calls";
+  const isHot = (edge) => edge.type === "calls" && edge.target === target;
+  const hotNodes = new Set(graph.edges.filter(isHot).flatMap((edge) => [edge.source, edge.target]));
+  const half = { w: 58, h: 15 };
+  graph.edges.forEach((edge, index) => {
+    const a = byId.get(edge.source);
+    const b = byId.get(edge.target);
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const scale = Math.min(half.w / Math.max(Math.abs(dx), 1e-6), half.h / Math.max(Math.abs(dy), 1e-6));
+    const start = { x: a.x + dx * scale, y: a.y + dy * scale };
+    const end = { x: b.x - dx * scale, y: b.y - dy * scale };
+    const hot = focus && isHot(edge);
+    const path = svgEl("path", {
+      d: `M${start.x.toFixed(1)} ${start.y.toFixed(1)} L${end.x.toFixed(1)} ${end.y.toFixed(1)}`,
+      pathLength: 1, "marker-end": `url(#${hot ? "g-arrow-hl" : "g-arrow"})`,
+    });
+    path.setAttribute("class", `graph-edge edge-${edge.type}${hot ? " edge-hot" : ""}${focus && !hot ? " edge-dim" : ""}${animate ? " edge-draw" : ""}`);
+    if (animate) path.style.animationDelay = `${index * 90}ms`;
+    svg.append(path);
+  });
+  graph.nodes.forEach((node, index) => {
+    const hot = focus && hotNodes.has(node.id);
+    const group = svgEl("g");
+    group.setAttribute("class", `graph-node node-${node.kind}${hot ? " node-hot" : ""}${focus && !hot ? " node-dim" : ""}${animate ? " node-in" : ""}`);
+    if (animate) group.style.animationDelay = `${index * 70}ms`;
+    group.append(svgEl("rect", { x: node.x - half.w, y: node.y - half.h, width: half.w * 2, height: half.h * 2, rx: 7 }));
+    group.append(svgEl("text", { x: node.x, y: node.y + 4, "text-anchor": "middle" }, node.id));
+    svg.append(group);
+  });
+  frame.append(svg);
+  frame.append(el("p", "visual-caption", focus
+    ? "Resaltado: las dos funciones que llaman a validate_user. Las llamadas se resuelven porque la función está definida en el mismo archivo."
+    : "Líneas continuas: definiciones. Líneas ámbar: llamadas. Fixture python-small grabado con pudu-ai repo graph."));
+  host.replaceChildren(frame);
+}
+
+function workerVisual(host, visual, animate) {
+  const flow = WORKER_FLOW;
+  const frame = el("div", "visual-frame");
+  frame.append(el("p", "visual-title", visual.title));
+  const colWidth = 128;
+  const laneHeight = 84;
+  const svg = svgEl("svg", { class: "svg-tall", viewBox: `0 0 ${colWidth * 6 + 40} ${laneHeight * 3 + 30}`, role: "img", "aria-label": "Flujo del trabajador local: interfaz local, runtime local y evidencia." });
+  const defs = svgEl("defs");
+  const marker = svgEl("marker", { id: "w-arrow", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto" });
+  marker.append(svgEl("path", { d: "M0 0 L10 5 L0 10 z", fill: "#9de0bd" }));
+  defs.append(marker);
+  svg.append(defs);
+  flow.lanes.forEach((lane, index) => {
+    const y = 10 + index * laneHeight;
+    svg.append(svgEl("rect", { x: 4, y, width: colWidth * 6 + 32, height: laneHeight - 6, rx: 8, class: "worker-lane" }));
+    svg.append(svgEl("text", { x: 12, y: y + 14, class: "worker-lane-label" }, flow.laneLabels[lane]));
+  });
+  const place = (node) => ({ x: 20 + node.col * colWidth + 56, y: 10 + flow.lanes.indexOf(node.lane) * laneHeight + 46 });
+  const order = ["cli", "analyze", "context", "router", "worker", "verify", "telemetry", "result"];
+  const shownNode = (id) => order.indexOf(id) < visual.revealed;
+  const byId = new Map(flow.nodes.map((node) => [node.id, node]));
+  flow.edges.forEach((edge) => {
+    if (!shownNode(edge.from) || !shownNode(edge.to)) return;
+    const a = place(byId.get(edge.from));
+    const b = place(byId.get(edge.to));
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const scale = Math.min(54 / Math.max(Math.abs(dx), 1e-6), 24 / Math.max(Math.abs(dy), 1e-6));
+    const line = svgEl("line", { x1: a.x + dx * scale, y1: a.y + dy * scale, x2: b.x - dx * scale, y2: b.y - dy * scale, "marker-end": "url(#w-arrow)", class: "worker-edge" });
+    svg.append(line);
+  });
+  flow.nodes.forEach((node, index) => {
+    const spot = place(node);
+    const shown = shownNode(node.id);
+    const group = svgEl("g");
+    group.setAttribute("class", `worker-node${shown ? "" : " worker-pending"}${animate && shown && index === visual.revealed - 1 ? " node-in" : ""}`);
+    group.append(svgEl("rect", { x: spot.x - 56, y: spot.y - 26, width: 112, height: 52, rx: 7 }));
+    group.append(svgEl("text", { x: spot.x, y: spot.y - 10, "text-anchor": "middle", class: "worker-title" }, node.label));
+    group.append(svgEl("text", { x: spot.x, y: spot.y + 3, "text-anchor": "middle", class: "worker-sub" }, node.sublabel));
+    group.append(svgEl("text", { x: spot.x, y: spot.y + 18, "text-anchor": "middle", class: "worker-tag" }, node.tag));
+    svg.append(group);
+  });
+  frame.append(svg);
+  frame.append(el("p", "visual-caption", "Réplica del diagrama documentado en docs/diagrams; esa página no se sirve en esta demostración."));
+  host.replaceChildren(frame);
+}
+
 // ---------------------------------------------------------------- recorded playback (steps 4 to 8)
 
-const journeyData = { profile: null, report: null, snippets: new Map(), transcripts: null };
+const journeyData = { profile: null, report: null, snapshot: null, snippets: new Map(), transcripts: null };
 
 function astVisual(host, animate) {
   const frame = el("div", "visual-frame");
   frame.append(el("p", "visual-title", "Cómo Python representa una clase"));
   const source = el("div", "visual-code");
-  for (const token of highlightPython("class ModeloDemo(GenerationMixin): ...")[0]) source.append(el("span", `tk-${token.type}`, token.text));
+  for (const token of highlightCode("class ModeloDemo(GenerationMixin): ...", "python")[0]) source.append(el("span", `tk-${token.type}`, token.text));
   frame.append(source);
   const svg = svgEl("svg", { viewBox: "0 0 520 250", role: "img", "aria-label": "Árbol sintáctico: Module contiene ClassDef; sus bases contienen el nombre GenerationMixin" });
   const nodes = [
@@ -1143,9 +1983,21 @@ function renderVisual(host, visual, animate) {
   if (visual.type === "ast-tree") astVisual(host, animate);
   else if (visual.type === "bytes") bytesVisual(host, visual, animate);
   else if (visual.type === "stages") stagesVisual(host, visual, animate);
+  else if (visual.type === "table") tableVisual(host, visual);
+  else if (visual.type === "bands") bandsVisual(host, visual, animate);
+  else if (visual.type === "range") rangeVisual(host, visual);
+  else if (visual.type === "cards") cardsVisual(host, visual);
+  else if (visual.type === "graph") graphVisual(host, visual, animate);
+  else if (visual.type === "worker") workerVisual(host, visual, animate);
 }
 
-function createStepPlayer(chapterIndex, transcript, rootEl) {
+function conceptCard(concept) {
+  const card = el("aside", "concept");
+  card.append(el("h3", "", concept.title), el("p", "", concept.text));
+  return card;
+}
+
+function createStepPlayer(chapterIndex, transcript, rootEl, specs = null) {
   const chapterId = transcript.id;
   rootEl.replaceChildren();
   const layout = el("div", "step-layout");
@@ -1168,14 +2020,28 @@ function createStepPlayer(chapterIndex, transcript, rootEl) {
   statusBar.append(led, statusText, stepLabel);
   tui.append(bar, screen, statusBar);
   const code = buildCodePanel();
-  layout.append(tui, code.root);
-
-  const below = el("div", "step-below");
+  const concepts = transcript.concepts || [transcript.concept];
+  const hasCode = transcript.snippets.length > 0;
+  const sceneStage = specs && transcript.beats.some((item) => item.view === "scene")
+    ? createSceneStage({ label: `Escena 3D: ${transcript.title}` })
+    : null;
+  const sceneRow = sceneStage ? el("div", "scene-row") : null;
+  sceneRow?.append(sceneStage.root);
+  if (sceneRow) sceneRow.hidden = true;
   const notes = el("div", "step-notes");
   const note = el("p", "beat-note", "");
-  const concept = el("aside", "concept");
-  concept.append(el("h3", "", transcript.concept.title), el("p", "", transcript.concept.text));
-  notes.append(note, concept);
+  notes.append(note);
+  if (hasCode) {
+    layout.append(tui, code.root);
+    for (const concept of concepts) notes.append(conceptCard(concept));
+  } else {
+    layout.classList.add("no-code");
+    const side = el("div", "step-side");
+    for (const concept of concepts) side.append(conceptCard(concept));
+    layout.append(tui, side);
+  }
+
+  const below = el("div", "step-below");
   const visualHost = el("div", "step-visual");
   visualHost.hidden = true;
   below.append(notes, visualHost);
@@ -1196,7 +2062,7 @@ function createStepPlayer(chapterIndex, transcript, rootEl) {
   pips.setAttribute("aria-hidden", "true");
   transcript.beats.forEach(() => pips.append(el("li")));
   playbar.append(restartButton, playButton, stepButton, pips);
-  rootEl.append(layout, below, playbar);
+  rootEl.append(...[sceneRow, layout, below, playbar].filter(Boolean));
 
   const player = { index: 0, playing: false, busy: false, token: 0, timer: 0, advance: 0, visualKey: "" };
   const last = transcript.beats.length - 1;
@@ -1255,6 +2121,14 @@ function createStepPlayer(chapterIndex, transcript, rootEl) {
       code.show(snippet);
       code.highlight(beat.find);
     }
+    if (hasCode) layout.classList.toggle("tui-only", !beat.snippet);
+    const sceneBeat = Boolean(sceneStage) && beat.view === "scene";
+    layout.hidden = sceneBeat;
+    if (sceneRow) sceneRow.hidden = !sceneBeat;
+    if (sceneStage) {
+      if (sceneBeat) sceneStage.setSpec(specs[beat.scene.kind][beat.scene.step], { instant: !animate });
+      sceneStage.setShown(sceneBeat);
+    }
     note.textContent = beat.note;
     note.classList.remove("beat-note");
     void note.offsetWidth;
@@ -1274,9 +2148,10 @@ function createStepPlayer(chapterIndex, transcript, rootEl) {
       return;
     }
     clearTimeout(player.advance);
+    const pause = transcript.beats[player.index].view === "scene" || transcript.beats[player.index + 1]?.view === "scene" ? 4500 : 2000;
     player.advance = setTimeout(() => {
       if (token === player.token && player.playing) go({ type: "goto", chapter: chapterIndex, beat: player.index + 1 });
-    }, 2000);
+    }, pause);
   }
 
   async function animateBeat(beat, token) {
@@ -1329,6 +2204,11 @@ function createStepPlayer(chapterIndex, transcript, rootEl) {
       scheduleNext(token);
       return;
     }
+    if (beat.view === "scene") {
+      setStatus(beat);
+      scheduleNext(token);
+      return;
+    }
     statusText.textContent = "ejecutando…";
     led.className = "tui-led led-run";
     animateBeat(beat, token);
@@ -1358,25 +2238,35 @@ function createStepPlayer(chapterIndex, transcript, rootEl) {
   playButton.addEventListener("click", () => player.toggle());
   stepButton.addEventListener("click", () => go({ type: "next" }));
   player.describe = (index) => transcript.beats[clamp(index, 0, last)].note;
+  player.stage = sceneStage;
   return player;
 }
 
 function buildSteps(data) {
-  const transcripts = data.report && data.profile ? buildTranscripts(data.report, data.profile) : null;
+  const caseSteps = data.report && data.profile ? buildTranscripts(data.report, data.profile) : null;
+  const puduSteps = data.snapshot ? buildPuduTranscripts(data.snapshot, data.profile) : null;
+  const specs = data.snapshot ? buildSceneSpecs(data.snapshot) : null;
+  const transcripts = { ...(caseSteps || {}), ...(puduSteps || {}) };
   journeyData.transcripts = transcripts;
   CHAPTERS.forEach((chapter, chapterIndex) => {
     const rootEl = chapterEls[chapterIndex]?.querySelector("[data-step-root]");
     if (!rootEl) return;
-    const transcript = transcripts?.[chapter.id];
+    const transcript = transcripts[chapter.id];
     if (!transcript) {
-      rootEl.replaceChildren(el("p", "notice error", "No se pudo cargar el informe o el perfil local; esta reproducción no está disponible."));
+      rootEl.replaceChildren(el("p", "notice error", "No se pudo cargar el informe, el perfil o los datos locales; esta reproducción no está disponible."));
       return;
     }
-    const player = createStepPlayer(chapterIndex, transcript, rootEl);
+    const player = createStepPlayer(chapterIndex, transcript, rootEl, specs);
     hooks[chapter.id] = {
       beats: transcript.beats.length,
-      enter(beat) { player.setBeat(beat, { animate: beat === 0 }); },
-      leave() { player.pause(); },
+      enter(beat) {
+        player.stage?.setActive(true);
+        player.setBeat(beat, { animate: beat === 0 });
+      },
+      leave() {
+        player.pause();
+        player.stage?.release();
+      },
       beat(beat) { player.setBeat(beat, { animate: beat === player.index + 1 }); },
       toggle() { player.toggle(); },
       describe(beat) { return player.describe(beat); },
@@ -1409,27 +2299,31 @@ async function boot() {
   const profileRequest = getJson("/api/presentation/repo-profile.json");
   const reportRequest = getJson("/api/presentation/report.json");
   const codeRequest = getJson("/api/journey/code");
+  const snapshotRequest = getJson("/api/presentation/pudu-ai-snapshot.json");
   setupRepository(profileRequest);
 
   const initial = parseHash(location.hash);
   const anchorId = location.hash.replace(/^#/, "");
   const anchor = initial && !anchorId.startsWith("cap-") ? byId(anchorId) : null;
   state = { chapter: -1, beat: 0 };
+  const wantedMode = normalizeTalkMode(storedValue("pudu.talkMode", DEFAULT_TALK_MODE));
+  applyTalkMode(initial && !visibleChapterIndices(wantedMode).includes(initial.chapter) ? "60" : wantedMode, { persist: false });
   const first = initial
-    ? navigate({ chapter: 0, beat: 0 }, { type: "goto", chapter: initial.chapter, beat: initial.beat }, beatCounts())
+    ? navigateIn({ chapter: 0, beat: 0 }, { type: "goto", chapter: initial.chapter, beat: initial.beat }, beatCounts(), talk.visible)
     : { chapter: 0, beat: 0 };
   show(first, { scrollTo: anchor });
 
-  const [profile, report, code] = await Promise.allSettled([profileRequest, reportRequest, codeRequest]);
+  const [profile, report, code, snapshot] = await Promise.allSettled([profileRequest, reportRequest, codeRequest, snapshotRequest]);
   journeyData.profile = profile.status === "fulfilled" ? profile.value : null;
   journeyData.report = report.status === "fulfilled" ? report.value : null;
+  journeyData.snapshot = snapshot.status === "fulfilled" && snapshot.value?.schema === "pudu.talk-snapshot/v1" ? snapshot.value : null;
   const snippets = code.status === "fulfilled" && Array.isArray(code.value?.snippets) ? code.value.snippets : [];
   for (const snippet of snippets) journeyData.snippets.set(snippet.id, snippet);
   buildSteps(journeyData);
   buildLiveCode();
   // A deep link to a step chapter was parsed before its beats existed: apply it again now.
   const wanted = initial && initial.chapter === state.chapter ? initial.beat : state.beat;
-  show(navigate(state, { type: "goto", chapter: state.chapter, beat: wanted }, beatCounts()), { force: true });
+  show(navigateIn(state, { type: "goto", chapter: state.chapter, beat: wanted }, beatCounts(), talk.visible), { force: true });
 }
 
 boot();

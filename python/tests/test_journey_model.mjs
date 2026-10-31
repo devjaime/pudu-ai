@@ -7,6 +7,7 @@ import * as model from "../../docs/demos/pycon-2026/web/journey-model.mjs";
 const EVIDENCE = new URL("../../docs/demos/pycon-2026/evidence/", import.meta.url);
 const profile = JSON.parse(await readFile(new URL("repo-profile.json", EVIDENCE), "utf8"));
 const report = JSON.parse(await readFile(new URL("report.json", EVIDENCE), "utf8"));
+const snapshot = JSON.parse(await readFile(new URL("pudu-ai-snapshot.json", EVIDENCE), "utf8"));
 
 const flatten = (value) => JSON.stringify(value);
 
@@ -156,7 +157,9 @@ test("hash routing round-trips chapter ids and resolves legacy anchors", () => {
   assert.ok(chapters.length >= 6);
   assert.equal(new Set(chapters.map((chapter) => chapter.id)).size, chapters.length);
   assert.equal(chapters[0].id, "portada");
-  assert.equal(chapters[1].id, "repositorio", "the repository chapter comes first after the cover");
+  assert.equal(chapters[0].id, "portada");
+  assert.ok(chapters.findIndex((c) => c.id === "agentlab") < chapters.findIndex((c) => c.id === "repositorio"),
+    "the local-model chapters now come before the repository chapter");
   assert.ok(chapters.findIndex((c) => c.id === "repositorio") < chapters.findIndex((c) => c.id === "impacto"));
   assert.ok(chapters.findIndex((c) => c.id === "impacto") < chapters.findIndex((c) => c.id === "metodo"));
   for (const [index, chapter] of chapters.entries()) {
@@ -165,7 +168,7 @@ test("hash routing round-trips chapter ids and resolves legacy anchors", () => {
   }
   assert.equal(model.hashFor("repositorio"), "#cap-repositorio");
   assert.equal(model.hashFor("repositorio", 1), "#cap-repositorio.1");
-  assert.equal(model.parseHash("#repositorio", chapters).chapter, 1);
+  assert.equal(model.parseHash("#repositorio", chapters).chapter, chapters.findIndex((c) => c.id === "repositorio"));
   assert.equal(model.parseHash("#impacto", chapters).chapter, chapters.findIndex((c) => c.id === "impacto"));
   assert.equal(model.parseHash("#inicio", chapters).chapter, 0);
   assert.equal(model.parseHash("#evidencia", chapters).chapter >= 0, true);
@@ -196,10 +199,11 @@ test("profile numbers used by the journey match the committed report", () => {
 // ---------------------------------------------------------------- PJ-004: playback model
 
 const STEP_IDS = ["identidad", "ast", "ubicaciones", "medicion", "estados"];
+const PUDU_IDS = ["maquina", "estimar", "medir", "variacion", "contraste", "puntaje", "elegir", "lanzamiento", "agentlab", "trabajador"];
 
 test("the journey has the step chapters between the method and the live model", () => {
   const ids = model.CHAPTERS.map((chapter) => chapter.id);
-  assert.deepEqual(ids, ["portada", "repositorio", "impacto", "metodo", ...STEP_IDS, "demostracion", "cierre"]);
+  assert.deepEqual(ids, ["portada", ...PUDU_IDS, "repositorio", "impacto", "metodo", ...STEP_IDS, "demostracion", "cierre"]);
   assert.equal(model.parseHash("#evidencia", model.CHAPTERS).chapter, ids.indexOf("estados"));
   assert.equal(model.parseHash("#artifacts", model.CHAPTERS).chapter, ids.indexOf("cierre"));
 });
@@ -330,4 +334,499 @@ test("transcript beats feed the navigation reducer as beat counts", () => {
   for (let step = 0; step < counts[state.chapter] - 1; step += 1) state = model.navigate(state, { type: "next" }, counts);
   assert.equal(state.beat, counts[state.chapter] - 1);
   assert.equal(model.navigate(state, { type: "next" }, counts).chapter, state.chapter + 1);
+});
+
+// ---------------------------------------------------------------- PJ-007: local-model chapters
+
+const WORKER_FLOW = JSON.parse(await readFile(new URL("../../../diagrams/local-task-worker-flow.json", EVIDENCE), "utf8"));
+const SNIPPET_IDS = ["fit-formula", "llama-bench-invocation", "bench-presets", "score-weights", "measured-origin",
+  "intent-router", "rg-search", "code-graph"];
+const visibleIds = (mode) => model.visibleChapterIndices(mode).map((index) => model.CHAPTERS[index].id);
+
+test("talk-length modes hide optional chapters in 30 min and keep the registry order in 60 min", () => {
+  assert.equal(model.DEFAULT_TALK_MODE, "30");
+  assert.equal(model.normalizeTalkMode("60"), "60");
+  assert.equal(model.normalizeTalkMode(60), "60");
+  assert.equal(model.normalizeTalkMode("45"), "30");
+  assert.equal(model.normalizeTalkMode(null), "30");
+  const optional = model.CHAPTERS.filter((chapter) => chapter.optional).map((chapter) => chapter.id);
+  assert.deepEqual(optional, ["variacion", "puntaje", "lanzamiento", "trabajador"]);
+  assert.equal(visibleIds("60").length, model.CHAPTERS.length);
+  assert.equal(visibleIds("30").length, model.CHAPTERS.length - optional.length);
+  for (const id of optional) assert.ok(!visibleIds("30").includes(id), id);
+  const order = visibleIds("60");
+  assert.ok(order.indexOf("variacion") === order.indexOf("medir") + 1);
+  assert.ok(order.indexOf("trabajador") === order.indexOf("agentlab") + 1);
+  assert.ok(order.indexOf("agentlab") < order.indexOf("repositorio"));
+});
+
+test("the talk plan numbers the visible chapters and totals about 30 or 60 minutes", () => {
+  for (const [mode, target] of [["30", 30], ["60", 60]]) {
+    const plan = model.talkPlan(mode);
+    assert.equal(plan.mode, mode);
+    assert.equal(plan.total, target, mode);
+    assert.equal(plan.items.length, visibleIds(mode).length);
+    plan.items.forEach((item, index) => {
+      assert.equal(item.number, index + 1);
+      assert.ok(item.minutes >= 1, `${item.id} has a time budget`);
+    });
+    assert.equal(plan.items[plan.items.length - 1].cumulative, target);
+    assert.equal(plan.items.reduce((sum, item) => sum + item.minutes, 0), target);
+  }
+  const sixty = model.talkPlan("60");
+  for (const item of sixty.items.filter((entry) => entry.optional)) assert.ok(item.minutes >= 2, item.id);
+  assert.equal(model.talkPlan("garbage").mode, "30");
+});
+
+test("navigateIn skips chapters that are hidden in the selected mode", () => {
+  const counts = model.CHAPTERS.map(() => 2);
+  const visible = model.visibleChapterIndices("30");
+  const at = (id) => model.CHAPTERS.findIndex((chapter) => chapter.id === id);
+  let state = { chapter: at("medir"), beat: 1 };
+  state = model.navigateIn(state, { type: "next" }, counts, visible);
+  assert.deepEqual(state, { chapter: at("contraste"), beat: 0 }, "variacion is skipped going forward");
+  state = model.navigateIn(state, { type: "prev" }, counts, visible);
+  assert.deepEqual(state, { chapter: at("medir"), beat: 1 }, "and going back");
+  assert.deepEqual(model.navigateIn({ chapter: at("medir"), beat: 0 }, { type: "goto", chapter: at("variacion") }, counts, visible),
+    { chapter: at("contraste"), beat: 0 }, "a hidden target resolves to the next visible chapter");
+  assert.deepEqual(model.navigateIn({ chapter: 0, beat: 0 }, { type: "nth", position: 3 }, counts, visible),
+    { chapter: visible[3], beat: 0 });
+  assert.deepEqual(model.navigateIn({ chapter: 0, beat: 0 }, { type: "nth", position: 99 }, counts, visible),
+    { chapter: visible[visible.length - 1], beat: 0 });
+  assert.deepEqual(model.navigateIn({ chapter: 3, beat: 0 }, { type: "end" }, counts, visible),
+    { chapter: model.CHAPTERS.length - 1, beat: 1 });
+  assert.deepEqual(model.navigateIn({ chapter: at("variacion"), beat: 0 }, { type: "next" }, counts, visible),
+    { chapter: at("contraste"), beat: 1 }, "a hidden current chapter first snaps to the next visible one");
+  assert.equal(model.chapterPosition(at("contraste"), visible), visible.indexOf(at("contraste")));
+  assert.equal(model.chapterPosition(at("variacion"), visible), visible.indexOf(at("contraste")));
+  const everything = model.visibleChapterIndices("60");
+  assert.deepEqual(model.navigateIn({ chapter: at("medir"), beat: 1 }, { type: "next" }, counts, everything),
+    { chapter: at("variacion"), beat: 0 });
+});
+
+test("the unified-memory layout uses the real model sizes and fills the machine memory", () => {
+  const volume = model.memoryVolume(snapshot);
+  assert.equal(volume.totalGb, snapshot.machine.memoryGb);
+  assert.equal(volume.blocks.length, snapshot.models.length);
+  let cursor = 0;
+  for (const [index, block] of volume.blocks.entries()) {
+    const source = snapshot.models[index];
+    assert.equal(block.tag, source.tag);
+    assert.equal(block.gb, source.size_bytes / 1e9);
+    assert.equal(block.x0, cursor);
+    cursor += block.gb;
+    assert.ok(Math.abs(block.x1 - cursor) < 1e-9);
+  }
+  assert.ok(Math.abs(volume.usedGb - snapshot.models.reduce((sum, item) => sum + item.size_bytes, 0) / 1e9) < 1e-9);
+  assert.ok(Math.abs(volume.usedGb + volume.freeGb - 16) < 1e-9);
+  assert.ok(volume.usedGb < volume.totalGb);
+});
+
+test("quantization morph multiplies the parameters by the parsed GB-per-billion factors", () => {
+  const steps = model.quantMorph(snapshot, "qwen3:8b");
+  assert.deepEqual(steps.map((step) => step.quant), ["F16", "Q8_0", "Q4_K_M"]);
+  assert.deepEqual(steps.map((step) => step.gb), [16, 8.8, 5.2]);
+  assert.deepEqual(steps.map((step) => step.factor), [2.0, 1.1, 0.65]);
+  const measured = snapshot.models.find((item) => item.tag === "qwen3:8b");
+  assert.equal(steps[2].gb, measured.estimate.required_gb, "Q4_K_M reproduces the estimate that pudu-ai printed");
+  assert.deepEqual(steps.map((step) => step.grade), ["D", "B", "S"]);
+  assert.ok(steps[0].ratio > steps[1].ratio && steps[1].ratio > steps[2].ratio);
+  const tweaked = structuredClone(snapshot);
+  tweaked.formulas.fit.quantization_gb_per_billion.Q8_0 = 2;
+  assert.equal(model.quantMorph(tweaked, "qwen3:8b")[1].gb, 16, "the factors come from the snapshot, not from constants");
+  assert.deepEqual(model.quantMorph(snapshot, "missing:tag"), []);
+});
+
+test("grades from the ratio follow the parsed bands, including both boundaries", () => {
+  const bands = snapshot.formulas.fit.grade_bands;
+  const cases = [[0.1, "S"], [0.35, "S"], [0.36, "A"], [0.5, "A"], [0.7, "B"], [0.9, "C"], [0.91, "D"], [1.15, "D"], [1.16, "F"], [5, "F"]];
+  for (const [ratio, grade] of cases) assert.equal(model.gradeFromRatio(ratio, bands), grade, String(ratio));
+  for (const entry of snapshot.models) {
+    const ratio = entry.estimate.required_gb / snapshot.machine.memoryGb;
+    assert.equal(model.gradeFromRatio(ratio, bands), entry.estimate.grade, entry.tag);
+  }
+});
+
+test("measured grades are reproduced from the snapshot thresholds", () => {
+  const dims = Object.fromEntries(snapshot.formulas.score.dimensions.map((item) => [item.dimension, item.thresholds]));
+  assert.equal(model.gradeFromThresholds(19.93, dims.speed), "C");
+  assert.equal(model.gradeFromThresholds(60, dims.speed), "S");
+  assert.equal(model.gradeFromThresholds(-500, dims.memory), "F");
+  const total = snapshot.machine.memoryGb;
+  for (const run of snapshot.benchmarks) {
+    assert.equal(model.gradeFromThresholds(run.tg_tps, dims.speed), run.grades.speed, `${run.model} speed`);
+    assert.equal(model.gradeFromThresholds(100 - (run.peak_memory_gb / total) * 100, dims.memory), run.grades.memory, `${run.model} memory`);
+    assert.equal(model.gradeFromThresholds(4 - run.peak_swap_gb, dims.swap), run.grades.swap, `${run.model} swap`);
+  }
+});
+
+test("the score breakdown reproduces the recorded score from weights and grade points", () => {
+  for (const run of snapshot.benchmarks) {
+    const breakdown = model.scoreBreakdown(snapshot, run);
+    assert.equal(breakdown.total, run.score, `${run.model} ${run.tg_tps}`);
+    assert.deepEqual(breakdown.rows.filter((row) => row.measured).map((row) => row.dimension), ["speed", "memory", "swap"]);
+    assert.deepEqual(breakdown.rows.filter((row) => !row.measured).map((row) => row.dimension), ["energy", "thermal"]);
+    assert.equal(breakdown.measuredWeight, 70);
+    for (const row of breakdown.rows) assert.equal(row.weight, snapshot.formulas.score.dimensions.find((d) => d.dimension === row.dimension).weight);
+  }
+  const first = model.scoreBreakdown(snapshot, snapshot.benchmarks[0]);
+  assert.equal(first.rows[0].points, 55);
+  assert.equal(first.weightedSum, 55 * 35 + 55 * 25 + 40 * 10);
+});
+
+test("particle rates grow with the measured generation speed and use the recorded runs", () => {
+  assert.equal(model.particleRate(0), 0);
+  assert.ok(model.particleRate(20) < model.particleRate(100));
+  assert.equal(model.particleRate(40, 0.5), 2 * model.particleRate(20, 0.5));
+  const rates = model.streamRates(snapshot);
+  const qwen = rates.find((item) => item.tag === "qwen3:8b");
+  const gemma = rates.find((item) => item.tag === "gemma3:1b");
+  assert.ok(Math.abs(qwen.tg - 19.32) < 0.01, String(qwen.tg));
+  assert.ok(Math.abs(gemma.tg - 101.32) < 0.01, String(gemma.tg));
+  assert.ok(gemma.rate > qwen.rate);
+  assert.ok(Math.abs(gemma.rate / qwen.rate - gemma.tg / qwen.tg) < 0.01);
+  assert.equal(rates.find((item) => item.tag === "qwen3.5:4b"), undefined, "an unmeasured model has no stream");
+  assert.ok(qwen.pp > 200 && gemma.pp > 2000);
+});
+
+test("stream particles are deterministic, bounded and burst only inside the burst window", () => {
+  const stream = { id: "s", from: [-5, 0, 0], to: [5, 0, 0], rate: 10, travel: 2 };
+  const a = model.streamParticles(stream, 1.3);
+  assert.deepEqual(a, model.streamParticles(stream, 1.3));
+  assert.equal(a.length, 20);
+  for (const p of a) {
+    assert.ok(p.t >= 0 && p.t <= 1);
+    assert.ok(p.position[0] >= -5 - 1e-9 && p.position[0] <= 5 + 1e-9);
+  }
+  assert.ok(model.streamParticles({ ...stream, rate: 100 }, 0).length > a.length);
+  assert.equal(model.streamParticles({ ...stream, rate: 100000 }, 0).length <= 240, true);
+  assert.deepEqual(model.streamParticles({ ...stream, rate: 0 }, 1), []);
+  const burst = { ...stream, rate: 30, travel: 0.7, burst: { on: 0.9, period: 3.2 } };
+  assert.ok(model.streamParticles(burst, 0.5).length > 0);
+  assert.equal(model.streamParticles(burst, 2.4).length, 0, "quiet between bursts");
+  assert.ok(model.streamParticles(burst, 3.2 + 0.5).length > 0, "the burst repeats every period");
+});
+
+test("estimated and measured series come straight from the snapshot", () => {
+  const series = model.estimateVsMeasured(snapshot);
+  assert.deepEqual(series.map((row) => row.tag), snapshot.models.map((item) => item.tag));
+  const small = series.find((row) => row.tag === "qwen3.5:4b");
+  assert.equal(small.measured, null);
+  assert.equal(small.estimated.tps, 38.5);
+  const qwen = series.find((row) => row.tag === "qwen3:8b");
+  assert.equal(qwen.estimated.tps, 19.2);
+  assert.equal(qwen.estimated.requiredGb, 5.2);
+  assert.ok(Math.abs(qwen.measured.tgMean - 19.32) < 0.01);
+  assert.deepEqual([qwen.measured.tgMin, qwen.measured.tgMax], [17.78, 20.25]);
+  assert.equal(qwen.measured.peakMemoryMax, 14.34);
+  assert.equal(qwen.measured.peakSwapMax, 3.2);
+  assert.equal(qwen.measured.peakRssMax, 4.94);
+  assert.equal(qwen.measured.score, 53);
+  assert.equal(qwen.measured.runs, 3);
+  assert.deepEqual(qwen.measured.dates, ["2026-09-07"]);
+  assert.equal(series.find((row) => row.tag === "gemma3:1b").measured.score, 81);
+});
+
+// ----- TypeScript highlighting
+
+test("typescript tokenizer classifies keywords, strings, templates, comments, numbers and names", () => {
+  const code = 'export function estimate(model: Model, quant = "Q4_K_M"): number {\n  // bounded\n  const x = `a ${1}`; /* b */ return 60_000 + 0.65;\n}';
+  const lines = model.highlightTypeScript(code);
+  assert.equal(lines.length, 4);
+  const flat = (line) => line.map((token) => `${token.type}:${token.text}`);
+  assert.ok(flat(lines[0]).includes("keyword:export"));
+  assert.ok(flat(lines[0]).includes("keyword:function"));
+  assert.ok(flat(lines[0]).includes("def:estimate"));
+  assert.ok(flat(lines[0]).includes('string:"Q4_K_M"'));
+  assert.ok(flat(lines[0]).includes("builtin:number"));
+  assert.ok(flat(lines[1]).includes("comment:// bounded"));
+  assert.ok(flat(lines[2]).includes("keyword:const"));
+  assert.ok(flat(lines[2]).includes("string:`a ${1}`"));
+  assert.ok(flat(lines[2]).includes("comment:/* b */"));
+  assert.ok(flat(lines[2]).includes("keyword:return"));
+  assert.ok(flat(lines[2]).includes("number:60_000"));
+  assert.ok(flat(lines[2]).includes("number:0.65"));
+  const joined = lines.map((line) => line.map((token) => token.text).join("")).join("\n");
+  assert.equal(joined, code, "tokens always round-trip to the source");
+  const block = model.highlightTypeScript("a /* x\n y */ b\n`t\nu` c");
+  assert.equal(block[1][0].type, "comment");
+  assert.ok(block[1].some((token) => token.type === "plain" && token.text.includes("b")));
+  assert.equal(block[3][0].type, "string");
+  const snippetTs = ["const params = model.paramsBillions ?? 8;", "if (ratio <= 0.35) grade = \"S\";", "else if (x) { await y; }", "return new Map<string, number>();"];
+  for (const line of snippetTs) {
+    const joinedLine = model.highlightTypeScript(line)[0].map((token) => token.text).join("");
+    assert.equal(joinedLine, line);
+  }
+  assert.ok(model.highlightTypeScript("else if (x) { await y; }")[0].some((token) => token.type === "keyword" && token.text === "await"));
+  assert.ok(model.highlightTypeScript("return new Map();")[0].some((token) => token.type === "keyword" && token.text === "new"));
+});
+
+test("highlightCode dispatches on the snippet language and keeps Python unchanged", () => {
+  const py = "def f(x):  # c\n    return None";
+  assert.deepEqual(model.highlightCode(py, "python"), model.highlightPython(py));
+  assert.deepEqual(model.highlightCode(py), model.highlightPython(py));
+  const ts = "const a = 1; // c";
+  assert.deepEqual(model.highlightCode(ts, "typescript"), model.highlightTypeScript(ts));
+  assert.notDeepEqual(model.highlightCode(ts, "typescript"), model.highlightPython(ts));
+});
+
+// ----- scene specs
+
+test("spec state eases toward the next spec and can jump when motion is reduced", () => {
+  const box = (w) => ({ id: "b", kind: "block", x: 0, y: 0, z: 0, w, h: 1, d: 1, color: "#fff", opacity: 1, wire: false, label: "" });
+  const state = model.createSpecState();
+  model.applySpec(state, { camera: { yaw: 0, pitch: 0.3, span: 10, center: [0, 0, 0] }, boxes: [box(16)], streams: [] }, { instant: true });
+  assert.equal(model.stepSpec(state, 0.016).boxes[0].w, 16);
+  model.applySpec(state, { camera: { yaw: 0, pitch: 0.3, span: 10, center: [0, 0, 0] }, boxes: [box(5.2)], streams: [] });
+  let previous = 16;
+  let view = null;
+  for (let index = 0; index < 20; index += 1) {
+    view = model.stepSpec(state, 0.05);
+    assert.ok(view.boxes[0].w < previous && view.boxes[0].w >= 5.2);
+    previous = view.boxes[0].w;
+  }
+  assert.equal(view.animating, true);
+  for (let index = 0; index < 400; index += 1) view = model.stepSpec(state, 0.05);
+  assert.equal(view.boxes[0].w, 5.2);
+  assert.equal(view.animating, false);
+  model.applySpec(state, { camera: { yaw: 0, pitch: 0.3, span: 10, center: [0, 0, 0] }, boxes: [], streams: [] });
+  for (let index = 0; index < 400; index += 1) view = model.stepSpec(state, 0.05);
+  assert.deepEqual(view.boxes, [], "a box that left the spec fades out and is removed");
+  model.applySpec(state, { camera: { yaw: 0, pitch: 0.3, span: 10, center: [0, 0, 0] }, boxes: [box(3)], streams: [] }, { instant: true });
+  assert.equal(model.stepSpec(state, 0).boxes[0].w, 3);
+});
+
+test("shadeColor darkens and lightens hex colors and ignores anything else", () => {
+  assert.equal(model.shadeColor("#808080", 0), "#808080");
+  assert.equal(model.shadeColor("#808080", -1), "#000000");
+  assert.equal(model.shadeColor("#808080", 1), "#ffffff");
+  assert.equal(model.shadeColor("#ff0000", -0.5), "#800000");
+  assert.equal(model.shadeColor("red", 0.5), "red");
+});
+
+test("every scene spec carries a legend for the SVG and 3D views", () => {
+  const specs = model.buildSceneSpecs(snapshot);
+  for (const [kind, list] of Object.entries(specs)) {
+    for (const [step, spec] of list.entries()) {
+      assert.ok(Array.isArray(spec.legend) && spec.legend.length >= 2, `${kind}:${step}`);
+      for (const item of spec.legend) assert.ok(/^#[0-9a-f]{6}$/i.test(item.color) && item.label.length > 2);
+    }
+  }
+});
+
+test("camera distance grows with the span and shrinks on wider viewports", () => {
+  assert.ok(model.cameraDistance(20, 1.5, 42) > model.cameraDistance(10, 1.5, 42));
+  assert.ok(model.cameraDistance(20, 0.6, 42) > model.cameraDistance(20, 1.8, 42));
+  assert.ok(Number.isFinite(model.cameraDistance(20, 0, 42)));
+});
+
+test("scene specs encode real sizes, the morph, the ratio overlay and the swap overflow", () => {
+  const specs = model.buildSceneSpecs(snapshot);
+  assert.deepEqual(Object.keys(specs), ["memory", "stream", "compare"]);
+  assert.equal(specs.memory.length, 5);
+  assert.equal(specs.stream.length, 3);
+  assert.equal(specs.compare.length, 2);
+  for (const [kind, list] of Object.entries(specs)) {
+    for (const [step, spec] of list.entries()) {
+      const ids = spec.boxes.map((item) => item.id);
+      assert.equal(new Set(ids).size, ids.length, `${kind}:${step} has unique ids`);
+      assert.ok(spec.camera.span > 0 && spec.camera.center.length === 3);
+      assert.ok(typeof spec.caption === "string" && spec.caption.length > 5, `${kind}:${step} caption`);
+      for (const item of spec.boxes) for (const key of ["x", "y", "z", "w", "h", "d", "opacity"]) assert.ok(Number.isFinite(item[key]), `${kind}:${step}:${item.id}.${key}`);
+    }
+  }
+  const inventory = specs.memory[0];
+  const volume = inventory.boxes.find((item) => item.id === "volume");
+  assert.equal(volume.w, 16);
+  for (const entry of snapshot.models) assert.equal(inventory.boxes.find((item) => item.id === `block:${entry.tag}`).w, entry.size_bytes / 1e9);
+  assert.deepEqual([1, 2, 3].map((step) => specs.memory[step].boxes.find((item) => item.id === "block:qwen3:8b").w), [16, 8.8, 5.2]);
+  assert.ok(specs.memory[1].boxes.find((item) => item.id === "block:gemma3:1b").opacity < 0.3, "others are dimmed during the morph");
+  const overlay = specs.memory[4].boxes.filter((item) => item.id.startsWith("est:"));
+  assert.deepEqual(overlay.map((item) => item.w), snapshot.models.map((item) => item.estimate.required_gb));
+  assert.ok(overlay.every((item) => item.wire));
+  const lanes = specs.stream[2].streams;
+  assert.equal(lanes.length, 2);
+  const rates = model.streamRates(snapshot);
+  const laneRate = (tag) => lanes.find((item) => item.id === `tg:${tag}`).rate;
+  assert.equal(laneRate("qwen3:8b"), model.particleRate(rates.find((item) => item.tag === "qwen3:8b").tg));
+  assert.ok(laneRate("gemma3:1b") > laneRate("qwen3:8b"));
+  assert.equal(specs.stream[1].streams.length, 1);
+  assert.ok(specs.stream[0].streams[0].burst, "prompt processing is drawn as a burst");
+  const memoryRows = specs.compare[1].boxes;
+  const swap = memoryRows.find((item) => item.id === "swap:qwen3:8b");
+  assert.ok(swap && swap.x - swap.w / 2 >= 8 - 1e-9, "swap is drawn outside the 16 GB volume");
+  assert.equal(swap.w, 3.2);
+  assert.equal(memoryRows.find((item) => item.id === "sys:qwen3:8b").w, 14.34);
+  assert.equal(memoryRows.find((item) => item.id === "swap:qwen3.5:4b"), undefined);
+  assert.ok(memoryRows.find((item) => item.id === "none:qwen3.5:4b").label.includes("sin medición"));
+  const bars = specs.compare[0].boxes;
+  const gap = bars.find((item) => item.id === "meas:qwen3.5:4b");
+  assert.ok(gap.wire && /sin medición/.test(gap.label));
+  assert.ok(bars.find((item) => item.id === "meas:gemma3:1b").h > bars.find((item) => item.id === "meas:qwen3:8b").h * 4);
+});
+
+test("the fixture graph used by the Agent Lab chapter agrees with the recorded counts", () => {
+  const graph = model.FIXTURE_GRAPH;
+  assert.equal(graph.nodes.length, snapshot.agent_lab.graph.node_count);
+  assert.equal(graph.edges.length, snapshot.agent_lab.graph.edge_count);
+  for (const kind of ["calls", "definitions"]) {
+    assert.equal(graph.edges.filter((edge) => edge.type === kind).length, snapshot.agent_lab.graph.edge_kinds[kind]);
+  }
+  const callers = graph.edges.filter((edge) => edge.type === "calls" && edge.target === "validate_user").map((edge) => edge.source).sort();
+  assert.deepEqual(callers, snapshot.agent_lab.graph.calls_into_validate_user.map((item) => item.from).sort());
+  const ids = new Set(graph.nodes.map((node) => node.id));
+  for (const edge of graph.edges) assert.ok(ids.has(edge.source) && ids.has(edge.target));
+  for (const node of graph.nodes) assert.ok(Number.isFinite(node.x) && Number.isFinite(node.y));
+});
+
+// ----- transcripts for the pudu-ai chapters
+
+const leaves = (node) => (node && typeof node === "object" ? Object.values(node).flatMap(leaves) : [String(node)]);
+const allText = (transcript) => [
+  transcript.title, transcript.concept.title, transcript.concept.text,
+  ...transcript.beats.flatMap((item) => [item.note, item.command || "", ...item.lines.map((line) => line.text),
+    ...(item.visual ? [leaves(item.visual).join(" ")] : [])]),
+].join("\n");
+// A displayed number is backed when it is a rounding (at its own precision) of a value in the data.
+const spanish = (token) => {
+  const clean = token.replace(/[.,]+$/, "");
+  if (clean.includes(",")) return { value: Number(clean.replace(/\./g, "").replace(",", ".")), decimals: clean.split(",")[1].length };
+  if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(clean)) return { value: Number(clean.replace(/\./g, "")), decimals: 0 };
+  const dot = clean.split(".")[1];
+  return { value: Number(clean), decimals: dot ? dot.length : 0 };
+};
+const tokensOf = (text) => (text.match(/(?<![\w.,-])\d[\d.,]*/g) || []).map(spanish).filter((item) => Number.isFinite(item.value));
+const numbersIn = (value) => {
+  const found = [];
+  const walk = (node) => {
+    if (typeof node === "number") found.push(node);
+    else if (typeof node === "string") for (const match of node.match(/\d+(?:\.\d+)?/g) || []) found.push(Number(match));
+    else if (node && typeof node === "object") Object.values(node).forEach(walk);
+  };
+  walk(value);
+  return found;
+};
+const dataValues = [
+  ...numbersIn(snapshot), ...numbersIn(profile), ...numbersIn(report), ...numbersIn(WORKER_FLOW.cards), ...numbersIn(WORKER_FLOW.nodes),
+  0, 1, 2, 3,
+];
+const totalBytes = snapshot.models.reduce((sum, item) => sum + item.size_bytes, 0) / 1e9;
+const derivedValues = [
+  ...snapshot.models.map((item) => item.size_bytes / 1e9), totalBytes, 16 - totalBytes,
+  8 * 2.0, 8 * 1.1, 8 * 0.65, 8, 16 / 16, 8.8 / 16, 5.2 / 16, ...snapshot.models.map((item) => item.estimate.required_gb / 16),
+  19.32, 101.32, 225.71, 2052.73, 52.857, 80.714, 12.8, 2.8,
+  55 * 35, 55 * 25, 40 * 10, 55 * 35 + 55 * 25 + 40 * 10, 100 * 35, 70 * 25, 100 * 35 + 70 * 25 + 40 * 10, 35 + 25 + 10,
+  ...snapshot.benchmarks.map((run) => run.peak_memory_gb / 16 * 100),
+];
+const allowedValues = [...dataValues, ...derivedValues];
+const isBacked = ({ value, decimals }) => allowedValues.some((known) => Math.abs(known - value) <= 0.5 * 10 ** -decimals + 1e-9);
+
+test("the pudu-ai transcripts cover the new chapters and are labeled as recorded", () => {
+  const transcripts = model.buildPuduTranscripts(snapshot, profile);
+  assert.deepEqual(Object.keys(transcripts), PUDU_IDS);
+  for (const id of PUDU_IDS) {
+    const transcript = transcripts[id];
+    assert.equal(transcript.id, id);
+    assert.equal(transcript.disclaimer, model.DISCLAIMER);
+    assert.ok(transcript.beats.length >= 3, id);
+    assert.ok(transcript.concept.title && transcript.concept.text.length > 30, id);
+    for (const snippet of transcript.snippets) assert.ok(SNIPPET_IDS.includes(snippet), `${id}:${snippet}`);
+    for (const item of transcript.beats) {
+      assert.ok(typeof item.note === "string" && item.note.length > 10, id);
+      assert.ok(Array.isArray(item.find) && Array.isArray(item.lines));
+      assert.ok(["terminal", "scene"].includes(item.view), `${id} view`);
+      if (item.snippet) assert.ok(transcript.snippets.includes(item.snippet), `${id}:${item.snippet}`);
+      for (const line of item.lines) assert.ok(["out", "ok", "warn", "dim"].includes(line.kind), `${id} line kind`);
+      if (item.view === "scene") {
+        assert.ok(item.scene && model.buildSceneSpecs(snapshot)[item.scene.kind]?.[item.scene.step], `${id} scene reference`);
+        assert.equal(item.command, null, "scene beats never fake a terminal");
+      }
+    }
+  }
+  assert.equal(transcripts.maquina.beats.filter((item) => item.view === "scene").length, 5);
+  assert.deepEqual(transcripts.maquina.beats.filter((item) => item.scene).map((item) => item.scene.kind), Array(5).fill("memory"));
+  assert.ok(transcripts.medir.beats.some((item) => item.scene?.kind === "stream"));
+  assert.ok(transcripts.contraste.beats.some((item) => item.scene?.kind === "compare"));
+});
+
+test("every number in the pudu-ai transcripts is backed by the snapshot, the profile or a derived value", () => {
+  const transcripts = model.buildPuduTranscripts(snapshot, profile);
+  for (const id of PUDU_IDS) {
+    for (const item of tokensOf(allText(transcripts[id]))) {
+      assert.ok(isBacked(item), `${id}: number ${item.value} is not backed by the data`);
+    }
+  }
+});
+
+test("the transcripts keep estimates and measurements apart, with dates and honest gaps", () => {
+  const transcripts = model.buildPuduTranscripts(snapshot, profile);
+  const text = Object.fromEntries(PUDU_IDS.map((id) => [id, allText(transcripts[id])]));
+  assert.match(text.estimar, /source: estimated/);
+  assert.match(text.estimar, /estimado/);
+  assert.match(text.medir, /medido el 2026-09-07/);
+  assert.ok(text.medir.includes("llama-bench"));
+  assert.match(text.contraste, /solo estimado \(sin medición\)/);
+  assert.ok(text.contraste.includes("qwen3.5:4b"));
+  assert.match(text.elegir, /H-CODE-REVIEW/);
+  assert.match(text.elegir, /H-CODE-TESTS/);
+  assert.match(text.elegir, /estimado/);
+  for (const name of snapshot.agents_detected) assert.ok(text.lanzamiento.includes(name), name);
+  assert.match(text.lanzamiento, /no se ejecuta/);
+  assert.match(text.agentlab, /no disponible en este equipo/);
+  assert.ok(text.agentlab.includes(model.formatInt(profile.totals.source_files)), "the bridge names the Transformers file count");
+  assert.ok(text.agentlab.includes("ESTIMATED"));
+  assert.ok(text.agentlab.includes("auth.py:7") && text.agentlab.includes("auth.py:12"));
+  assert.ok(text.maquina.includes("Apple M4") && text.maquina.includes("Metal"));
+  for (const tag of snapshot.models.map((item) => item.tag)) assert.ok(text.maquina.includes(tag), tag);
+  assert.ok(text.variacion.includes("17,78") && text.variacion.includes("20,25"));
+  assert.match(text.puntaje, /53/);
+  assert.match(text.puntaje, /81/);
+  assert.ok(text.trabajador.includes("127.0.0.1"));
+  for (const card of WORKER_FLOW.cards) for (const item of card.items.slice(0, 1)) assert.ok(item.length > 0);
+  assert.ok(text.trabajador.includes(WORKER_FLOW.nodes.find((node) => node.id === "context").sublabel.split(" · ")[0].replace("arch.", "archivos")),
+    "the worker context limit comes from the documented flow");
+});
+
+test("the pudu-ai copy uses usted and never voseo or tú", () => {
+  const transcripts = model.buildPuduTranscripts(snapshot, profile);
+  const joined = PUDU_IDS.map((id) => allText(transcripts[id])).join("\n").toLowerCase();
+  for (const word of ["pulsá", "validá", "mirá", "tenés", "podés", "elegí", "avanzá", "hacé", "seleccioná", "fijate", "tienes", "puedes", "mira "]) {
+    assert.ok(!joined.includes(word), word);
+  }
+});
+
+test("the pudu-ai beats feed the navigation reducer and the talk plan stays consistent", () => {
+  const transcripts = { ...model.buildTranscripts(report, profile), ...model.buildPuduTranscripts(snapshot, profile) };
+  const counts = model.CHAPTERS.map((chapter) => transcripts[chapter.id]?.beats.length ?? 1);
+  const visible = model.visibleChapterIndices("60");
+  let state = { chapter: 0, beat: 0 };
+  let steps = 0;
+  while (steps < 500) {
+    const next = model.navigateIn(state, { type: "next" }, counts, visible);
+    if (next.chapter === state.chapter && next.beat === state.beat) break;
+    state = next;
+    steps += 1;
+  }
+  assert.equal(state.chapter, model.CHAPTERS.length - 1);
+  assert.equal(steps, counts.reduce((sum, value) => sum + value, 0) - 1);
+});
+
+test("the worker flow chapter data is taken from the documented diagram", () => {
+  const flow = model.WORKER_FLOW;
+  assert.deepEqual(flow.nodes.map((node) => node.id), WORKER_FLOW.nodes.map((node) => node.id));
+  assert.deepEqual(flow.edges.map((edge) => [edge.from, edge.to]), WORKER_FLOW.edges.map((edge) => [edge.from, edge.to]));
+  for (const node of flow.nodes) {
+    const source = WORKER_FLOW.nodes.find((item) => item.id === node.id);
+    assert.equal(node.sublabel, source.sublabel);
+    assert.equal(node.tag, source.tag);
+  }
+  assert.deepEqual(flow.lanes, WORKER_FLOW.lanes.map((lane) => lane.id));
+});
+
+test("the oblique projection recedes up and to the right with depth", () => {
+  const near = model.projectOblique([2, 1, 0]);
+  const far = model.projectOblique([2, 1, 4]);
+  assert.deepEqual(near, { x: 2, y: -1 });
+  assert.ok(far.x > near.x && far.y < near.y);
+  assert.deepEqual(model.projectOblique([2, 1, 4]), far);
 });

@@ -5,19 +5,84 @@ import { presentStage } from "./run-state.mjs";
 
 export const DISCLAIMER = "Reproducción de una corrida registrada — no se ejecuta en vivo";
 
+// `minutes` is the approximate time budget as [30-minute talk, 60-minute talk]. Optional chapters
+// have no budget in the short talk and are hidden there.
 export const CHAPTERS = [
-  { id: "portada", domId: "inicio", title: "Portada", short: "Portada", anchors: ["titulo"] },
-  { id: "repositorio", domId: "repositorio", title: "El repositorio", short: "Repositorio", anchors: ["repository-title"] },
-  { id: "impacto", domId: "impacto", title: "La pregunta de cambio", short: "Pregunta", anchors: ["impact-title"] },
-  { id: "metodo", domId: "metodo", title: "Método", short: "Método", anchors: ["method-title"] },
-  { id: "identidad", domId: "identidad", title: "Identidad del fixture", short: "Identidad", anchors: [] },
-  { id: "ast", domId: "recoleccion", title: "Recolección acotada con AST", short: "AST", anchors: [] },
-  { id: "ubicaciones", domId: "ubicaciones", title: "Ubicaciones candidatas", short: "Ubicaciones", anchors: [] },
-  { id: "medicion", domId: "medicion", title: "Medición del contexto", short: "Medición", anchors: [] },
-  { id: "estados", domId: "estados", title: "Estados y límites", short: "Límites", anchors: ["evidencia", "evidence-title"] },
-  { id: "demostracion", domId: "demostracion", title: "Modelo local en vivo", short: "Modelo local", anchors: ["demo-title"] },
-  { id: "cierre", domId: "artifacts", title: "Cierre y material", short: "Cierre", anchors: ["artifact-title"] },
+  { id: "portada", domId: "inicio", title: "Portada", short: "Portada", anchors: ["titulo"], minutes: [1, 1] },
+  { id: "maquina", domId: "maquina", title: "IA local en su máquina", short: "Su máquina", anchors: ["machine-title"], minutes: [3, 4] },
+  { id: "estimar", domId: "estimar", title: "Estimar antes de medir", short: "Estimar", anchors: ["estimate-title"], minutes: [2, 3] },
+  { id: "medir", domId: "medir", title: "Medir de verdad", short: "Medir", anchors: ["measure-title"], minutes: [3, 5] },
+  { id: "variacion", domId: "variacion", title: "Variación entre corridas y presets", short: "Variación", anchors: ["variation-title"], minutes: [0, 3], optional: true },
+  { id: "contraste", domId: "contraste", title: "Estimado frente a medido", short: "Estimado/medido", anchors: ["contrast-title"], minutes: [3, 4] },
+  { id: "puntaje", domId: "puntaje", title: "Cómo se calcula el puntaje", short: "Puntaje", anchors: ["score-title"], minutes: [0, 3], optional: true },
+  { id: "elegir", domId: "elegir", title: "Elegir un modelo para una tarea", short: "Elegir", anchors: ["choose-title"], minutes: [2, 3] },
+  { id: "lanzamiento", domId: "lanzamiento", title: "Agentes y lanzamiento", short: "Agentes", anchors: ["launch-title"], minutes: [0, 2], optional: true },
+  { id: "agentlab", domId: "agentlab", title: "De modelos a repositorios", short: "Agent Lab", anchors: ["agentlab-title"], minutes: [3, 4] },
+  { id: "trabajador", domId: "trabajador", title: "Trabajador local de tareas", short: "Trabajador", anchors: ["worker-title"], minutes: [0, 3], optional: true },
+  { id: "repositorio", domId: "repositorio", title: "El repositorio", short: "Repositorio", anchors: ["repository-title"], minutes: [3, 4] },
+  { id: "impacto", domId: "impacto", title: "La pregunta de cambio", short: "Pregunta", anchors: ["impact-title"], minutes: [1, 2] },
+  { id: "metodo", domId: "metodo", title: "Método", short: "Método", anchors: ["method-title"], minutes: [1, 1] },
+  { id: "identidad", domId: "identidad", title: "Identidad del fixture", short: "Identidad", anchors: [], minutes: [1, 2] },
+  { id: "ast", domId: "recoleccion", title: "Recolección acotada con AST", short: "AST", anchors: [], minutes: [1, 2] },
+  { id: "ubicaciones", domId: "ubicaciones", title: "Ubicaciones candidatas", short: "Ubicaciones", anchors: [], minutes: [1, 2] },
+  { id: "medicion", domId: "medicion", title: "Medición del contexto", short: "Medición", anchors: [], minutes: [1, 2] },
+  { id: "estados", domId: "estados", title: "Estados y límites", short: "Límites", anchors: ["evidencia", "evidence-title"], minutes: [1, 2] },
+  { id: "demostracion", domId: "demostracion", title: "Modelo local en vivo", short: "Modelo local", anchors: ["demo-title"], minutes: [2, 6] },
+  { id: "cierre", domId: "artifacts", title: "Cierre y material", short: "Cierre", anchors: ["artifact-title"], minutes: [1, 2] },
 ];
+
+// ---------------------------------------------------------------- talk length
+
+export const TALK_MODES = ["30", "60"];
+export const DEFAULT_TALK_MODE = "30";
+
+export function normalizeTalkMode(value) {
+  return TALK_MODES.includes(String(value)) ? String(value) : DEFAULT_TALK_MODE;
+}
+
+export function visibleChapterIndices(mode, chapters = CHAPTERS) {
+  const short = normalizeTalkMode(mode) === "30";
+  const result = [];
+  chapters.forEach((chapter, index) => {
+    if (!(short && chapter.optional)) result.push(index);
+  });
+  return result;
+}
+
+export function talkPlan(mode, chapters = CHAPTERS) {
+  const key = normalizeTalkMode(mode);
+  const slot = key === "30" ? 0 : 1;
+  let cumulative = 0;
+  const items = visibleChapterIndices(key, chapters).map((index, position) => {
+    const chapter = chapters[index];
+    const minutes = chapter.minutes[slot];
+    cumulative += minutes;
+    return { index, id: chapter.id, title: chapter.title, optional: Boolean(chapter.optional), minutes, number: position + 1, cumulative };
+  });
+  return { mode: key, items, total: cumulative };
+}
+
+// A hidden chapter resolves to the next visible one (or to the last visible one at the end).
+export function chapterPosition(chapterIndex, visible) {
+  const exact = visible.indexOf(chapterIndex);
+  if (exact >= 0) return exact;
+  const next = visible.findIndex((index) => index > chapterIndex);
+  return next >= 0 ? next : visible.length - 1;
+}
+
+export function navigateIn(state, action, beatCounts, visible) {
+  const counts = visible.map((index) => beatCounts[index]);
+  const position = chapterPosition(state.chapter, visible);
+  const snapped = visible.indexOf(state.chapter) >= 0 ? state.beat : 0;
+  let mapped = action;
+  if (action?.type === "goto" && Number.isFinite(action.chapter)) {
+    mapped = { ...action, chapter: chapterPosition(Math.trunc(action.chapter), visible) };
+  } else if (action?.type === "nth") {
+    mapped = { type: "goto", chapter: Number(action.position), beat: 0 };
+  }
+  const next = navigate({ chapter: position, beat: snapped }, mapped, counts);
+  return { chapter: visible[next.chapter], beat: next.beat };
+}
 
 // ---------------------------------------------------------------- number formatting (es)
 
@@ -662,4 +727,1206 @@ export function buildTranscripts(report, profile) {
 
   for (const item of [identidad, ast, ubicaciones, medicion, estados]) item.disclaimer = DISCLAIMER;
   return { identidad, ast, ubicaciones, medicion, estados };
+}
+
+// ================================================================ PJ-007: local models with pudu-ai
+
+// ---------------------------------------------------------------- number helpers
+
+// Spanish number with at most `maxDigits` decimals and no trailing zeros (19,2 / 100 / 0,815).
+export function formatNum(value, maxDigits = 2) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return "—";
+  const [whole, fraction = ""] = Math.abs(number).toFixed(maxDigits).split(".");
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  const decimals = fraction.replace(/0+$/, "");
+  return `${number < 0 ? "-" : ""}${grouped}${decimals ? `,${decimals}` : ""}`;
+}
+
+const round2 = (value) => Math.round(value * 100) / 100;
+const mean = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
+const gbText = (value) => `${formatNum(value, 3)} GB`;
+
+// ---------------------------------------------------------------- TypeScript highlighting
+
+const TS_KEYWORDS = new Set(("const let var function return export import from type interface async await new if else for while of in as " +
+  "extends implements class throw try catch finally default switch case break continue typeof instanceof void enum readonly " +
+  "static public private protected this satisfies keyof").split(" "));
+const TS_CONSTANTS = new Set(["true", "false", "null", "undefined", "NaN", "Infinity"]);
+const TS_BUILTINS = new Set(("Record Promise Array Map Set Number String Boolean Math Date Error JSON Object number string boolean " +
+  "unknown never any").split(" "));
+
+export function highlightTypeScript(code) {
+  const result = [];
+  let inBlock = false;
+  let inTemplate = false;
+  let expectName = false;
+  for (const line of String(code ?? "").split("\n")) {
+    const tokens = [];
+    let index = 0;
+    if (inBlock) {
+      const end = line.indexOf("*/");
+      if (end < 0) { pushToken(tokens, "comment", line); result.push(tokens); continue; }
+      pushToken(tokens, "comment", line.slice(0, end + 2));
+      index = end + 2;
+      inBlock = false;
+    } else if (inTemplate) {
+      const end = templateEnd(line, 0);
+      if (end < 0) { pushToken(tokens, "string", line); result.push(tokens); continue; }
+      pushToken(tokens, "string", line.slice(0, end + 1));
+      index = end + 1;
+      inTemplate = false;
+    }
+    while (index < line.length) {
+      const char = line[index];
+      const rest = line.slice(index);
+      if (rest.startsWith("//")) { pushToken(tokens, "comment", rest); break; }
+      if (rest.startsWith("/*")) {
+        const end = line.indexOf("*/", index + 2);
+        if (end < 0) { pushToken(tokens, "comment", rest); inBlock = true; index = line.length; }
+        else { pushToken(tokens, "comment", line.slice(index, end + 2)); index = end + 2; }
+        continue;
+      }
+      if (char === '"' || char === "'") {
+        let cursor = index + 1;
+        while (cursor < line.length && line[cursor] !== char) cursor += line[cursor] === "\\" ? 2 : 1;
+        const stop = Math.min(cursor + 1, line.length);
+        pushToken(tokens, "string", line.slice(index, stop));
+        index = stop;
+        continue;
+      }
+      if (char === "`") {
+        const end = templateEnd(line, index + 1);
+        if (end < 0) { pushToken(tokens, "string", rest); inTemplate = true; index = line.length; }
+        else { pushToken(tokens, "string", line.slice(index, end + 1)); index = end + 1; }
+        continue;
+      }
+      const number = /^(?:0[xX][0-9a-fA-F_]+|\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?)/.exec(rest);
+      if (number && !/[A-Za-z_$]/.test(line[index - 1] || "")) {
+        pushToken(tokens, "number", number[0]);
+        index += number[0].length;
+        continue;
+      }
+      const word = /^[A-Za-z_$][A-Za-z0-9_$]*/.exec(rest);
+      if (word) {
+        const text = word[0];
+        let type = "plain";
+        if (expectName) type = "def";
+        else if (TS_KEYWORDS.has(text)) type = "keyword";
+        else if (TS_CONSTANTS.has(text)) type = "const";
+        else if (TS_BUILTINS.has(text)) type = "builtin";
+        expectName = !expectName && (text === "function" || text === "class" || text === "interface");
+        pushToken(tokens, type, text);
+        index += text.length;
+        continue;
+      }
+      if (!/\s/.test(char)) expectName = false;
+      pushToken(tokens, "plain", char);
+      index += 1;
+    }
+    result.push(tokens);
+  }
+  return result;
+}
+
+function templateEnd(line, from) {
+  let cursor = from;
+  while (cursor < line.length) {
+    if (line[cursor] === "\\") cursor += 2;
+    else if (line[cursor] === "`") return cursor;
+    else cursor += 1;
+  }
+  return -1;
+}
+
+export function highlightCode(code, language = "python") {
+  return language === "typescript" ? highlightTypeScript(code) : highlightPython(code);
+}
+
+// ---------------------------------------------------------------- estimates, memory and grades
+
+export function gradeFromRatio(ratio, bands) {
+  for (const band of bands) {
+    if (band.max_ratio !== undefined && ratio <= band.max_ratio) return band.grade;
+  }
+  return bands.find((band) => band.max_ratio === undefined)?.grade ?? "F";
+}
+
+export function gradeFromThresholds(value, thresholds) {
+  const ordered = Object.entries(thresholds).sort((a, b) => b[1] - a[1]);
+  for (const [grade, limit] of ordered) {
+    if (value >= limit) return grade;
+  }
+  return ordered[ordered.length - 1][0];
+}
+
+export function memoryVolume(snapshot) {
+  const totalGb = snapshot.machine.memoryGb;
+  let cursor = 0;
+  const blocks = snapshot.models.map((entry) => {
+    const gb = entry.size_bytes / 1e9;
+    const block = { tag: entry.tag, gb, params: entry.catalog_params_billions, quantization: entry.quantization, x0: cursor, x1: cursor + gb };
+    cursor += gb;
+    return block;
+  });
+  return { totalGb, blocks, usedGb: cursor, freeGb: totalGb - cursor };
+}
+
+export function quantMorph(snapshot, tag, quants = ["F16", "Q8_0", "Q4_K_M"]) {
+  const entry = snapshot.models.find((item) => item.tag === tag);
+  if (!entry) return [];
+  const { quantization_gb_per_billion: factors, grade_bands: bands } = snapshot.formulas.fit;
+  const total = snapshot.machine.memoryGb;
+  return quants.map((quant) => {
+    const gb = round2(entry.catalog_params_billions * factors[quant]);
+    const ratio = Math.round((gb / total) * 10000) / 10000;
+    return { quant, factor: factors[quant], gb, ratio, grade: gradeFromRatio(ratio, bands) };
+  });
+}
+
+export function scoreBreakdown(snapshot, run) {
+  const { dimensions, grade_points: points } = snapshot.formulas.score;
+  const rows = dimensions.map((item) => {
+    const grade = run.grades?.[item.dimension];
+    const measured = grade !== undefined;
+    return {
+      dimension: item.dimension,
+      weight: item.weight,
+      measured,
+      grade: measured ? grade : null,
+      points: measured ? points[grade] : null,
+      contribution: measured ? points[grade] * item.weight : 0,
+    };
+  });
+  const measuredWeight = rows.filter((row) => row.measured).reduce((sum, row) => sum + row.weight, 0);
+  const weightedSum = rows.reduce((sum, row) => sum + row.contribution, 0);
+  return { rows, measuredWeight, weightedSum, total: measuredWeight ? Math.round(weightedSum / measuredWeight) : null };
+}
+
+// ---------------------------------------------------------------- measured series
+
+function runsOf(snapshot, tag) {
+  return snapshot.benchmarks.filter((run) => run.model === tag);
+}
+
+export function estimateVsMeasured(snapshot) {
+  return snapshot.models.map((entry) => {
+    const runs = runsOf(snapshot, entry.tag);
+    const measured = entry.measured && runs.length ? {
+      tgMean: round2(mean(runs.map((run) => run.tg_tps))),
+      tgMin: Math.min(...runs.map((run) => run.tg_tps)),
+      tgMax: Math.max(...runs.map((run) => run.tg_tps)),
+      ppMean: round2(mean(runs.map((run) => run.pp_tps))),
+      peakMemoryMax: entry.measured.peak_memory_gb.max,
+      peakRssMax: entry.measured.peak_rss_gb.max,
+      peakSwapMax: entry.measured.peak_swap_gb.max,
+      score: entry.measured.latest.score,
+      grades: entry.measured.latest.grades,
+      runs: runs.length,
+      dates: entry.measured.measured_on,
+    } : null;
+    return {
+      tag: entry.tag,
+      estimated: { tps: entry.estimate.est_tokens_per_second, requiredGb: entry.estimate.required_gb, grade: entry.estimate.grade },
+      measured,
+    };
+  });
+}
+
+// ---------------------------------------------------------------- particle streams
+
+export function particleRate(tps, scale = 0.5) {
+  return tps > 0 ? round2(tps * scale) : 0;
+}
+
+export function streamRates(snapshot) {
+  return estimateVsMeasured(snapshot)
+    .filter((row) => row.measured)
+    .map((row) => ({ tag: row.tag, tg: row.measured.tgMean, pp: row.measured.ppMean, rate: particleRate(row.measured.tgMean) }));
+}
+
+const fract = (value) => value - Math.floor(value);
+
+export function streamParticles(stream, time, max = 240) {
+  const rate = Number(stream.rate);
+  if (!(rate > 0)) return [];
+  const travel = stream.travel ?? 1.8;
+  const spread = stream.spread ?? 0.4;
+  const seed = hashSeed(String(stream.id)) % 997;
+  const place = (t, i) => {
+    const jy = (fract(Math.sin((i + 1) * 12.9898 + seed) * 43758.5453) - 0.5) * 2 * spread;
+    const jz = (fract(Math.sin((i + 1) * 78.233 + seed) * 12543.1357) - 0.5) * 2 * spread;
+    return {
+      t,
+      position: [stream.from[0] + (stream.to[0] - stream.from[0]) * t, stream.from[1] + (stream.to[1] - stream.from[1]) * t + jy,
+        stream.from[2] + (stream.to[2] - stream.from[2]) * t + jz],
+    };
+  };
+  const particles = [];
+  if (stream.burst) {
+    const { on, period } = stream.burst;
+    const count = Math.min(max, Math.max(1, Math.round(rate * on)));
+    const local = time - Math.floor(time / period) * period;
+    for (let i = 0; i < count; i += 1) {
+      const age = local - (i / count) * on;
+      const t = age / travel;
+      if (age >= 0 && t <= 1) particles.push(place(t, i));
+    }
+    return particles;
+  }
+  const count = Math.min(max, Math.round(rate * travel));
+  for (let i = 0; i < count; i += 1) {
+    const phase = time / travel + i / count;
+    particles.push(place(phase - Math.floor(phase), i));
+  }
+  return particles;
+}
+
+// ---------------------------------------------------------------- spec state (tweened scene description)
+
+const BOX_KEYS = ["x", "y", "z", "w", "h", "d", "opacity"];
+const SPEC_EPS = 1e-3;
+
+export function createSpecState() {
+  return { boxes: new Map(), camera: null, cameraTarget: null, streams: [], caption: "" };
+}
+
+const pickBox = (box) => Object.fromEntries(BOX_KEYS.map((key) => [key, box[key]]));
+
+export function applySpec(state, spec, { instant = false } = {}) {
+  const incoming = new Set(spec.boxes.map((box) => box.id));
+  for (const box of spec.boxes) {
+    const target = pickBox(box);
+    const entry = state.boxes.get(box.id);
+    if (!entry) {
+      state.boxes.set(box.id, { meta: box, current: instant ? { ...target } : { ...target, opacity: 0 }, target, leaving: false });
+    } else {
+      entry.meta = box;
+      entry.target = target;
+      entry.leaving = false;
+      if (instant) entry.current = { ...target };
+    }
+  }
+  for (const [id, entry] of state.boxes) {
+    if (incoming.has(id)) continue;
+    if (instant) state.boxes.delete(id);
+    else { entry.target = { ...entry.target, opacity: 0 }; entry.leaving = true; }
+  }
+  state.cameraTarget = { ...spec.camera, center: [...spec.camera.center] };
+  if (!state.camera || instant) state.camera = { ...spec.camera, center: [...spec.camera.center] };
+  state.streams = spec.streams;
+  state.caption = spec.caption || "";
+}
+
+export function stepSpec(state, dt) {
+  const k = dt > 0 ? 1 - Math.exp(-dt * 5) : 0;
+  let animating = false;
+  const ease = (from, to) => {
+    const next = from + (to - from) * k;
+    if (Math.abs(to - next) < SPEC_EPS) return to;
+    animating = true;
+    return next;
+  };
+  const boxes = [];
+  for (const [id, entry] of [...state.boxes]) {
+    for (const key of BOX_KEYS) entry.current[key] = ease(entry.current[key], entry.target[key]);
+    if (entry.leaving && entry.current.opacity < 0.01) {
+      state.boxes.delete(id);
+      continue;
+    }
+    boxes.push({ ...entry.meta, ...entry.current });
+  }
+  if (state.camera && state.cameraTarget) {
+    const from = state.camera;
+    const to = state.cameraTarget;
+    state.camera = {
+      yaw: ease(from.yaw, to.yaw), pitch: ease(from.pitch, to.pitch), span: ease(from.span, to.span),
+      center: from.center.map((value, i) => ease(value, to.center[i])),
+    };
+  }
+  return { boxes, camera: state.camera, streams: state.streams, animating };
+}
+
+export function cameraDistance(span, aspect, fovDegrees = 42) {
+  const wide = Math.min(Math.max(Number(aspect) || 1, 0.3), 2.2);
+  return (span / 2) / (Math.tan((fovDegrees * Math.PI) / 360) * wide) * 1.12;
+}
+
+// ---------------------------------------------------------------- scene specs (what the 3D and SVG views draw)
+
+const MODEL_COLORS = ["#56b4e9", "#9de0bd", "#ffd18b", "#ff9f8a"];
+const EST_COLOR = "#56b4e9";
+const MEAS_COLOR = "#ffd18b";
+const SWAP_COLOR = "#ff7a59";
+const VOLUME_COLOR = "#9de0bd";
+
+const solid = (id, x, y, z, w, h, d, color, extra = {}) =>
+  ({ id, kind: "block", x, y, z, w, h, d, color, opacity: 0.88, wire: false, label: "", ...extra });
+const outline = (id, x, y, z, w, h, d, color, extra = {}) =>
+  ({ id, kind: "volume", x, y, z, w, h, d, color, opacity: 0.12, wire: true, label: "", ...extra });
+const tag = (id, x, y, z, label, extra = {}) =>
+  ({ id, kind: "tag", x, y, z, w: 0.01, h: 0.01, d: 0.01, color: "#e9f0eb", opacity: 1, wire: false, label, ...extra });
+
+function memorySpecs(snapshot) {
+  const volume = memoryVolume(snapshot);
+  const half = volume.totalGb / 2;
+  const bar = 3;
+  const colorOf = (index) => MODEL_COLORS[index % MODEL_COLORS.length];
+  const camera = { yaw: -0.4, pitch: 0.34, span: 19, center: [0, 0, 0] };
+  const frame = outline("volume", 0, 0, 0, volume.totalGb, 3.3, 3.3, VOLUME_COLOR,
+    { label: `Memoria unificada · ${formatNum(volume.totalGb)} GB` });
+  const focusTag = "qwen3:8b";
+  const morph = quantMorph(snapshot, focusTag);
+  const blocksAt = (override = {}) => volume.blocks.map((block, index) => {
+    const base = solid(`block:${block.tag}`, -half + (block.x0 + block.x1) / 2, 0, 0, block.gb, bar, bar, colorOf(index),
+      { label: `${block.tag} · ${gbText(block.gb)}` });
+    return { ...base, ...(override[block.tag] || {}) };
+  });
+  const legend = [{ color: VOLUME_COLOR, label: "memoria unificada" },
+    ...volume.blocks.map((block, index) => ({ color: colorOf(index), label: block.tag }))];
+  const inventory = {
+    camera,
+    legend,
+    boxes: [frame, ...blocksAt()],
+    streams: [],
+    caption: `Los ${formatNum(volume.blocks.length)} modelos instalados ocupan ${gbText(volume.usedGb)} de los ${formatNum(volume.totalGb)} GB de memoria unificada; quedan ${gbText(volume.freeGb)} libres para el sistema y todo lo demás.`,
+  };
+  const morphStep = (step) => {
+    const dim = Object.fromEntries(volume.blocks.filter((block) => block.tag !== focusTag)
+      .map((block) => [block.tag, { opacity: 0.16, label: "" }]));
+    const detail = morph[step];
+    const model = snapshot.models.find((item) => item.tag === focusTag);
+    return {
+      camera,
+      legend,
+      boxes: [frame, ...blocksAt({
+        ...dim,
+        [focusTag]: {
+          x: -half + detail.gb / 2, w: detail.gb, opacity: 0.92,
+          label: `${focusTag} en ${detail.quant} · ${formatNum(model.catalog_params_billions)} × ${formatNum(detail.factor)} = ${formatNum(detail.gb)} GB`,
+        },
+      })],
+      streams: [],
+      caption: `${focusTag} en ${detail.quant}: ${formatNum(model.catalog_params_billions)} mil millones de parámetros × ${formatNum(detail.factor)} GB por mil millones = ${formatNum(detail.gb)} GB, un ${formatNum(detail.ratio * 100, 1)} % de la memoria.`,
+    };
+  };
+  const ratio = {
+    camera: { ...camera, span: 20 },
+    legend: [...legend, { color: "#ffffff", label: "contorno = estimado" }],
+    boxes: [
+      frame,
+      ...blocksAt(Object.fromEntries(volume.blocks.map((block) => [block.tag, { label: "", opacity: 0.55 }]))),
+      ...snapshot.models.map((entry, index) => outline(`est:${entry.tag}`, -half + entry.estimate.required_gb / 2, 0, 0, entry.estimate.required_gb, 3.5 + index * 1.2, 3.9, colorOf(index), {
+        opacity: 0.2,
+        label: `${entry.tag}: ${formatNum(entry.estimate.required_gb)} ÷ ${formatNum(volume.totalGb)} = ${formatNum(entry.estimate.required_gb / volume.totalGb, 2)} · ${entry.estimate.grade}`,
+      })),
+    ],
+    streams: [],
+    caption: `El estimado usa ratio = tamaño requerido ÷ memoria total. Con ${formatNum(volume.totalGb)} GB, ${focusTag} da ${formatNum(morph[2].gb)} ÷ ${formatNum(volume.totalGb)} = ${formatNum(morph[2].ratio, 2)}, grado ${morph[2].grade}.`,
+  };
+  return [inventory, morphStep(0), morphStep(1), morphStep(2), ratio];
+}
+
+function streamSpecs(snapshot) {
+  const rates = streamRates(snapshot);
+  const volume = memoryVolume(snapshot);
+  const lane = (tagName, z, color) => {
+    const rate = rates.find((item) => item.tag === tagName);
+    const block = volume.blocks.find((item) => item.tag === tagName);
+    const width = Math.max(0.8, block.gb * 0.8);
+    const right = -10 + width;
+    return { rate, color, z, width, right, name: tagName, gb: block.gb };
+  };
+  const qwen = lane("qwen3:8b", -3.2, MEAS_COLOR);
+  const gemma = lane("gemma3:1b", 3.2, EST_COLOR);
+  const gpuLeft = 5;
+  const sources = (lanes, opacityByTag = {}) => lanes.map((entry) => solid(`src:${entry.name}`, -10 + entry.width / 2, 0, entry.z, entry.width, 2.4, 2.4, entry.color,
+    { opacity: opacityByTag[entry.name] ?? 0.88, label: `Pesos de ${entry.name} · ${gbText(entry.gb)}` }));
+  const gpu = solid("gpu", gpuLeft + 2, 0, 0, 4, 3.2, 10.4, "#c8a8ff", { opacity: 0.55, label: "GPU · Apple M4 (Metal)" });
+  const camera = (cz) => ({ yaw: -0.22, pitch: 0.5, span: 23, center: [-1, 0, cz] });
+  const tgStream = (entry) => ({ id: `tg:${entry.name}`, from: [entry.right, 0, entry.z], to: [gpuLeft, 0, entry.z], rate: particleRate(entry.rate.tg), travel: 1.8, color: entry.color, spread: 0.45 });
+  const streamLegend = [{ color: qwen.color, label: "qwen3:8b" }, { color: gemma.color, label: "gemma3:1b" },
+    { color: "#c8a8ff", label: "GPU" }, { color: "#ffffff", label: "una partícula = un token" }];
+  const ppRate = particleRate(qwen.rate.pp, 0.12);
+  const ppStream = { id: "pp:qwen3:8b", from: [qwen.right, 0, qwen.z], to: [gpuLeft, 0, qwen.z], rate: ppRate, travel: 0.7, color: "#fff3d6", spread: 0.6, burst: { on: 0.9, period: 3.2 } };
+  return [
+    {
+      camera: camera(qwen.z),
+      legend: streamLegend,
+      boxes: [gpu, ...sources([qwen]),
+        tag("rate:qwen3:8b", 0, 2.6, qwen.z, `pp · ${formatNum(qwen.rate.pp, 1)} t/s (ráfaga)`)],
+      streams: [ppStream],
+      caption: `Prompt (pp): ${qwen.name} procesa el prompt en paralelo, como una ráfaga de ${formatNum(qwen.rate.pp, 1)} t/s medidos.`,
+    },
+    {
+      camera: camera(qwen.z),
+      legend: streamLegend,
+      boxes: [gpu, ...sources([qwen]),
+        tag("rate:qwen3:8b", 0, 2.6, qwen.z, `tg · ${formatNum(qwen.rate.tg, 1)} t/s`)],
+      streams: [tgStream(qwen)],
+      caption: `Generación (tg): ${qwen.name} produce un token por vez a ${formatNum(qwen.rate.tg, 1)} t/s; cada token vuelve a leer sus ${gbText(qwen.gb)} de pesos.`,
+    },
+    {
+      camera: camera(0),
+      legend: streamLegend,
+      boxes: [gpu, ...sources([qwen, gemma]),
+        tag("rate:qwen3:8b", 0, 2.6, qwen.z, `${qwen.name} · tg ${formatNum(qwen.rate.tg, 1)} t/s`),
+        tag("rate:gemma3:1b", 0, 2.6, gemma.z, `${gemma.name} · tg ${formatNum(gemma.rate.tg, 1)} t/s`)],
+      streams: [tgStream(qwen), tgStream(gemma)],
+      caption: `${gemma.name} pesa ${gbText(gemma.gb)} y genera a ${formatNum(gemma.rate.tg, 1)} t/s; ${qwen.name} pesa ${gbText(qwen.gb)} y genera a ${formatNum(qwen.rate.tg, 1)} t/s. Menos bytes por token, más tokens por segundo.`,
+    },
+  ];
+}
+
+function compareSpecs(snapshot) {
+  const series = estimateVsMeasured(snapshot);
+  const total = snapshot.machine.memoryGb;
+  const half = total / 2;
+  const scale = 0.06;
+  const groupX = (index) => (index - (series.length - 1) / 2) * 7;
+  const tgBoxes = [solid("floor", 0, -0.08, 0, 22, 0.16, 3, "#35504d", { opacity: 0.5 })];
+  series.forEach((row, index) => {
+    const x = groupX(index);
+    const est = row.estimated.tps * scale;
+    tgBoxes.push(solid(`est:${row.tag}`, x - 1.15, est / 2, 0, 1.8, est, 1.8, EST_COLOR, { label: formatNum(row.estimated.tps, 1) }));
+    if (row.measured) {
+      const meas = row.measured.tgMean * scale;
+      tgBoxes.push(solid(`meas:${row.tag}`, x + 1.15, meas / 2, 0, 1.8, meas, 1.8, MEAS_COLOR, { label: formatNum(row.measured.tgMean, 1) }));
+    } else {
+      tgBoxes.push(outline(`meas:${row.tag}`, x + 1.15, 0.35, 0, 1.8, 0.7, 1.8, MEAS_COLOR, { opacity: 0.35, label: "sin medición" }));
+    }
+    tgBoxes.push(tag(`name:${row.tag}`, x, -0.9, -1.8, row.tag));
+  });
+  tgBoxes.push(tag("unit", -9.5, 7.2, 0, "valores en tokens por segundo", { anchor: "end" }));
+  const tgView = {
+    camera: { yaw: -0.12, pitch: 0.2, span: 23, center: [0, 3, 0] },
+    legend: [{ color: EST_COLOR, label: "estimado" }, { color: MEAS_COLOR, label: "medido (promedio de corridas)" }],
+    boxes: tgBoxes,
+    streams: [],
+    caption: "Barras gemelas por modelo: a la izquierda lo que pudu-ai estima, a la derecha lo medido (promedio de las corridas registradas) en tokens por segundo. qwen3.5:4b no tiene barra medida.",
+  };
+  const rowZ = (index) => ((series.length - 1) / 2 - index) * 4.5;
+  const memBoxes = [];
+  series.forEach((row, index) => {
+    const z = rowZ(index);
+    memBoxes.push(outline(`vol:${row.tag}`, 0, 0, z, total, 1.2, 4.0, VOLUME_COLOR, { opacity: 0.1 }));
+    memBoxes.push(tag(`name:${row.tag}`, -half - 0.6, 0.4, z - 1.4, row.tag, { anchor: "end" }));
+    memBoxes.push(solid(`mem-est:${row.tag}`, -half + row.estimated.requiredGb / 2, 0, z - 1.4, row.estimated.requiredGb, 0.7, 0.9, EST_COLOR,
+      { label: `estimado ${formatNum(row.estimated.requiredGb)} GB`, anchor: "start" }));
+    if (row.measured) {
+      memBoxes.push(solid(`rss:${row.tag}`, -half + row.measured.peakRssMax / 2, 0, z, row.measured.peakRssMax, 0.7, 0.9, MEAS_COLOR,
+        { label: `proceso ${formatNum(row.measured.peakRssMax)} GB`, anchor: "start" }));
+      memBoxes.push(solid(`sys:${row.tag}`, -half + row.measured.peakMemoryMax / 2, 0, z + 1.4, row.measured.peakMemoryMax, 0.7, 0.9, "#ff9f8a",
+        { label: `sistema ${formatNum(row.measured.peakMemoryMax)} GB`, anchor: "start" }));
+      memBoxes.push(solid(`swap:${row.tag}`, half + row.measured.peakSwapMax / 2, 0, z + 1.4, row.measured.peakSwapMax, 0.7, 0.9, SWAP_COLOR,
+        { label: `swap ${formatNum(row.measured.peakSwapMax)} GB`, opacity: 0.95, anchor: "start" }));
+    } else {
+      memBoxes.push(tag(`none:${row.tag}`, 0, 0.9, z + 0.6, "solo estimado (sin medición)"));
+    }
+  });
+  const memView = {
+    camera: { yaw: -0.12, pitch: 0.95, span: 25, center: [1.5, 0, 0] },
+    legend: [{ color: EST_COLOR, label: "estimado" }, { color: MEAS_COLOR, label: "proceso medido" },
+      { color: "#ff9f8a", label: "sistema (pico)" }, { color: SWAP_COLOR, label: "swap, fuera del volumen" }],
+    boxes: memBoxes,
+    streams: [],
+    caption: `Memoria frente al volumen de ${formatNum(total)} GB: lo estimado, lo que ocupó el proceso, el pico de memoria del sistema durante la corrida y el swap, dibujado fuera del volumen porque ya no cabía en memoria.`,
+  };
+  return [tgView, memView];
+}
+
+export function buildSceneSpecs(snapshot) {
+  return { memory: memorySpecs(snapshot), stream: streamSpecs(snapshot), compare: compareSpecs(snapshot) };
+}
+
+// amount in [-1, 1]: negative darkens toward black, positive lightens toward white.
+export function shadeColor(hex, amount) {
+  const match = /^#([0-9a-f]{6})$/i.exec(hex);
+  if (!match) return hex;
+  const value = Number.parseInt(match[1], 16);
+  const target = amount < 0 ? 0 : 255;
+  const weight = Math.min(1, Math.abs(amount));
+  const channel = (shift) => {
+    const base = (value >> shift) & 255;
+    return Math.round(base + (target - base) * weight);
+  };
+  return `#${hex2(channel(16))}${hex2(channel(8))}${hex2(channel(0))}`;
+}
+
+// 2D oblique projection shared by the SVG fallback: +z recedes up and to the right.
+export function projectOblique(point) {
+  return { x: point[0] + point[2] * 0.3, y: -(point[1] + point[2] * 0.45) };
+}
+
+// ---------------------------------------------------------------- recorded fixtures drawn by the Agent Lab chapter
+
+// Recorded output of `pudu-ai repo graph` on tests/fixtures/repos/python-small (8 nodes, 9 edges).
+export const FIXTURE_GRAPH = {
+  nodes: [
+    { id: "auth.py", kind: "file", x: 280, y: 34 },
+    { id: "auth", kind: "module", x: 60, y: 124 },
+    { id: "authenticate", kind: "function", x: 190, y: 124 },
+    { id: "check", kind: "function", x: 390, y: 124 },
+    { id: "UserService", kind: "class", x: 520, y: 124 },
+    { id: "validate_user", kind: "function", x: 290, y: 212 },
+    { id: "bool", kind: "name", x: 210, y: 284 },
+    { id: "strip", kind: "name", x: 370, y: 284 },
+  ],
+  edges: [
+    { source: "auth.py", target: "auth", type: "definitions" },
+    { source: "auth.py", target: "validate_user", type: "definitions" },
+    { source: "auth.py", target: "authenticate", type: "definitions" },
+    { source: "auth.py", target: "UserService", type: "definitions" },
+    { source: "auth.py", target: "check", type: "definitions" },
+    { source: "validate_user", target: "bool", type: "calls" },
+    { source: "validate_user", target: "strip", type: "calls" },
+    { source: "authenticate", target: "validate_user", type: "calls" },
+    { source: "check", target: "validate_user", type: "calls" },
+  ],
+};
+
+// Mirrors docs/diagrams/local-task-worker-flow.json (the HTML diagram itself is not served by the demo).
+export const WORKER_FLOW = {
+  lanes: ["cli", "runtime", "evidence"],
+  laneLabels: { cli: "Interfaz local", runtime: "Runtime local", evidence: "Evidencia" },
+  nodes: [
+    { id: "cli", lane: "cli", col: 0, label: "Pudu CLI", sublabel: "task run", tag: "5 tipos" },
+    { id: "analyze", lane: "runtime", col: 1, label: "Analizar", sublabel: "tipo → esfuerzo", tag: "reglas fijas" },
+    { id: "context", lane: "runtime", col: 2, label: "Contexto", sublabel: "8 arch. · 12 KB · 48 KB", tag: "solo lectura" },
+    { id: "router", lane: "runtime", col: 3, label: "Ruteo local", sublabel: "explícito o historial", tag: "sin cloud" },
+    { id: "worker", lane: "runtime", col: 4, label: "Ollama local", sublabel: "HTTP · 127.0.0.1", tag: "sin shell / edición" },
+    { id: "verify", lane: "evidence", col: 4, label: "Verificación", sublabel: "JSON / campos pedidos", tag: "no valida hechos" },
+    { id: "telemetry", lane: "evidence", col: 5, label: "Telemetría", sublabel: "repo local · agregados", tag: "sin cuerpos" },
+    { id: "result", lane: "cli", col: 5, label: "Respuesta JSON", sublabel: "contenido o error", tag: "schema v1" },
+  ],
+  edges: [
+    { from: "cli", to: "analyze", label: "TaskRequest" },
+    { from: "analyze", to: "context", label: "tarea + repo" },
+    { from: "context", to: "router", label: "fragmentos acotados" },
+    { from: "router", to: "worker", label: "modelo instalado" },
+    { from: "worker", to: "verify", label: "salida del modelo" },
+    { from: "verify", to: "telemetry", label: "resultado y métricas" },
+    { from: "telemetry", to: "result", label: "JSON éxito / fallo" },
+  ],
+};
+
+// ---------------------------------------------------------------- recorded playback for the pudu-ai chapters
+
+const DIMENSION_ES = { speed: "velocidad", memory: "memoria", energy: "energía", thermal: "térmico", swap: "swap" };
+const dimensionEs = (key) => DIMENSION_ES[key] || key;
+const PUDU = "npm run pudu-ai -- ";
+const NO_NET = "--json --no-network";
+
+function pbeat(partial) {
+  return beat({ view: "terminal", scene: null, ...partial });
+}
+
+const sceneBeat = (kind, step, note) =>
+  pbeat({ view: "scene", scene: { kind, step }, note, status: null });
+
+export function buildPuduTranscripts(snapshot, profile = null) {
+  const machine = snapshot.machine;
+  const totalGb = machine.memoryGb;
+  const volume = memoryVolume(snapshot);
+  const series = estimateVsMeasured(snapshot);
+  const of = (tagName) => series.find((row) => row.tag === tagName);
+  const morph = quantMorph(snapshot, "qwen3:8b");
+  const rates = streamRates(snapshot);
+  const qwen = rates.find((item) => item.tag === "qwen3:8b");
+  const gemma = rates.find((item) => item.tag === "gemma3:1b");
+  const qwenRow = of("qwen3:8b");
+  const gemmaRow = of("gemma3:1b");
+  const { fit, presets, score } = snapshot.formulas;
+  const bands = fit.grade_bands;
+  const date = snapshot.benchmarks[0].measured_on;
+  const tg = (value) => formatNum(value, 2);
+  const padTag = (text) => String(text).padEnd(12);
+  const recorded = (run) => `${padTag(run.model)} pp ${tg(run.pp_tps)} · tg ${tg(run.tg_tps)} t/s · memoria máx. ${tg(run.peak_memory_gb)} GB · swap ${tg(run.peak_swap_gb)} GB · puntaje ${run.score} · medido el ${run.measured_on}`;
+  const rangeText = (min, max) => `${tg(min)}–${tg(max)}`;
+  const spread = (row) => formatNum(((row.measured.tgMax - row.measured.tgMin) / row.measured.tgMean) * 100, 1);
+
+  // ------------------------------------------------ IA local en su máquina
+  const maquina = {
+    id: "maquina",
+    title: "IA local en su máquina",
+    concept: {
+      title: "Memoria unificada",
+      text: `En este equipo la CPU y la GPU comparten ${formatNum(totalGb)} GB de memoria. Un modelo local ocupa parte de esa memoria: su tamaño decide qué cabe y cuánto queda para todo lo demás.`,
+    },
+    snippets: [],
+    beats: [
+      pbeat({
+        command: `${PUDU}hardware ${NO_NET}`,
+        lines: [
+          out(`${machine.cpu.name} · ${machine.machineModel} · ${machine.arch} · macOS`),
+          out(`CPU: ${machine.cpu.physicalCores} núcleos (${machine.cpu.performanceCores} de rendimiento y ${machine.cpu.efficiencyCores} de eficiencia) · GPU ${machine.gpu} · ${machine.metal ? "Metal" : "sin Metal"}`),
+          out(`Memoria: ${formatNum(totalGb)} GB unificada, compartida por CPU y GPU`),
+          dim(`Al capturar (${snapshot.captured_on}): memoria disponible ${formatNum(snapshot.capture_conditions.memory_available_gb)} GB · swap en uso ${formatNum(snapshot.capture_conditions.swap_used_gb)} GB · presión ${snapshot.capture_conditions.memory_pressure}`),
+        ],
+        status: { state: "ok", text: "equipo identificado" },
+        note: "Lo primero que importa no es la CPU: es la memoria unificada. Estas cifras describen el momento de la captura, no una propiedad fija del equipo.",
+      }),
+      pbeat({
+        command: `${PUDU}doctor ${NO_NET}`,
+        lines: Object.entries(snapshot.runtimes).map(([name, info]) => (info.detected
+          ? ok(`${name.padEnd(12)} detectado${info.version ? ` · versión ${info.version}` : ""}`)
+          : dim(`${name.padEnd(12)} no detectado`))),
+        status: { state: "ok", text: "runtimes detectados" },
+        note: "Un runtime es el programa que carga el modelo. Ollama está disponible aquí; llama-bench, de llama.cpp, es la herramienta con la que pudu-ai mide.",
+      }),
+      pbeat({
+        command: `${PUDU}models ${NO_NET}`,
+        lines: [
+          ...snapshot.models.map((entry) => out(`${padTag(entry.tag)} ${String(entry.parameters).padStart(8)}  ${entry.quantization}  contexto ${formatInt(entry.context_length)}  ${gbText(entry.size_bytes / 1e9)}`)),
+          dim("source: installed (ollama)"),
+        ],
+        status: { state: "ok", text: `${snapshot.models.length} modelos instalados` },
+        note: "Tres modelos instalados, los tres con cuantización Q4_K_M: guardar cada peso con menos bits reduce el tamaño a cambio de algo de precisión.",
+      }),
+      sceneBeat("memory", 0,
+        `Cada bloque es un modelo con su tamaño real. Juntos ocupan ${formatNum(volume.usedGb, 3)} GB de los ${formatNum(totalGb)} GB: el resto queda para el sistema y para todo lo demás.`),
+      sceneBeat("memory", 1,
+        `Si qwen3:8b se guardara en F16, 8 mil millones de parámetros × ${formatNum(morph[0].factor)} GB por mil millones ocuparían ${formatNum(morph[0].gb)} GB: toda la memoria del equipo.`),
+      sceneBeat("memory", 2,
+        `En Q8_0 el mismo modelo pasa a ${formatNum(morph[1].gb)} GB (8 × ${formatNum(morph[1].factor)}): menos bits por peso, proporcionalmente menos memoria.`),
+      sceneBeat("memory", 3,
+        `En Q4_K_M son ${formatNum(morph[2].gb)} GB (8 × ${formatNum(morph[2].factor)}): el valor que pudu-ai estima y el tamaño del modelo instalado.`),
+      sceneBeat("memory", 4,
+        `Por eso el estimado usa ratio = tamaño requerido ÷ memoria total: ${formatNum(morph[2].gb)} ÷ ${formatNum(totalGb)} = ${formatNum(morph[2].ratio, 2)} para qwen3:8b. Los contornos son estimados; los bloques, tamaños reales.`),
+    ],
+    concepts: [
+      { title: "Memoria unificada", text: `CPU y GPU comparten los ${formatNum(totalGb)} GB: no hay una memoria de video aparte. Lo que ocupa el modelo no lo puede usar el resto del sistema.` },
+      { title: "Cuantización", text: "Cuantizar es guardar cada peso del modelo con menos bits. F16 usa 16 bits por peso, Q8_0 usa 8 y Q4_K_M alrededor de 4: menos memoria, algo menos de precisión." },
+    ],
+  };
+
+  // ------------------------------------------------ Estimar antes de medir
+  const estimar = {
+    id: "estimar",
+    title: "Estimar antes de medir",
+    concept: {
+      title: "Un estimado no es una medición",
+      text: "pudu-ai puede responder cuánto cabe sin ejecutar nada: multiplica parámetros por un factor de tamaño y compara con la memoria. Es rápido y útil, pero sigue siendo una estimación.",
+    },
+    snippets: ["fit-formula"],
+    beats: [
+      pbeat({
+        command: `${PUDU}models ${NO_NET}`,
+        lines: [
+          ...snapshot.models.map((entry) => out(`${padTag(entry.tag)} grado ${entry.estimate.grade}  requiere ${gbText(entry.estimate.required_gb)}  ≈ ${formatNum(entry.estimate.est_tokens_per_second, 1)} t/s  source: ${entry.estimate.source}`)),
+          dim("source: estimated significa calculado con una fórmula, no medido"),
+        ],
+        snippet: "fit-formula", find: ["export function estimateModelRamGb"],
+        status: { state: "warn", text: "estimado, no medido" },
+        note: "Esta salida no ejecuta ningún modelo: pudu-ai calcula un estimado a partir del tamaño del modelo y de la memoria del equipo. Cada fila lo declara con source: estimated.",
+      }),
+      pbeat({
+        lines: [
+          out(`qwen3:8b: 8 mil millones de parámetros × ${formatNum(fit.quantization_gb_per_billion.Q4_K_M)} GB por mil millones = ${formatNum(morph[2].gb)} GB`),
+          dim(`factores: ${Object.entries(fit.quantization_gb_per_billion).sort((a, b) => b[1] - a[1]).map(([quant, factor]) => `${quant} ${formatNum(factor)}`).join(" · ")}`),
+        ],
+        snippet: "fit-formula", find: ["const params", "quantFactor", "return params"],
+        status: { state: "warn", text: "tamaño requerido estimado" },
+        note: "El tamaño requerido es parámetros por un factor que depende de la cuantización. La tabla de factores está en el código y el estimado de Q4_K_M coincide con lo que ocupa el modelo instalado.",
+      }),
+      pbeat({
+        lines: [
+          ...snapshot.models.map((entry) => out(`${padTag(entry.tag)} ratio = ${formatNum(entry.estimate.required_gb)} ÷ ${formatNum(totalGb)} = ${formatNum(entry.estimate.required_gb / totalGb, 2)} → ${entry.estimate.grade}`)),
+          dim("S ≤ 0,35 · A ≤ 0,5 · B ≤ 0,7 · C ≤ 0,9 · D ≤ 1,15 · F > 1,15"),
+        ],
+        snippet: "fit-formula", find: ["const ratio", "ratio <="],
+        status: { state: "warn", text: "grado estimado" },
+        note: "El grado sale de ratio = requerido ÷ memoria total. Un modelo que ocupa un tercio de la memoria o menos recibe S; por encima de 1,15 recibe F.",
+        visual: {
+          type: "bands", title: "Bandas de grado por ratio (estimado)",
+          bands: bands.map((band) => ({
+            grade: band.grade,
+            label: band.max_ratio !== undefined ? `≤ ${formatNum(band.max_ratio)}` : `> ${formatNum(band.min_ratio_exclusive)}`,
+            upper: band.max_ratio ?? null,
+          })),
+          markers: snapshot.models.map((entry) => ({ label: entry.tag, ratio: entry.estimate.required_gb / totalGb, grade: entry.estimate.grade })),
+          caption: "Los tres modelos instalados caen en la banda S según el estimado.",
+        },
+      }),
+      pbeat({
+        lines: [
+          out(`bandwidthGuess = ${formatNum(fit.tokens_per_second.bandwidth_guess_apple_silicon)} en Apple Silicon (${formatNum(fit.tokens_per_second.bandwidth_guess_other)} en otros equipos)`),
+          out(`qwen3:8b: max(${formatNum(fit.tokens_per_second.minimum)}, ${formatNum(fit.tokens_per_second.bandwidth_guess_apple_silicon)} ÷ max(${formatNum(qwenRow.estimated.requiredGb)}, ${formatNum(fit.tokens_per_second.required_gb_floor)})) = ${formatNum(qwenRow.estimated.tps, 1)} t/s`),
+          warn("source: estimated · supuesto, no medición"),
+        ],
+        snippet: "fit-formula", find: ["bandwidthGuess", "estimatedTokensPerSecond"],
+        status: { state: "warn", text: "velocidad estimada" },
+        note: "La velocidad estimada supone un ancho de banda fijo de 100 GB/s dividido por el tamaño del modelo. Es un supuesto de la fórmula; medirlo con llama-bench es lo que lo comprueba.",
+      }),
+    ],
+    concepts: [
+      { title: "Qué responde un estimado", text: "Responde si un modelo cabe y a qué velocidad aproximada podría correr. No sabe nada de lo que hay abierto en el equipo ni de cómo se comporta el sistema bajo carga." },
+      { title: "Por qué se declara su origen", text: "Cada resultado de pudu-ai lleva su origen: estimated, measured o installed. Mezclarlos sin decirlo es la forma más fácil de engañarse con un benchmark." },
+    ],
+  };
+
+  // ------------------------------------------------ Medir de verdad
+  const quick = presets.quick;
+  const medir = {
+    id: "medir",
+    title: "Medir de verdad",
+    concept: {
+      title: "pp y tg miden cosas distintas",
+      text: "pp (prompt processing) es la velocidad al leer el prompt: se hace en paralelo, como una ráfaga. tg (token generation) es la velocidad al generar: un token por vez, y cada token vuelve a leer los pesos desde memoria.",
+    },
+    snippets: ["llama-bench-invocation", "bench-presets", "measured-origin"],
+    beats: [
+      pbeat({
+        command: `llama-bench -m <ruta del modelo> -p ${quick.prompt_tokens} -n ${quick.generation_tokens} -r ${quick.repetitions} -o json`,
+        lines: [
+          dim("# invocación que construye pudu-ai; llama-bench mide, pudu-ai solo lee su JSON"),
+          ok(`pp: ${quick.prompt_tokens} tokens de prompt · tg: ${quick.generation_tokens} tokens generados · ${quick.repetitions} repeticiones`),
+        ],
+        snippet: "llama-bench-invocation", find: ['"-p"', '"-n"', '"-r"', '"-o"'],
+        status: { state: "ok", text: "invocación de llama-bench" },
+        note: "pudu-ai no inventa la medición: invoca llama-bench con los tokens y repeticiones del preset y registra lo que devuelve, junto con los recursos usados.",
+      }),
+      pbeat({
+        lines: [
+          out(`quick     ${quick.prompt_tokens} de prompt · ${quick.generation_tokens} generados · ${quick.repetitions} repeticiones`),
+          dim("standard y stress existen, pero no hay corridas registradas con ellos en este equipo"),
+        ],
+        snippet: "bench-presets", find: ["quick:"],
+        status: { state: "ok", text: "preset quick" },
+        note: "Todas las corridas registradas usan el preset quick. Es una medición corta: sirve para comparar modelos, no para certificar rendimiento.",
+      }),
+      sceneBeat("stream", 0,
+        `pp: qwen3:8b procesó el prompt a ${formatNum(qwen.pp, 1)} t/s, una ráfaga: los tokens del prompt se procesan juntos y la GPU trabaja a pleno.`),
+      sceneBeat("stream", 1,
+        `tg: qwen3:8b generó a ${formatNum(qwen.tg, 1)} t/s. Cada partícula es un token; el ritmo del chorro es proporcional a esa cifra medida.`),
+      sceneBeat("stream", 2,
+        `gemma3:1b generó a ${formatNum(gemma.tg, 1)} t/s con ${gbText(snapshot.models.find((m) => m.tag === "gemma3:1b").size_bytes / 1e9)} de pesos. Generar está limitado por el ancho de banda de memoria: menos bytes por token, más tokens por segundo.`),
+      pbeat({
+        command: `${PUDU}history ${NO_NET}`,
+        lines: [
+          ...snapshot.benchmarks.map((run) => out(recorded(run))),
+          dim(`${snapshot.benchmarks.length} corridas registradas, todas con origin: measured`),
+        ],
+        status: { state: "ok", text: `medido el ${date}` },
+        note: `Cada línea lleva su fecha: medido el ${date}, no durante la charla. El historial es lo que permite comparar sin volver a medir.`,
+      }),
+      pbeat({
+        lines: [
+          ok("origin: measured"),
+          dim("# una estimación nunca se guarda como medición: el esquema solo admite origin = measured"),
+        ],
+        snippet: "measured-origin", find: ['origin: z.enum(["measured"])'],
+        status: { state: "ok", text: "origen explícito" },
+        note: "El esquema del historial solo acepta corridas medidas. Los estimados se calculan al vuelo y nunca se mezclan con lo medido.",
+      }),
+    ],
+    concepts: [
+      { title: "Por qué generar es lento", text: "Para producir cada token la GPU debe leer los pesos del modelo desde memoria. Con pesos más pequeños hay menos bytes que leer por token, y por eso un modelo chico genera más rápido." },
+      { title: "Qué queda registrado", text: `Velocidad de prompt y de generación, pico de memoria, swap y puntaje, siempre con la fecha de la corrida (medido el ${date}).` },
+    ],
+  };
+
+  // ------------------------------------------------ Variación entre corridas y presets (opcional)
+  const qwenRuns = snapshot.benchmarks.filter((run) => run.model === "qwen3:8b");
+  const gemmaRuns = snapshot.benchmarks.filter((run) => run.model === "gemma3:1b");
+  const qwenMeasured = snapshot.models.find((item) => item.tag === "qwen3:8b").measured;
+  const variacion = {
+    id: "variacion",
+    title: "Variación entre corridas y presets",
+    concept: {
+      title: "Un número solo esconde la variación",
+      text: "Repetir la misma medición no da exactamente el mismo resultado. Por eso llama-bench repite cada prueba y pudu-ai conserva todas las corridas, no solo un promedio.",
+    },
+    snippets: ["bench-presets"],
+    beats: [
+      pbeat({
+        command: `${PUDU}history ${NO_NET}`,
+        lines: [
+          ...qwenRuns.map((run) => out(`qwen3:8b   tg ${tg(run.tg_tps)} t/s · pp ${tg(run.pp_tps)} t/s · medido el ${run.measured_on}`)),
+          ...gemmaRuns.map((run) => out(`gemma3:1b  tg ${tg(run.tg_tps)} t/s · pp ${tg(run.pp_tps)} t/s · medido el ${run.measured_on}`)),
+        ],
+        status: { state: "ok", text: "mismas condiciones, resultados distintos" },
+        note: "Tres corridas de qwen3:8b con el mismo preset en el mismo equipo dan tres velocidades distintas.",
+      }),
+      pbeat({
+        lines: [
+          out(`qwen3:8b   tg ${rangeText(qwenRow.measured.tgMin, qwenRow.measured.tgMax)} t/s · diferencia ${spread(qwenRow)} % del promedio`),
+          out(`gemma3:1b  tg ${rangeText(gemmaRow.measured.tgMin, gemmaRow.measured.tgMax)} t/s · diferencia ${spread(gemmaRow)} % del promedio`),
+        ],
+        status: { state: "ok", text: "rango entre corridas" },
+        note: "La variación entre corridas existe, pero es mucho menor que la diferencia entre modelos. Aun así, una sola corrida no basta para afirmar un número exacto.",
+        visual: {
+          type: "range", title: "Velocidad de generación por corrida (t/s)", unit: "t/s", scaleMax: 110,
+          rows: [
+            { label: "qwen3:8b", values: qwenRuns.map((run) => run.tg_tps), min: qwenRow.measured.tgMin, max: qwenRow.measured.tgMax, color: "amber" },
+            { label: "gemma3:1b", values: gemmaRuns.map((run) => run.tg_tps), min: gemmaRow.measured.tgMin, max: gemmaRow.measured.tgMax, color: "blue" },
+          ],
+          caption: `Cada punto es una corrida real medida el ${date}.`,
+        },
+      }),
+      pbeat({
+        lines: Object.entries(presets).map(([name, preset]) => out(`${name.padEnd(9)} ${formatInt(preset.prompt_tokens)} de prompt · ${formatInt(preset.generation_tokens)} generados · ${preset.repetitions} repeticiones`)),
+        snippet: "bench-presets", find: ["quick:", "standard:", "stress:"],
+        status: { state: "ok", text: "tres presets" },
+        note: "Un preset fija cuántos tokens de prompt y de generación se miden y cuántas veces se repite. Más repeticiones reducen el ruido; stress mide con prompts largos y muchas repeticiones.",
+        visual: {
+          type: "table", title: "Presets de llama-bench", columns: ["Preset", "Prompt", "Generación", "Repeticiones", "Corridas registradas"],
+          rows: Object.entries(presets).map(([name, preset]) => [name, formatInt(preset.prompt_tokens), formatInt(preset.generation_tokens), String(preset.repetitions),
+            String(snapshot.benchmarks.filter((run) => run.preset === name).length)]),
+          caption: "Solo quick tiene corridas registradas en este equipo.",
+        },
+      }),
+      pbeat({
+        lines: [
+          out(`qwen3:8b   memoria máx. ${rangeText(qwenMeasured.peak_memory_gb.min, qwenMeasured.peak_memory_gb.max)} GB · swap ${rangeText(qwenMeasured.peak_swap_gb.min, qwenMeasured.peak_swap_gb.max)} GB`),
+          dim("el pico de memoria y el swap dependen también de lo que el sistema tuviera abierto"),
+        ],
+        status: { state: "warn", text: "recursos también varían" },
+        note: "No solo varía la velocidad: el pico de memoria y el swap cambian de una corrida a otra porque el resto del sistema también usa la memoria.",
+      }),
+    ],
+    concepts: [
+      { title: "Repeticiones", text: "Cada preset repite la prueba varias veces y llama-bench informa su resultado; pudu-ai guarda cada corrida con su fecha." },
+      { title: "Cuánto confiar en un número", text: "Una diferencia pequeña entre dos modelos puede caer dentro de la variación entre corridas. Una diferencia grande, como la de estos dos modelos, no." },
+    ],
+  };
+
+  // ------------------------------------------------ Estimado frente a medido
+  const contraste = {
+    id: "contraste",
+    title: "Estimado frente a medido",
+    concept: {
+      title: "El estimado acertó en velocidad, no en recursos",
+      text: "La velocidad estimada y la medida de qwen3:8b casi coinciden. Lo que el estimado no ve es el sistema: durante la corrida la memoria llegó cerca del límite y apareció swap.",
+    },
+    snippets: ["score-weights"],
+    beats: [
+      sceneBeat("compare", 0,
+        `Velocidad: qwen3:8b estimado ${formatNum(qwenRow.estimated.tps, 1)} t/s frente a ${formatNum(qwenRow.measured.tgMean, 1)} t/s medidos; gemma3:1b ${formatNum(gemmaRow.estimated.tps, 1)} frente a ${formatNum(gemmaRow.measured.tgMean, 1)}. qwen3.5:4b está solo estimado (sin medición).`),
+      sceneBeat("compare", 1,
+        `Memoria: durante la corrida de qwen3:8b el sistema llegó a ${tg(qwenRow.measured.peakMemoryMax)} GB de ${formatNum(totalGb)} y el swap a ${tg(qwenRow.measured.peakSwapMax)} GB, fuera del volumen. El proceso del modelo ocupó ${tg(qwenRow.measured.peakRssMax)} GB.`),
+      pbeat({
+        command: `${PUDU}models ${NO_NET}`,
+        lines: [
+          ...[qwenRow, gemmaRow].map((row) => out(`${padTag(row.tag)} estimado: grado ${row.estimated.grade} · ${formatNum(row.estimated.tps, 1)} t/s · ${formatNum(row.estimated.requiredGb)} GB   medido el ${row.measured.dates[0]}: velocidad ${row.measured.grades.speed} · memoria ${row.measured.grades.memory} · swap ${row.measured.grades.swap}`)),
+          warn(`${padTag("qwen3.5:4b")} estimado: grado ${of("qwen3.5:4b").estimated.grade} · ${formatNum(of("qwen3.5:4b").estimated.tps, 1)} t/s · ${formatNum(of("qwen3.5:4b").estimated.requiredGb)} GB   solo estimado (sin medición)`),
+        ],
+        status: { state: "warn", text: "estimado y medido por separado" },
+        note: "El grado S estimado solo dice que el modelo cabe. Las corridas reales miden velocidad, memoria y swap, y por eso el grado medido puede ser peor que el estimado.",
+      }),
+      pbeat({
+        lines: [
+          ok(`qwen3:8b: puntaje ${qwenRow.measured.score} · gemma3:1b: puntaje ${gemmaRow.measured.score}`),
+          dim(`pesos: ${score.dimensions.map((item) => `${dimensionEs(item.dimension)} ${item.weight}`).join(" · ")}`),
+        ],
+        snippet: "score-weights", find: ["weight: 35", "weight: 25", "weight: 10"],
+        status: { state: "ok", text: "puntaje ponderado" },
+        note: "El puntaje combina dimensiones con pesos fijos, y solo cuentan las que se midieron. La velocidad pesa 35, la memoria 25 y el swap 10 en estas corridas.",
+      }),
+    ],
+    concepts: [
+      { title: "Tres modelos, dos situaciones", text: "Dos modelos tienen estimado y medición; qwen3.5:4b solo tiene estimado. Mostrarlo así evita presentar un cálculo como si fuera un resultado." },
+      { title: "El swap como señal", text: "Cuando la memoria no alcanza, el sistema usa disco como memoria adicional (swap). Es mucho más lento, y por eso aparece como una dimensión del puntaje." },
+    ],
+  };
+
+  // ------------------------------------------------ Cómo se calcula el puntaje (opcional)
+  const runOf = (tagName) => snapshot.benchmarks.find((run) => run.model === tagName);
+  const breakdownLines = (run) => {
+    const breakdown = scoreBreakdown(snapshot, run);
+    return {
+      breakdown,
+      lines: [
+        ...breakdown.rows.filter((row) => row.measured).map((row) => out(`${dimensionEs(row.dimension).padEnd(10)} ${row.grade} = ${row.points} × ${row.weight} = ${formatInt(row.contribution)}`)),
+        dim(`${breakdown.rows.filter((row) => !row.measured).map((row) => dimensionEs(row.dimension)).join(" y ")}: no medidos en esta corrida, no cuentan`),
+        ok(`(${formatInt(breakdown.weightedSum)}) ÷ ${breakdown.measuredWeight} = ${formatNum(breakdown.weightedSum / breakdown.measuredWeight, 2)} → ${breakdown.total}`),
+      ],
+    };
+  };
+  const qwenScore = breakdownLines(runOf("qwen3:8b"));
+  const gemmaScore = breakdownLines(runOf("gemma3:1b"));
+  const scoreTable = (breakdown, model) => ({
+    type: "table", title: `Puntaje de ${model}`,
+    columns: ["Dimensión", "Grado", "Puntos", "Peso", "Aporte"],
+    rows: breakdown.rows.map((row) => [dimensionEs(row.dimension), row.measured ? row.grade : "—", row.measured ? String(row.points) : "—", String(row.weight), row.measured ? formatInt(row.contribution) : "no medido"]),
+    caption: `Total = suma de aportes ÷ suma de pesos medidos (${breakdown.measuredWeight}) = ${breakdown.total}.`,
+  });
+  const puntaje = {
+    id: "puntaje",
+    title: "Cómo se calcula el puntaje",
+    concept: {
+      title: "Del grado al puntaje",
+      text: "Cada dimensión medida recibe un grado (S a F) según umbrales fijos; cada grado vale unos puntos; el puntaje es el promedio ponderado de los puntos, contando solo las dimensiones medidas.",
+    },
+    snippets: ["score-weights"],
+    beats: [
+      pbeat({
+        lines: score.dimensions.map((item) => out(`${dimensionEs(item.dimension).padEnd(10)} peso ${item.weight}   entrada: ${item.input}`)),
+        snippet: "score-weights", find: ["weight: 35", "weight: 25", "weight: 20", "weight: 10"],
+        status: { state: "ok", text: "cinco dimensiones" },
+        note: "Cinco dimensiones con pesos fijos: velocidad, memoria, energía, térmico y swap. Energía y térmico solo cuentan si el equipo informa esas mediciones.",
+      }),
+      pbeat({
+        lines: [out(Object.entries(score.grade_points).sort((a, b) => b[1] - a[1]).map(([grade, points]) => `${grade} = ${points}`).join(" · ")),
+          dim(`umbral de velocidad (t/s): ${Object.entries(score.dimensions[0].thresholds).filter(([grade]) => grade !== "F").sort((a, b) => b[1] - a[1]).map(([grade, limit]) => `${grade} ${limit}`).join(" · ")}`)],
+        snippet: "score-weights", find: ["gradeFromThresholds"],
+        status: { state: "ok", text: "grados y puntos" },
+        note: "Cada grado equivale a unos puntos fijos. Los umbrales convierten la medición en grado: 19,93 t/s cae en C porque supera 12 y no llega a 25.",
+        visual: {
+          type: "table", title: "Puntos por grado", columns: ["Grado", "Puntos"],
+          rows: Object.entries(score.grade_points).sort((a, b) => b[1] - a[1]).map(([grade, points]) => [grade, String(points)]),
+          caption: "Los puntos salen de src/compatibility/grades.ts.",
+        },
+      }),
+      pbeat({
+        lines: qwenScore.lines,
+        snippet: "score-weights", find: ["weight: 35", "weight: 25", "weight: 10"],
+        status: { state: "ok", text: `qwen3:8b → ${qwenScore.breakdown.total}` },
+        note: `Reproducción del puntaje registrado de qwen3:8b: la cuenta da ${qwenScore.breakdown.total}, el mismo valor que guardó pudu-ai.`,
+        visual: scoreTable(qwenScore.breakdown, "qwen3:8b"),
+      }),
+      pbeat({
+        lines: gemmaScore.lines,
+        snippet: "score-weights", find: ["weight: 35", "weight: 25", "weight: 10"],
+        status: { state: "ok", text: `gemma3:1b → ${gemmaScore.breakdown.total}` },
+        note: `El mismo cálculo para gemma3:1b da ${gemmaScore.breakdown.total}: más velocidad (grado S) compensa que su swap también sea D.`,
+        visual: scoreTable(gemmaScore.breakdown, "gemma3:1b"),
+      }),
+    ],
+    concepts: [
+      { title: "Promedio ponderado", text: "El puntaje no es una nota de calidad del modelo: resume velocidad, memoria y swap en esta máquina, con estos pesos." },
+      { title: "Lo no medido no cuenta", text: "Si una dimensión no se midió, no entra ni suma ni resta: el divisor son solo los pesos medidos." },
+    ],
+  };
+
+  // ------------------------------------------------ Elegir un modelo para una tarea
+  const plan = snapshot.task_plans.plans[0];
+  const elegir = {
+    id: "elegir",
+    title: "Elegir un modelo para una tarea",
+    concept: {
+      title: "Elegir es cruzar tarea, memoria y evidencia",
+      text: "Recomendar un modelo es fácil con un catálogo; elegir uno confiable exige saber si cabe, si ya está instalado y si alguien lo midió en esta máquina.",
+    },
+    snippets: [],
+    beats: [
+      pbeat({
+        command: `${PUDU}recommend ${NO_NET}`,
+        lines: [
+          ...snapshot.recommendations.map((rec) => out(`${rec.use_case.padEnd(12)} ${rec.model_name.padEnd(16)} grado ${rec.grade}  ≈ ${formatNum(rec.est_tokens_per_second, 1)} t/s  source: ${rec.source}`)),
+          warn("todas las recomendaciones son estimadas"),
+        ],
+        status: { state: "warn", text: "recomendaciones estimadas" },
+        note: "Para cada caso de uso, pudu-ai propone un modelo del catálogo que cabe según la fórmula. Todo es estimado: ninguno de estos modelos tiene una corrida en este equipo.",
+        visual: {
+          type: "cards", title: "Recomendaciones por caso de uso (estimadas)",
+          cards: snapshot.recommendations.map((rec) => ({ title: rec.use_case, badge: `grado ${rec.grade}`, text: `${rec.model_name} · ≈ ${formatNum(rec.est_tokens_per_second, 1)} t/s · ${rec.source}` })),
+        },
+      }),
+      pbeat({
+        command: `${PUDU}tasks --for code ${NO_NET}`,
+        lines: [
+          out(`modelo: ${plan.model} · ${plan.installed ? "instalado" : "no instalado"} · grado ${plan.grade} · origin: ${plan.origin}`),
+          ...plan.tasks.map((task) => ok(`${task.harness_id.padEnd(14)} ${task.title}`)),
+        ],
+        status: { state: "ok", text: "plan de tareas de código" },
+        note: "Para tareas de código, pudu-ai prefiere un modelo instalado y medido: aquí qwen3:8b. Cada tarea trae un arnés (H-CODE-REVIEW, H-CODE-TESTS) y un prompt acotado.",
+      }),
+      pbeat({
+        lines: plan.tasks.map((task) => out(`${task.harness_id}: ${task.prompt}`)),
+        status: { state: "ok", text: "prompts acotados" },
+        note: "Los prompts son pequeños y verificables: revisar un diff, escribir una sola prueba que falle. Tareas acotadas son las que un modelo local puede resolver con evidencia.",
+      }),
+      pbeat({
+        lines: [
+          ok(`elegido: ${plan.model} · instalado · medido el ${date}`),
+          warn(`puntaje medido ${qwenRow.measured.score}: velocidad ${qwenRow.measured.grades.speed}, memoria ${qwenRow.measured.grades.memory}, swap ${qwenRow.measured.grades.swap}`),
+        ],
+        status: { state: "warn", text: "elegido con salvedades" },
+        note: "La elección es razonable, pero no gratis: qwen3:8b funciona en esta máquina con memoria al límite y swap. Elegir con datos incluye conocer esas salvedades.",
+      }),
+    ],
+    concepts: [
+      { title: "Estimado frente a medido otra vez", text: "Las recomendaciones del catálogo son estimadas. El plan de tareas se apoya en un modelo instalado que sí tiene mediciones." },
+      { title: "Tareas acotadas", text: "Un modelo local rinde mejor con tareas pequeñas y verificables que con preguntas abiertas sobre un repositorio entero." },
+    ],
+  };
+
+  // ------------------------------------------------ Agentes y lanzamiento (opcional)
+  const lanzamiento = {
+    id: "lanzamiento",
+    title: "Agentes y lanzamiento",
+    concept: {
+      title: "El modelo no trabaja solo",
+      text: "Para tareas de código, el modelo local se usa desde un agente. pudu-ai detecta qué agentes hay instalados para poder proponer una combinación de modelo y agente.",
+    },
+    snippets: [],
+    beats: [
+      pbeat({
+        command: `${PUDU}doctor ${NO_NET}`,
+        lines: [ok(`agentes detectados: ${snapshot.agents_detected.join(", ")}`), dim("solo se muestran los nombres")],
+        status: { state: "ok", text: `${snapshot.agents_detected.length} agentes detectados` },
+        note: "pudu-ai reconoce los agentes instalados en el equipo. Aquí solo se muestran sus nombres.",
+      }),
+      pbeat({
+        lines: [warn("el lanzamiento de un agente con un modelo local no se ejecuta en esta presentación"), dim("solo se explica el flujo; no se abre ningún agente")],
+        status: { state: "warn", text: "lanzamiento no ejecutado" },
+        note: "Lanzar un agente cambia el estado del equipo, así que esta presentación no lo hace. Lo que sí se puede mostrar es la elección previa: qué modelo y para qué tarea.",
+      }),
+      pbeat({
+        lines: [out(`tarea de código → ${plan.model} (${plan.origin}) → agente a elección: ${snapshot.agents_detected.join(" · ")}`), dim("la combinación se decide con la evidencia de los capítulos anteriores")],
+        status: { state: "ok", text: "de la medición a la herramienta" },
+        note: "El cierre del recorrido de modelos: la tarea elige el modelo, la evidencia lo respalda y el agente es solo la herramienta con la que se usa.",
+      }),
+    ],
+    concepts: [
+      { title: "Detectar no es lanzar", text: "Detectar un agente es una consulta de solo lectura. Lanzarlo abre procesos y puede escribir archivos: por eso es una decisión explícita de la persona." },
+      { title: "Qué falta medir", text: "Un agente añade contexto y herramientas al modelo. Esa combinación no está medida en estas corridas." },
+    ],
+  };
+
+  // ------------------------------------------------ De modelos a repositorios (Agent Lab)
+  const lab = snapshot.agent_lab;
+  const search = lab.search;
+  const graph = lab.graph;
+  const transformers = profile
+    ? `¿Y si el repositorio tiene ${formatInt(profile.totals.source_files)} archivos? Ese es el caso de Transformers, y es lo que sigue.`
+    : "¿Y si el repositorio es mucho más grande? Ese es el caso de Transformers, y es lo que sigue.";
+  const agentlab = {
+    id: "agentlab",
+    title: "De modelos a repositorios",
+    concept: {
+      title: "Del modelo al repositorio",
+      text: "Un modelo local no ve un repositorio: hay que darle contexto. Agent Lab ofrece tres herramientas para conseguirlo: búsqueda literal, búsqueda estructural y un grafo de código.",
+    },
+    snippets: ["intent-router", "rg-search", "code-graph"],
+    beats: [
+      pbeat({
+        lines: [
+          dim("hasta aquí: medir modelos"),
+          out("ahora: darles contexto de un repositorio con herramientas locales"),
+        ],
+        snippet: "intent-router", find: ["def classify_intent"],
+        status: { state: "ok", text: "Agent Lab" },
+        note: "Los modelos ya están medidos. El siguiente paso es el contexto: qué parte del repositorio ve el modelo y cómo se la encuentra.",
+      }),
+      pbeat({
+        lines: [
+          out(`consulta: ${search.query} → intent: ${search.intent}`),
+          dim("STRUCTURAL: patrón con $ o $$$ · IMPACT: palabras de impacto · RELATIONSHIP · SEMANTIC · TEXT: el resto"),
+        ],
+        snippet: "intent-router", find: ['return "TEXT"', 'return "IMPACT"', 'return "RELATIONSHIP"'],
+        status: { state: "ok", text: `intent ${search.intent}` },
+        note: "El router decide la herramienta sin llamar a un modelo: reglas fijas sobre la consulta. Una consulta sin pistas, como validate_user, se trata como texto.",
+      }),
+      pbeat({
+        command: `${PUDU}repo search ${search.query} --repo tests/fixtures/repos/python-small --json`,
+        lines: [
+          out(`intent: ${search.intent} · engine: ${search.engine} · query: ${search.query}`),
+          ...search.matches.map((match) => ok(match)),
+          dim(`${search.match_count} coincidencias`),
+        ],
+        snippet: "rg-search", find: ['"-F"', '"--json"'],
+        status: { state: "ok", text: `${search.match_count} coincidencias literales` },
+        note: "rg busca texto literal en todo el fixture: encuentra la definición y las llamadas, pero también una mención en notes.txt, que no es código.",
+      }),
+      pbeat({
+        lines: [
+          warn("ast-grep: no disponible en este equipo"),
+          dim("la búsqueda estructural se muestra como no disponible; no se simula su resultado"),
+        ],
+        snippet: "intent-router", find: ['return "STRUCTURAL"'],
+        status: { state: "warn", text: "estructural no disponible" },
+        note: "La búsqueda estructural entiende la forma del código, pero necesita ast-grep. En esta máquina no está instalado, y se muestra así en lugar de inventar un resultado.",
+      }),
+      pbeat({
+        command: `${PUDU}repo graph --repo <copia temporal de python-small> --json`,
+        lines: [
+          out(`backend: ${graph.backend}`),
+          out(`${graph.node_count} nodos · ${graph.edge_count} aristas (${graph.edge_kinds.definitions} definitions · ${graph.edge_kinds.calls} calls)`),
+          out(`esfuerzo: ${graph.effort.label} (${graph.effort.origin}, puntaje ${graph.effort.score})`),
+          warn(`estimación de tokens: ${graph.token_estimate.value} (${graph.token_estimate.origin})`),
+        ],
+        snippet: "code-graph", find: ["visit_Call", '"calls"'],
+        status: { state: "ok", text: "grafo AST generado" },
+        note: "El grafo se construye con ast, sin ejecutar el código. Los nodos son archivo, módulo, funciones, clase y nombres llamados; las aristas son definiciones y llamadas.",
+        visual: { type: "graph", title: "Grafo AST de python-small", highlight: "all" },
+      }),
+      pbeat({
+        lines: [
+          ok(`llamadas a validate_user: ${graph.calls_into_validate_user.map((call) => `${call.from} (${call.file}:${call.line})`).join(" · ")}`),
+          dim("la búsqueda de texto no distingue una llamada de una mención; el grafo sí"),
+        ],
+        snippet: "code-graph", find: ["visit_Call", "RESOLVED"],
+        status: { state: "ok", text: "llamadas resueltas" },
+        note: "Con el grafo se puede preguntar quién llama a validate_user: dos funciones, authenticate y check. Es la pregunta de impacto que la búsqueda de texto no responde.",
+        visual: { type: "graph", title: "Quién llama a validate_user", highlight: "calls" },
+      }),
+      pbeat({
+        lines: [
+          out(`python-small: ${graph.node_count} nodos y ${graph.edge_count} aristas caben en una pantalla`),
+          warn(profile ? `Transformers: ${formatInt(profile.totals.source_files)} archivos Python de producto` : "Transformers: miles de archivos Python"),
+        ],
+        status: { state: "warn", text: "cambio de escala" },
+        note: transformers,
+      }),
+    ],
+    concepts: [
+      { title: "Texto, estructura y relaciones", text: "La búsqueda literal encuentra texto; la estructural entiende la forma del código; el grafo conecta definiciones y llamadas. Cada herramienta responde una pregunta distinta." },
+      { title: "Local y declarado", text: "Las estimaciones de esfuerzo y de tokens se marcan DERIVED o ESTIMATED. Las herramientas que no están instaladas se declaran no disponibles." },
+    ],
+  };
+
+  // ------------------------------------------------ Trabajador local de tareas (opcional)
+  const contextNode = WORKER_FLOW.nodes.find((node) => node.id === "context");
+  const [filesLimit, perFile, totalLimit] = contextNode.sublabel.split(" · ");
+  const trabajador = {
+    id: "trabajador",
+    title: "Trabajador local de tareas",
+    concept: {
+      title: "Del repositorio a una tarea acotada",
+      text: "El trabajador local junta lo anterior: toma una tarea y un repositorio, arma un contexto pequeño y de solo lectura, elige un modelo instalado, lo ejecuta en Ollama y comprueba la forma de la respuesta.",
+    },
+    snippets: [],
+    beats: [
+      pbeat({
+        command: 'npx pudu-ai task run --task "Summarize the authentication flow" --repo . --model auto --json --no-network',
+        lines: [dim("tarea → esfuerzo → contexto acotado → modelo local → verificación → respuesta JSON"), warn("no se ejecuta en vivo: solo se explica el flujo")],
+        status: { state: "warn", text: "flujo documentado" },
+        note: "Una sola orden recibe la tarea y el repositorio. Esta presentación no la ejecuta; describe el flujo documentado del trabajador.",
+        visual: { type: "worker", title: "Flujo del trabajador local", revealed: 2 },
+      }),
+      pbeat({
+        lines: [
+          out(`contexto: hasta ${filesLimit.replace("arch.", "archivos")}, ${perFile.replace("KB", "KB por archivo")} y ${totalLimit.replace("KB", "KB en total")}`),
+          out("solo lectura: omite secretos, enlaces simbólicos y directorios excluidos"),
+          out("ruteo local: modelo explícito instalado, o el historial verificado; sin nube"),
+        ],
+        status: { state: "ok", text: "contexto y ruteo" },
+        note: "El contexto es pequeño a propósito y se arma sin escribir nada. El modelo se elige entre los instalados, igual que en el capítulo de elección.",
+        visual: { type: "worker", title: "Flujo del trabajador local", revealed: 4 },
+      }),
+      pbeat({
+        lines: [
+          out("Ollama local por HTTP en 127.0.0.1: sin shell ni edición de archivos"),
+          out("verificación: JSON válido y campos pedidos; no valida hechos"),
+          out("telemetría local: agregados por repositorio, sin cuerpos de texto"),
+        ],
+        status: { state: "ok", text: "ejecución y evidencia" },
+        note: "La forma de la respuesta se comprueba, la veracidad no. Esa distinción es la misma del capítulo del modelo en vivo: validez estructural no es veracidad.",
+        visual: { type: "worker", title: "Flujo del trabajador local", revealed: 8 },
+      }),
+    ],
+    concepts: [
+      { title: "Límites visibles", text: "El trabajador no ejecuta comandos ni edita archivos: lee un contexto acotado y devuelve texto verificable en su forma." },
+      { title: "Origen del diagrama", text: "Este diagrama replica el flujo documentado en docs/diagrams del repositorio de pudu-ai; esa página no se sirve en esta demostración." },
+    ],
+  };
+
+  const all = { maquina, estimar, medir, variacion, contraste, puntaje, elegir, lanzamiento, agentlab, trabajador };
+  for (const item of Object.values(all)) {
+    item.disclaimer = DISCLAIMER;
+    item.concepts = item.concepts || [item.concept];
+  }
+  return all;
 }

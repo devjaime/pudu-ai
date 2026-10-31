@@ -157,7 +157,7 @@ class PresentationUiTests(unittest.TestCase):
 
 
 class JourneyShellTests(unittest.TestCase):
-    def test_repository_chapter_comes_first_after_the_cover(self):
+    def test_repository_chapter_follows_the_local_model_chapters(self):
         html = (WEB / "index.html").read_text(encoding="utf-8")
         positions = [html.index(f'data-chapter="{chapter}"') for chapter in ("portada", "repositorio", "impacto", "metodo")]
         self.assertEqual(positions, sorted(positions))
@@ -206,8 +206,9 @@ class JourneyShellTests(unittest.TestCase):
 
     def test_step_chapters_follow_the_journey_order_and_close_with_the_build_recap(self):
         html = (WEB / "index.html").read_text(encoding="utf-8")
-        order = ["portada", "repositorio", "impacto", "metodo", "identidad", "ast", "ubicaciones", "medicion",
-                 "estados", "demostracion", "cierre"]
+        order = ["portada", "maquina", "estimar", "medir", "variacion", "contraste", "puntaje", "elegir",
+                 "lanzamiento", "agentlab", "trabajador", "repositorio", "impacto", "metodo", "identidad", "ast",
+                 "ubicaciones", "medicion", "estados", "demostracion", "cierre"]
         self.assertEqual(re.findall(r'<section class="chapter[^"]*"[^>]*data-chapter="([a-z]+)"', html), order)
         for chapter in ("identidad", "ast", "ubicaciones", "medicion", "estados"):
             with self.subTest(chapter=chapter):
@@ -254,6 +255,80 @@ class JourneyShellTests(unittest.TestCase):
         self.assertIn(f"{dotted(profile['totals']['source_files'])} archivos Python", visible)
         self.assertIn(f"{dotted(profile['totals']['test_files'])} archivos Python de pruebas", visible)
         self.assertIn(f"{profile['totals']['model_directories']} directorios de modelos", visible)
+
+
+class LocalModelChapterTests(unittest.TestCase):
+    NEW = ("maquina", "estimar", "medir", "variacion", "contraste", "puntaje", "elegir", "lanzamiento", "agentlab",
+           "trabajador")
+    OPTIONAL = ("variacion", "puntaje", "lanzamiento", "trabajador")
+
+    def setUp(self):
+        self.html = (WEB / "index.html").read_text(encoding="utf-8")
+        self.script = (WEB / "journey.js").read_text(encoding="utf-8")
+        self.model = (WEB / "journey-model.mjs").read_text(encoding="utf-8")
+        self.css = (WEB / "journey.css").read_text(encoding="utf-8")
+        self.visible = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", self.html)).casefold()
+
+    def test_new_chapters_exist_and_come_before_the_repository_chapter(self):
+        repository = self.html.index('data-chapter="repositorio"')
+        previous = self.html.index('data-chapter="portada"')
+        for chapter in self.NEW:
+            with self.subTest(chapter=chapter):
+                position = self.html.index(f'data-chapter="{chapter}"')
+                self.assertGreater(position, previous)
+                self.assertLess(position, repository)
+                previous = position
+                self.assertRegex(self.html, rf'data-chapter="{chapter}"[\s\S]*?data-step-root="{chapter}"')
+                self.assertIn(f'data-nav="{chapter}"', self.html)
+
+    def test_optional_chapters_are_badged_and_hidden_from_the_dots_in_short_mode(self):
+        for chapter in self.OPTIONAL:
+            with self.subTest(chapter=chapter):
+                self.assertRegex(self.html, rf'<section class="chapter[^"]*"[^>]*data-chapter="{chapter}"[^>]*data-optional="true"')
+                self.assertRegex(self.html, rf'<li[^>]*data-optional="true"[^>]*><a class="journey-dot"[^>]*data-nav="{chapter}"')
+        self.assertIn("opcional", self.visible)
+        self.assertIn("opt-badge", self.html)
+        self.assertIn("[data-optional=\"true\"][hidden]", self.css)
+
+    def test_talk_length_toggle_is_accessible_and_persisted_per_session(self):
+        self.assertRegex(self.html, r'id="talk-mode"[^>]*role="group"[^>]*aria-label="Duración de la charla"')
+        for minutes in ("30", "60"):
+            self.assertRegex(self.html, rf'<button[^>]*data-talk-mode="{minutes}"[^>]*aria-pressed="(?:true|false)"')
+        self.assertIn("charla", self.visible)
+        self.assertIn("sessionStorage", self.script)
+        self.assertIn("talk-timing", self.html)
+        self.assertIn("aria-live", self.html[self.html.index('id="talk-timing"') - 200:self.html.index('id="talk-timing"') + 200])
+
+    def test_journey_loads_the_snapshot_and_keeps_estimates_apart_from_measurements(self):
+        self.assertIn("/api/presentation/pudu-ai-snapshot.json", self.script)
+        self.assertIn("buildPuduTranscripts", self.script)
+        self.assertIn("buildSceneSpecs", self.script)
+        for phrase in ("no se ejecuta en vivo", "solo estimado", "medido el", "source: estimated", "estimado",
+                       "no disponible en este equipo"):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, self.model)
+        for needle in ("Solo en este equipo",):
+            self.assertIn(needle, self.html)
+
+    def test_no_voseo_or_tuteo_across_html_and_scripts(self):
+        combined = (self.html + self.script + self.model).casefold()
+        for word in ("pulsá", "validá", "tenés", "podés", "hacé", "seleccioná", "mirá", "elegí", "avanzá", "usá "):
+            with self.subTest(word=word):
+                self.assertNotIn(word, combined)
+
+    def test_scenes_have_fallbacks_and_follow_the_view_toggle_and_reduced_motion(self):
+        for needle in ("SpecScene3D", "SpecSvgView", "webglAvailable", "reduceMotion", "visibilitychange", "devicePixelRatio",
+                       "forceContextLoss", "prefers-reduced-motion"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, self.script)
+        self.assertIn("Math.min(window.devicePixelRatio || 1, 2)", self.script)
+        self.assertIn("sessionStorage", self.script)
+
+    def test_stat_counters_never_wrap(self):
+        rule = re.search(r"\.stat-value\{[^}]*\}", self.css).group(0)
+        self.assertIn("white-space:nowrap", rule)
+        self.assertIn("tabular-nums", rule)
+        self.assertIn("overflow", rule)
 
 
 if __name__ == "__main__":
