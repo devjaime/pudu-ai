@@ -63,7 +63,7 @@ Show the PyCon audience how to use local models for concrete tasks, one task at 
   - `pycon_web` routes for house runs and state.
   - A recorded fallback captured from a real `gemma4:e4b` run.
   - Route: delegated writer.
-- [ ] UC-003 — House 3D chapter (`casa`), the finale in both modes:
+- [x] UC-003 — House 3D chapter (`casa`), the finale in both modes:
   - a `house` scene with lamp glow and color tween, plus the SVG fallback
   - tool calls drawn as particles from the model to each device
   - live controls with presets and a recorded fallback
@@ -117,6 +117,16 @@ Show the PyCon audience how to use local models for concrete tasks, one task at 
   - Routes: `GET /api/house`, `POST /api/house/runs`, `GET /api/house/runs/<32hex>[?after=N]`, and `/api/presentation/house-runs.json`. No prompt was tuned per scenario and the system prompt was not changed after the first run.
   - Honest note: no live scenario triggered a policy violation, because the preset prompts already list the steps in a safe order. The rules are pinned by unit tests. A custom prompt can trigger one live from the default state, for example arming the alarm in `away` mode and then asking to unlock the front door.
 
+- 2026-10-31: UC-003 done in `0d5550d` (`feat(pycon): add policy scenario and refresh house recording`) and `986c9e7` (`feat(pycon): add live 3d house finale chapter`). Route: delegated writer, writer trigger: 2+ non-trivial files (naturally above the ~400-line planning heuristic: two new web modules, chapter wiring, CSS, tests, runbook). TDD: RED (missing `puerta_con_alarma`, missing `house-model.mjs`, missing assets, chapter order and runbook rows) then GREEN: 450 Python tests with 3 live tests skipped, 116 Node tests (journey model, run state, house model).
+  - Fifth scenario `puerta_con_alarma` (alarm away, nobody home, "Llegó un repartidor: abra la puerta principal..."). Re-recorded all five with the same seed 7, `num_ctx` 4096, temperature 0; no prompt was tuned; model unloaded and `/api/ps` empty:
+    - `buenas_noches`: 5/6 (again `luz_entrada` left on), 17 executed, 0 policy, 27.6 s, 30.8 tok/s.
+    - `llega_visita`: 4/4, 6 executed, 0 policy, 8.9 s, 29.6 tok/s.
+    - `fuga_bano_2`: 3/3, 3 executed, 0 policy, 7.6 s, 26.7 tok/s.
+    - `salir_de_casa`: 5/5, 21 executed, 0 policy, 20.1 s, 32.3 tok/s.
+    - `puerta_con_alarma`: 3/3, 4 executed, 2 policy violations (`set_lock` refused by `unlock_blocked_alarm_away`, `set_alarm home` refused by `disarm_requires_occupant`), then `notify`; door still locked, alarm still away; 10.0 s, 23.0 tok/s.
+  - Chapter `casa` is the finale of both modes (`house-model.mjs` and `house.js`, all assets under the 256 KiB cap; `journey-model.mjs` untouched except the registry). `demostracion` is optional (60 only). Minutes, 30 / 60: `casa` 2 / 5 and `demostracion` 0 / 2; to make room `identidad`, `ast` and `ubicaciones` went from 2 to 1 in the 60 mode. Totals stay exact (30 and 60); 17 chapters in 30 min, 24 in 60 min. UC-008 does the final rebalancing.
+  - Browser checks on a throwaway :8777 server (stopped afterwards): 1440x900 and 390x844, one live `fuga_bano_2` run with `gemma4:e4b` (3/3, 6 s), recorded replays of `buenas_noches` and `puerta_con_alarma`, 3D and 2D views, a simulated 503 on POST giving the automatic fallback, no horizontal overflow, no console errors except the favicon. Screenshots in `docs/demos/pycon-2026/.playwright-mcp/` (untracked): `casa-1440-idle2.png`, `casa-1440-live-done.png`, `casa-1440-recorded-mid.png`, `casa-1440-2d.png`, `casa-1440-policy-2d.png`, `casa-390-top.png`.
+
 ## House JSON contract (for UC-003)
 
 All house JSON is served by `pycon_web` with the same host/Origin checks, strict CSP and `no-store` as the rest of the API. The implementation is `python/pudu_agent/house.py` (simulator, tools, scenarios) and `HouseService` in `python/pudu_agent/pycon_web.py`. Everything is simulated; show the `label` field.
@@ -141,4 +151,4 @@ All house JSON is served by `pycon_web` with the same host/Origin checks, strict
 
 ## Next step
 
-UC-003.
+UC-004.
