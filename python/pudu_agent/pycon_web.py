@@ -15,7 +15,10 @@ import stat
 import threading
 import uuid
 
-from pudu_agent.model_client import ModelInfo, OllamaClient, validate_endpoint
+from pudu_agent import house as house_sim
+from pudu_agent.gemma4_smoke import validate_model
+from pudu_agent.model_client import ModelInfo, OllamaClient, OllamaError, validate_endpoint
+from pudu_agent.tool_loop import ChatTransport
 from pudu_agent.transformers_ollama_demo import (
     DEFAULT_OLLAMA_URL,
     FIXTURE,
@@ -31,6 +34,11 @@ MAX_EVENT_TEXT = 240
 MAX_RESULT_BYTES = 16 * 1024
 MAX_ERROR_TEXT = 400
 MAX_RUNS = 8
+MAX_HOUSE_EVENTS = 400
+MAX_HOUSE_TEXT = 1000
+HOUSE_NUM_CTX = 4096
+HOUSE_REQUEST_KEYS = {"model", "digest", "scenario", "prompt"}
+HOUSE_ERROR = "House run failed."
 RUN_ID_RE = re.compile(r"^[0-9a-f]{32}$")
 MANIFEST_ID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 MAX_MANIFEST_BYTES = 64 * 1024
@@ -459,10 +467,138 @@ class DemoService:
             return None if record is None else list(record["events"])
 
 
-def create_server(service=None, host="127.0.0.1", port=0):
+def _scrub_tree(value, limit=MAX_HOUSE_TEXT):
+    """Bound and scrub every string in a JSON-like tree (paths, URLs, secrets); keys and numbers are kept."""
+    if isinstance(value, str):
+        return _bounded_text(value, limit)
+    if isinstance(value, dict):
+        return {str(key): _scrub_tree(child, limit) for key, child in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_scrub_tree(child, limit) for child in value]
+    return value
+
+
+def _house_transport(endpoint):
+    return ChatTransport(endpoint, num_ctx=HOUSE_NUM_CTX, seed=house_sim.DEFAULT_SEED, temperature=0, keep_alive="5m",
+                         timeout=300)
+
+
+class HouseService:
+    """Coordinates one simulated-house run at a time; all external behavior is injectable for tests."""
+
+    def __init__(self, *, client_factory=OllamaClient, transport_factory=_house_transport,
+                 runner=house_sim.run_house_scenario, endpoint=DEFAULT_OLLAMA_URL):
+        self.endpoint = validate_endpoint(endpoint)
+        self.client_factory = client_factory
+        self.transport_factory = transport_factory
+        self.runner = runner
+        self.lock = threading.RLock()
+        self.runs = {}
+        self.active_run = None
+
+    def models(self):
+        return _model_records(self.client_factory(self.endpoint, timeout=10).list_model_details())
+
+    @staticmethod
+    def _validated_request(tag, digest, scenario, prompt):
+        validate_model(tag)
+        if digest is not None and (not isinstance(digest, str) or not digest):
+            raise ValueError("digest must be a non-empty string when provided")
+        if (scenario is None) == (prompt is None):
+            raise ValueError("provide exactly one of scenario or prompt")
+        if scenario is not None:
+            if not isinstance(scenario, str) or scenario not in house_sim.SCENARIO_BY_ID:
+                raise ValueError("unknown scenario")
+            return None
+        if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > house_sim.MAX_PROMPT_CHARS:
+            raise ValueError(f"prompt must be non-empty text of at most {house_sim.MAX_PROMPT_CHARS} characters")
+        return prompt
+
+    def start(self, tag, digest, scenario, prompt):
+        prompt = self._validated_request(tag, digest, scenario, prompt)
+        with self.lock:
+            if self.active_run is not None:
+                raise RuntimeError("another house run is active")
+            try:
+                models = self.models()
+            except OllamaError as error:
+                raise ConnectionError("model inventory is unavailable") from error
+            installed = next((item for item in models if item["tag"] == tag), None)
+            if installed is None or (digest is not None and installed["digest"] != digest):
+                raise ValueError("selected model identity is not currently installed")
+            run_id = uuid.uuid4().hex
+            if scenario is not None:
+                chosen = house_sim.SCENARIO_BY_ID[scenario]
+                state = house_sim.scenario_state(chosen)
+                info = {"id": chosen.id, "title": chosen.title, "description": chosen.description,
+                        "prompt": chosen.prompt, "custom": False}
+            else:
+                state = house_sim.HouseState()
+                info = {"id": "custom", "title": "Pedido libre", "description": "Pedido libre sin comprobaciones.",
+                        "prompt": _bounded_text(prompt, house_sim.MAX_PROMPT_CHARS), "custom": True}
+            record = {"run_id": run_id, "status": "queued", "scenario": info, "model": tag,
+                      "events": deque(maxlen=MAX_HOUSE_EVENTS), "last_seq": 0, "house": state,
+                      "state_before": state.snapshot(), "result": None, "error": None,
+                      "created_at": datetime.now(timezone.utc).isoformat()}
+            self.runs[run_id] = record
+            while len(self.runs) > MAX_RUNS:
+                oldest = next(iter(self.runs))
+                if oldest == self.active_run:
+                    break
+                del self.runs[oldest]
+            self.active_run = run_id
+        thread = threading.Thread(target=self._execute, args=(record, tag, scenario, prompt), daemon=True)
+        thread.start()
+        return {"run_id": run_id, "status": "queued"}
+
+    def _execute(self, record, tag, scenario, prompt):
+        with self.lock:
+            record["status"] = "running"
+
+        def observe(event):
+            safe = _scrub_tree(event)
+            with self.lock:
+                record["events"].append(safe)
+                record["last_seq"] = max(record["last_seq"], safe.get("seq", 0))
+
+        status, error, result = "failed", HOUSE_ERROR, None
+        try:
+            outcome = self.runner(self.transport_factory(self.endpoint), tag, scenario_id=scenario,
+                                  custom_prompt=prompt, on_event=observe, state=record["house"])
+            result = _scrub_tree({key: outcome.get(key) for key in ("status", "final_text", "checks", "totals")})
+            if outcome.get("status") == "error":
+                error = "Model request failed."
+            else:
+                status, error = "completed", None
+        except Exception:
+            result = None
+        with self.lock:
+            record["result"], record["error"], record["status"] = result, error, status
+            if self.active_run == record["run_id"]:
+                self.active_run = None
+
+    def get_run(self, run_id, after=0):
+        if not isinstance(run_id, str) or not RUN_ID_RE.fullmatch(run_id):
+            return None
+        with self.lock:
+            record = self.runs.get(run_id)
+            if record is None:
+                return None
+            result = record["result"] or {}
+            return {"run_id": run_id, "status": record["status"], "created_at": record["created_at"],
+                    "scenario": record["scenario"], "model": record["model"],
+                    "label": house_sim.LABEL, "state_before": record["state_before"],
+                    "state": record["house"].snapshot(), "event_count": record["last_seq"],
+                    "events": [event for event in record["events"] if event.get("seq", 0) > after],
+                    "loop_status": result.get("status"), "final_text": result.get("final_text"),
+                    "checks": result.get("checks"), "totals": result.get("totals"), "error": record["error"]}
+
+
+def create_server(service=None, host="127.0.0.1", port=0, house=None):
     if host != "127.0.0.1":
         raise ValueError("web server must bind the literal IPv4 loopback address 127.0.0.1")
     service = service or DemoService()
+    house_service = house or HouseService(endpoint=getattr(service, "endpoint", DEFAULT_OLLAMA_URL))
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "PuduPyCon/1"
@@ -563,6 +699,17 @@ def create_server(service=None, host="127.0.0.1", port=0):
                 else:
                     self._bytes(200, raw, content_type)
                 return
+            if self.path == "/api/house":
+                self._json(200, house_sim.catalog())
+                return
+            house_match = re.fullmatch(r"/api/house/runs/([0-9a-f]{32})(?:\?after=(\d{1,6}))?", self.path)
+            if house_match:
+                value = house_service.get_run(house_match.group(1), int(house_match.group(2) or 0))
+                if value is None:
+                    self._json(404, {"error": "run not found"})
+                else:
+                    self._json(200, value)
+                return
             match = re.fullmatch(r"/api/runs/([0-9a-f]{32})(/events)?", self.path)
             if match:
                 value = service.get_events(match.group(1)) if match.group(2) else service.get_run(match.group(1))
@@ -574,13 +721,19 @@ def create_server(service=None, host="127.0.0.1", port=0):
             self._json(404, {"error": "not found"})
 
         def do_POST(self):
-            if self.path != "/api/runs":
+            if self.path not in ("/api/runs", "/api/house/runs"):
                 self._json(404, {"error": "not found"})
                 return
             if not self._same_origin_mutation():
                 return
             try:
                 value = self._body()
+                if self.path == "/api/house/runs":
+                    if "model" not in value or not set(value) <= HOUSE_REQUEST_KEYS:
+                        raise ValueError("request must contain model and one of scenario or prompt")
+                    self._json(202, house_service.start(value["model"], value.get("digest"), value.get("scenario"),
+                                                        value.get("prompt")))
+                    return
                 if set(value) != {"model", "digest"}:
                     raise ValueError("request must contain only model and digest")
                 self._json(202, service.start(value["model"], value["digest"]))
