@@ -50,7 +50,7 @@ Turn the local PyCon demo web into a guided, animated case journey: first show h
 - [x] PJ-003 — Journey shell and chapter 1: chapter navigation, the 3D repository graph built with three.js (subpackages as clusters, import edges, complexity encoded in size and color), animated statistics, and the 2D fallback. Route: delegated writer.
 - [x] PJ-004 — Step chapters: simulated TUI playback for identity, AST collection, locations, measurement, and limits; a synchronized code panel; animations; the live Ollama chapter; the closing chapter. Route: delegated writer.
 - [x] PJ-006 — Talk data snapshot (`pudu_agent.talk_snapshot`): run fixed read-only pudu-ai commands (`hardware`, `models`, `doctor`, `history`, `recommend`, `tasks --for code`, all with `--json --no-network` via `npm run pudu-ai --`) plus `ollama show` for quantization. Redact `/Users/...`, `sha256-...`, `model.path`, and `runtime.command`. Write the deterministic `evidence/pudu-ai-snapshot.json` with honest capture and measurement dates. Extend `/api/journey/code` with text-anchored TypeScript snippets: the fit formula in `src/compatibility/local.ts`, the llama-bench invocation in `src/benchmark/engine.ts`, score weights in `src/benchmark/score.ts`, the presets, and the intent router. Route: delegated writer (after PJ-003/PJ-004 land).
-- [ ] PJ-007 — pudu-ai chapters before the repository chapter:
+- [x] PJ-007 — pudu-ai chapters before the repository chapter:
   - Core: "IA local en su máquina" (hardware plus inventory); "Estimar antes de medir" (fit formula and grades); "Medir de verdad" (llama-bench, pp vs tg, 5 real runs, estimated vs measured); "Elegir un modelo para una tarea"; "De modelos a repositorios" (rg vs ast-grep vs graph, the intent router, the python-small fixture with 8 nodes and 9 edges, the worker).
   - A talk-length mode (30 min core vs 60 min with optional chapters): run-to-run variance and presets, scoring weights, detected agents, and a live `task run` on the isolated Ollama.
   - Trim the case chapters to about 10 minutes.
@@ -115,6 +115,15 @@ A delegated read-only mapping of the pudu-ai CLI and its existing data is in pro
 - Orchestrator spot check: no `/Users`, `/private`, `/Volumes`, `sha256-`, or name strings in the snapshot. No attribution trailers in the commits. Suite OK (skipped=1).
   - Note: 90 iCloud-dataless git objects were observed. Materialize them before the final push.
 
+- PJ-007 (`4d85376`), frontend writer:
+  - TDD: RED was 24 of 42 node tests and 12 failures plus 10 UI errors. GREEN is 47 node tests and 26 UI tests; the full Python suite is OK (skipped=1).
+  - Chapters: 17 in the 30-minute mode and 21 in the 60-minute mode. Six local-model chapters come before the repository chapter: maquina, estimar, medir, contraste, elegir, agentlab. Four optional chapters: variacion, puntaje, lanzamiento, trabajador.
+  - Scenes and data: three 3D scenes (memory volume with a quantization morph, token stream at measured tg, estimated vs measured with swap overflow), each with an SVG fallback. The score of 53 or 81 is reproduced exactly from grade points × weights.
+  - Fixes and tests: TypeScript highlighting added; counters no longer wrap. Pinned order tests were deliberately updated.
+  - QA: keyboard walk at three viewports with no console or CSP errors.
+- Orchestrator spot check: tests OK (Python OK skipped=1; node 47/0); no voseo; fixture clean; no attribution.
+  - Defect: in the `contraste` scene at 1920x1080 the qwen3:8b row is clipped at the bottom of the canvas. Fix it in PJ-005.
+
 ## pudu-ai mapping (2026-10-31)
 
 - Real measured history exists: 5 llama-bench quick runs (512/128/3) dated 2026-09-07 UTC.
@@ -131,4 +140,4 @@ A delegated read-only mapping of the pudu-ai CLI and its existing data is in pro
 
 ## Next step
 
-PJ-007 (frontend writer), then PJ-005.
+PJ-005 (docs writer + contraste framing fix), then orchestrator final QA and fast-forward of main.
