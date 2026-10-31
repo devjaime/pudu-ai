@@ -49,7 +49,7 @@ Add two optional chapters to the 60-minute talk mode of the PyCon journey web:
 
 - [x] GH-001 — Gemma 4 smoke evidence: `pudu_agent.gemma4_smoke` (stdlib only, loopback Ollama only) and the committed `docs/demos/pycon-2026/evidence/gemma4-e4b-smoke.json`, served through the presentation asset allowlist. Route: delegated writer.
 - [x] GH-002 — Chapter "Gemma 4" (60-min, optional): a "senses" scene (text, image, tools, thinking into the memory volume; audio drawn as declared but not measured), plus example beats from the evidence JSON. Route: delegated writer.
-- [ ] GH-003 — Chapter "Local + cloud" (60-min, optional): a routing scene showing a task, local triage and redaction, cloud escalation with redacted evidence only, and local verification. Labeled illustrative. Route: delegated writer.
+- [x] GH-003 — Chapter "Local + cloud" (60-min, optional): a routing scene showing a task, local triage and redaction, cloud escalation with redacted evidence only, and local verification. Labeled illustrative. Route: delegated writer.
 - [ ] GH-004 — Runbook and closing: minutes tables, "Qué decir", the 60-minute sequence, visual QA at desktop and mobile widths, and a fast-forward of `main`. Route: inline plus a browser check.
 
 ## Acceptance criteria
@@ -66,6 +66,8 @@ Add two optional chapters to the 60-minute talk mode of the PyCon journey web:
 
 - 2026-10-31: GH-002 done in `2650f9a` (route: delegated writer, writer trigger: 2+ non-trivial files). Chapter `gemma` (60-min only, optional, 4 min) inserted between `lanzamiento` and `agentlab`: 22 chapters in 60 min, 17 in 30 min unchanged. 60-minute trims to keep the total at 60: `medir` 5 to 4, `repositorio` 4 to 3, `demostracion` 6 to 4. New `senses` scene (weights estimated as 7.5 x 0.65 = 4.88 GB, four measured input streams plus audio drawn as an outline labeled "declarado, no probado", declared context window against the installed models), a `vision` visual with the screenshot thumbnail and a "lo que inventó" callout (slips derived from the recorded answer, pinned by a test), and snippets `gemma-probe-payload` and `gemma-tokens-per-second`. RED first (node 14 failing, Python 7 failures and 8 errors), then GREEN: Python 240 tests OK (1 skipped), node 62/62. Runbook table, "Qué decir" and the 60-minute sequence updated. Note: a pycon_web process started before GH-001 returns 404 for `gemma4-e4b-smoke.json`; restart it to see the chapter.
 
+- 2026-10-31: GH-003 done in `36eaa51` (route: delegated writer, writer trigger: 2+ non-trivial files). Chapter `hibrido` (60-min only, optional, 4 min, "Local + cloud") inserted between `trabajador` and `repositorio`: 23 chapters in 60 min, 17 in 30 min unchanged. 60-minute trims to keep the total at 60: `maquina` 4 to 3, `variacion` 3 to 2, `puntaje` 3 to 2, `trabajador` 3 to 2 (GH-002 trims untouched). New `hybrid` scene (4 views: machine plus frontier plus cloud outline, local triage with measured rates and a redaction filter, one thin redacted-evidence stream across the frontier, answer returning to local AST/rg/tests and a human), 9 beats all labeled "diseño ilustrativo · no se ejecuta en esta charla", snippets `redaction-scrub` and `cloud-tag-guard`. Only measured local figures (32 t/s, 1,6 s, 18,7, 16,7) are shown; the redaction example is pinned against the real `scrub()` in the Python suite. RED first (node 18 failing, Python 8 failures and 9 errors), then GREEN: Python 242 tests OK (1 skipped), node 75/75. Runbook table, "Qué decir", trims and the 60-minute sequence updated; READMEs say six optional chapters.
+
 ## Next step
 
-GH-003.
+GH-004.
