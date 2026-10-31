@@ -2,6 +2,7 @@
 
 import hashlib
 from html.parser import HTMLParser
+import json
 from pathlib import Path
 import re
 import tempfile
@@ -55,9 +56,10 @@ class PresentationUiTests(unittest.TestCase):
     def test_gemma4_evidence_is_in_the_presentation_allowlist_with_the_right_types(self):
         self.assertEqual(PRESENTATION_ASSETS["gemma4-e4b-smoke.json"][1], "application/json")
         self.assertEqual(PRESENTATION_ASSETS["gemma4-vision-input.png"][1], "image/png")
+        self.assertEqual(PRESENTATION_ASSETS["model-memory.json"][1], "application/json")
 
     def test_every_committed_presentation_asset_exists_and_fits_its_own_size_cap(self):
-        for name in ("gemma4-e4b-smoke.json", "gemma4-vision-input.png"):
+        for name in ("gemma4-e4b-smoke.json", "gemma4-vision-input.png", "model-memory.json"):
             relative, _content_type, limit = PRESENTATION_ASSETS[name]
             with self.subTest(name=name):
                 path = ROOT / relative
@@ -352,6 +354,31 @@ class LocalModelChapterTests(unittest.TestCase):
         self.assertIn("font-size:.9rem", base)
         # A bare `.scene-label` rule inside the media block loses to the later base rule; it must be more specific.
         self.assertRegex(mobile, r"\.scene-labels \.scene-label\{font-size:")
+
+    def test_gemma_chapter_loads_the_memory_evidence_with_a_schema_check_and_renders_it_with_the_table_visual(self):
+        self.assertIn("/api/presentation/model-memory.json", self.script)
+        self.assertIn("pudu.model-memory/v1", self.script)
+        self.assertIn("journeyData.memory", self.script)
+        self.assertIn("buildPuduTranscripts(data.snapshot, data.profile, data.smoke, data.memory)", self.script)
+        # The beat reuses the DOM-built table visual; the evidence is optional, so a failed load only hides that beat.
+        self.assertIn("¿Entra en mi máquina?", self.model)
+        self.assertIn("medido en este equipo · RSS de llama-server", self.model)
+        self.assertNotIn("innerHTML", self.script)
+
+    def test_committed_memory_evidence_is_a_complete_redacted_measurement(self):
+        data = json.loads((ROOT / PRESENTATION_ASSETS["model-memory.json"][0]).read_text(encoding="utf-8"))
+        self.assertEqual(data["schema"], "pudu.model-memory/v1")
+        self.assertEqual(data["contexts"], [4096, 32768])
+        self.assertGreaterEqual(len(data["models"]), 4)
+        for model in data["models"]:
+            with self.subTest(tag=model["tag"]):
+                self.assertEqual([run["requested_context"] for run in model["runs"]], data["contexts"])
+                for run in model["runs"]:
+                    self.assertEqual(run["status"], "ok")
+                    self.assertGreater(run["rss_gb"], 0)
+                    self.assertLessEqual(run["num_ctx"], model["context_length"])
+        self.assertNotRegex(json.dumps(data), r"/(?:Users|Volumes|private|opt|var)/|sha256-")
+        self.assertEqual(data["system"]["before"]["total_ram_gb"], 16.0)
 
     def test_gemma_chapter_loads_the_smoke_evidence_and_renders_the_vision_input_safely(self):
         self.assertIn("/api/presentation/gemma4-e4b-smoke.json", self.script)

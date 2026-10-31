@@ -1660,12 +1660,106 @@ function pbeat(partial) {
 const sceneBeat = (kind, step, note) =>
   pbeat({ view: "scene", scene: { kind, step }, note, status: null });
 
+// ---------------------------------------------------------------- measured RAM table (gemma chapter, "¿Entra en mi máquina?")
+
+export const MEMORY_SCHEMA = "pudu.model-memory/v1";
+const MEMORY_LABEL = "medido en este equipo · RSS de llama-server";
+const PRESSURE_NAMES = { 1: "normal", 2: "advertencia", 4: "crítica" };
+const contextLabel = (tokens) => (tokens % 1024 === 0 ? `${tokens / 1024}K` : formatInt(tokens));
+const memoryOk = (run) => run?.status === "ok" && Number.isFinite(run.rss_gb);
+const roundGb = (value) => Math.round(value * 100) / 100;
+
+// Everything the memory beat shows, derived once from the memory document; null when it is unusable.
+export function memoryFacts(memory) {
+  if (memory?.schema !== MEMORY_SCHEMA || !Array.isArray(memory.models) || !Array.isArray(memory.contexts)) return null;
+  const contexts = memory.contexts.filter(Number.isFinite);
+  const total = memory.system?.before?.total_ram_gb;
+  const models = memory.models.filter((item) => typeof item?.tag === "string" && Array.isArray(item.runs));
+  if (contexts.length < 2 || !Number.isFinite(total) || !models.some((item) => item.runs.some(memoryOk))) return null;
+  return { memory, models, low: contexts[0], high: contexts[contexts.length - 1], total };
+}
+
+function buildMemoryBeat(memory, focusTag) {
+  const facts = memoryFacts(memory);
+  if (!facts) return null;
+  const { models, low, high, total } = facts;
+  const runAt = (item, context) => item.runs.find((run) => run.requested_context === context);
+  const cell = (item, context) => {
+    const run = runAt(item, context);
+    if (!run) return "—";
+    if (!memoryOk(run)) return "falló";
+    return `${formatNum(run.rss_gb, 2)} GB${run.capped ? ` (tope ${contextLabel(run.num_ctx)})` : ""}`;
+  };
+  const processor = (item) => [...new Set(item.runs.filter(memoryOk).map((run) => run.processor).filter(Boolean))].join(" / ") || "—";
+  const rows = models.map((item) => [item.tag, cell(item, low), cell(item, high), processor(item)]);
+
+  // 1. The declared window of the chapter's model is not a tested one.
+  const focus = models.find((item) => item.tag === focusTag)
+    || models.reduce((best, item) => ((item.context_length || 0) > (best.context_length || 0) ? item : best), models[0]);
+  const declared = `La ventana de ${formatInt(focus.context_length)} tokens de ${focus.tag} es un dato declarado, no probado en este equipo: aquí solo se midió con ${contextLabel(low)} y ${contextLabel(high)}.`;
+
+  // 2. Two large models do not fit together: compare the two biggest measured figures with the machine RAM.
+  const pairSum = (context) => {
+    const sizes = models.map((item) => runAt(item, context)).filter(memoryOk).map((run) => run.rss_gb).sort((a, b) => b - a);
+    return sizes.length >= 2 ? roundGb(sizes[0] + sizes[1]) : null;
+  };
+  const sums = [pairSum(low), pairSum(high)];
+  const together = sums.every(Number.isFinite)
+    ? `Mantenga un modelo cargado a la vez: los dos modelos más grandes suman ${formatNum(sums[0], 2)} GB a ${contextLabel(low)} y ${formatNum(sums[1], 2)} GB a ${contextLabel(high)}, frente a ${formatNum(total)} GB de RAM que además usa el sistema.`
+    : `Mantenga un modelo cargado a la vez: la RAM de la máquina es de ${formatNum(total)} GB y el sistema también la usa.`;
+
+  // 3. Pre-warm, with the load seconds measured for the chapter's model.
+  const loads = focus.runs.filter(memoryOk).map((run) => run.load_seconds).filter(Number.isFinite);
+  const range = loads.length ? (Math.min(...loads) === Math.max(...loads) ? `${formatNum(loads[0], 1)} s` : `entre ${formatNum(Math.min(...loads), 1)} y ${formatNum(Math.max(...loads), 1)} s`) : null;
+  const prewarm = range
+    ? `Precaliente ${focus.tag} antes de mostrarlo: en esta medición la carga tardó ${range}, según el contexto.`
+    : `Precaliente ${focus.tag} antes de mostrarlo: la primera carga tarda.`;
+
+  // 4. Swap and memory pressure at capture time, and the advice to measure again.
+  const { before, after } = memory.system;
+  const runs = models.flatMap((item) => item.runs.filter(memoryOk).map((run) => ({ item, run })));
+  const levels = [...runs.map(({ run }) => run.pressure_level), before.pressure_level, after.pressure_level].filter(Number.isFinite);
+  const peak = Math.max(...levels, 1);
+  const peakRun = runs.find(({ run }) => run.pressure_level === peak);
+  const peakName = PRESSURE_NAMES[peak] || "desconocida";
+  const swapText = Number.isFinite(before.swap_used_gb) && Number.isFinite(after.swap_used_gb) && Number.isFinite(before.swap_total_gb)
+    ? `Al medir, el swap usado pasó de ${formatNum(before.swap_used_gb)} a ${formatNum(after.swap_used_gb)} GB de ${formatNum(before.swap_total_gb)} GB; `
+    : "Al medir, el swap no se pudo leer; ";
+  const pressureText = peak > 1
+    ? `la presión de memoria llegó a «${peakName}»${peakRun ? ` con ${peakRun.item.tag} a ${contextLabel(peakRun.run.requested_context)}` : ""}.`
+    : "la presión de memoria se mantuvo en «normal».";
+  const swap = `${swapText}${pressureText} Vuelva a medir el día de la charla, con las aplicaciones pesadas cerradas.`;
+
+  const columns = ["Modelo", `RAM a ${contextLabel(low)}`, `RAM a ${contextLabel(high)}`, "Procesador"];
+  return pbeat({
+    command: "PYTHONPATH=python python3 -m pudu_agent.model_memory_probe",
+    lines: [
+      dim(`captura del ${memory.captured} · ${memory.machine} · Ollama ${memory.ollama_version}`),
+      ...rows.map((row) => out(`${row[0].padEnd(11)} ${contextLabel(low)} ${row[1]} · ${contextLabel(high)} ${row[2]} · ${row[3]}`)),
+      dim(MEMORY_LABEL),
+      warn(declared),
+      warn(together),
+      warn(prewarm),
+      warn(swap),
+    ],
+    visual: {
+      type: "table",
+      title: "¿Entra en mi máquina?",
+      columns,
+      rows,
+      caption: MEMORY_LABEL,
+    },
+    status: { state: "warn", text: "¿Entra en mi máquina? Un modelo a la vez" },
+    note: `La tabla muestra la memoria que el proceso llama-server tenía residente con cada modelo instalado, uno por vez, ${MEMORY_LABEL}. La cifra de «ollama ps» no sirve para esto: es el tamaño de los pesos, no la memoria que el modelo ocupa en ejecución.`,
+  });
+}
+
 // ---------------------------------------------------------------- recorded playback for the Gemma 4 chapter
 
 const answerLines = (answer) => String(answer).split("\n").filter((line) => line.trim()).map((line) => out(line));
 const SMOKE_LABEL = "medido en este equipo · una corrida de humo";
 
-function buildGemmaTranscript(snapshot, smoke) {
+function buildGemmaTranscript(snapshot, smoke, memory = null) {
   const facts = gemmaFacts(snapshot, smoke);
   if (!facts) return null;
   const { model: info, probes, params, factor, gb, generated, context, totalGb } = facts;
@@ -1678,7 +1772,7 @@ function buildGemmaTranscript(snapshot, smoke) {
   const image = smoke.image || {};
   const capabilities = (info.capabilities || []).join(", ");
 
-  return {
+  const transcript = {
     id: "gemma",
     title: "Un modelo local, varios sentidos",
     concept: {
@@ -1786,6 +1880,10 @@ function buildGemmaTranscript(snapshot, smoke) {
       { title: "Validez estructural ≠ veracidad", text: "Una llamada a herramienta con JSON válido o una descripción bien escrita muestran que la forma es correcta. La corrección se verifica con el código y con revisión humana." },
     ],
   };
+  // "¿Entra en mi máquina?" sits right before the practical uses; without usable memory evidence only this beat is dropped.
+  const memoryBeat = buildMemoryBeat(memory, info.tag);
+  if (memoryBeat) transcript.beats.splice(transcript.beats.length - 1, 0, memoryBeat);
+  return transcript;
 }
 
 // ---------------------------------------------------------------- recorded playback for the local + cloud chapter
@@ -1883,7 +1981,7 @@ function buildHybridTranscript(snapshot, smoke) {
   };
 }
 
-export function buildPuduTranscripts(snapshot, profile = null, smoke = null) {
+export function buildPuduTranscripts(snapshot, profile = null, smoke = null, memory = null) {
   const machine = snapshot.machine;
   const totalGb = machine.memoryGb;
   const volume = memoryVolume(snapshot);
@@ -2346,7 +2444,7 @@ export function buildPuduTranscripts(snapshot, profile = null, smoke = null) {
 
 
   // ------------------------------------------------ Gemma 4: un modelo local, varios sentidos (opcional)
-  const gemma4 = buildGemmaTranscript(snapshot, smoke);
+  const gemma4 = buildGemmaTranscript(snapshot, smoke, memory);
   const hibrido = buildHybridTranscript(snapshot, smoke);
 
   // ------------------------------------------------ De modelos a repositorios (Agent Lab)

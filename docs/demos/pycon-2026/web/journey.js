@@ -1912,7 +1912,7 @@ function workerVisual(host, visual, animate) {
 
 // ---------------------------------------------------------------- recorded playback (steps 4 to 8)
 
-const journeyData = { profile: null, report: null, snapshot: null, smoke: null, snippets: new Map(), transcripts: null };
+const journeyData = { profile: null, report: null, snapshot: null, smoke: null, memory: null, snippets: new Map(), transcripts: null };
 
 function astVisual(host, animate) {
   const frame = el("div", "visual-frame");
@@ -2309,7 +2309,7 @@ function createStepPlayer(chapterIndex, transcript, rootEl, specs = null) {
 
 function buildSteps(data) {
   const caseSteps = data.report && data.profile ? buildTranscripts(data.report, data.profile) : null;
-  const puduSteps = data.snapshot ? buildPuduTranscripts(data.snapshot, data.profile, data.smoke) : null;
+  const puduSteps = data.snapshot ? buildPuduTranscripts(data.snapshot, data.profile, data.smoke, data.memory) : null;
   const specs = data.snapshot ? buildSceneSpecs(data.snapshot, data.smoke) : null;
   const transcripts = { ...(caseSteps || {}), ...(puduSteps || {}) };
   journeyData.transcripts = transcripts;
@@ -2369,6 +2369,7 @@ async function boot() {
   const codeRequest = getJson("/api/journey/code");
   const snapshotRequest = getJson("/api/presentation/pudu-ai-snapshot.json");
   const smokeRequest = getJson("/api/presentation/gemma4-e4b-smoke.json");
+  const memoryRequest = getJson("/api/presentation/model-memory.json");
   setupRepository(profileRequest);
 
   const initial = parseHash(location.hash);
@@ -2382,11 +2383,13 @@ async function boot() {
     : { chapter: 0, beat: 0 };
   show(first, { scrollTo: anchor });
 
-  const [profile, report, code, snapshot, smoke] = await Promise.allSettled([profileRequest, reportRequest, codeRequest, snapshotRequest, smokeRequest]);
+  const [profile, report, code, snapshot, smoke, memory] = await Promise.allSettled([profileRequest, reportRequest, codeRequest, snapshotRequest, smokeRequest, memoryRequest]);
   journeyData.profile = profile.status === "fulfilled" ? profile.value : null;
   journeyData.report = report.status === "fulfilled" ? report.value : null;
   journeyData.snapshot = snapshot.status === "fulfilled" && snapshot.value?.schema === "pudu.talk-snapshot/v1" ? snapshot.value : null;
   journeyData.smoke = smoke.status === "fulfilled" && smoke.value?.schema === "pudu.gemma4-smoke/v1" ? smoke.value : null;
+  // The RAM table is optional evidence: when it is missing or has another schema only that beat disappears.
+  journeyData.memory = memory.status === "fulfilled" && memory.value?.schema === "pudu.model-memory/v1" ? memory.value : null;
   const snippets = code.status === "fulfilled" && Array.isArray(code.value?.snippets) ? code.value.snippets : [];
   for (const snippet of snippets) journeyData.snippets.set(snippet.id, snippet);
   buildSteps(journeyData);

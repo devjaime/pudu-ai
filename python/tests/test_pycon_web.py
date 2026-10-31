@@ -148,6 +148,7 @@ class WebApiTests(unittest.TestCase):
             "docs/demos/pycon-2026/evidence/repo-profile.json": '{"schema":"pudu.transformers-repo-profile/v1"}',
             "docs/demos/pycon-2026/evidence/pudu-ai-snapshot.json": '{"schema":"pudu.talk-snapshot/v1"}',
             "docs/demos/pycon-2026/evidence/gemma4-e4b-smoke.json": '{"schema":"pudu.gemma4-smoke/v1"}',
+            "docs/demos/pycon-2026/evidence/model-memory.json": '{"schema":"pudu.model-memory/v1"}',
             "docs/demos/pycon-2026/evidence/report.md": "# Deterministic report\n",
             "docs/demos/pycon-2026/DEMO_RUNBOOK.es.md": "# Guía de demostración\n",
             "docs/demos/pycon-2026/transformers-demo.captions.es.vtt": "WEBVTT\n",
@@ -327,7 +328,7 @@ class WebApiTests(unittest.TestCase):
             with self.subTest(route=route), self.assertRaises(HTTPError):
                 self.request(route)
         routes = ("report.json", "report.md", "runbook.es.md", "captions.es.vtt", "video.mp4", "repo-profile.json",
-                  "pudu-ai-snapshot.json", "gemma4-e4b-smoke.json", "gemma4-vision-input.png")
+                  "pudu-ai-snapshot.json", "gemma4-e4b-smoke.json", "gemma4-vision-input.png", "model-memory.json")
         for route in routes:
             with self.subTest(route=route):
                 response = self.request(f"/api/presentation/{route}")
@@ -358,6 +359,13 @@ class WebApiTests(unittest.TestCase):
         self.assertEqual(pycon_web.PRESENTATION_ASSETS["gemma4-e4b-smoke.json"],
                          ("docs/demos/pycon-2026/evidence/gemma4-e4b-smoke.json", "application/json", 256 * 1024))
 
+    def test_model_memory_json_is_served_from_the_evidence_directory(self):
+        response = self.request("/api/presentation/model-memory.json")
+        self.assertEqual(response.headers.get_content_type(), "application/json")
+        self.assertEqual(json.load(response)["schema"], "pudu.model-memory/v1")
+        self.assertEqual(pycon_web.PRESENTATION_ASSETS["model-memory.json"],
+                         ("docs/demos/pycon-2026/evidence/model-memory.json", "application/json", 256 * 1024))
+
     def test_gemma4_vision_input_is_served_as_a_binary_png(self):
         response = self.request("/api/presentation/gemma4-vision-input.png")
         self.assertEqual(response.headers.get_content_type(), "image/png")
@@ -374,7 +382,7 @@ class WebApiTests(unittest.TestCase):
         routes = ("/", "/web/app.js", "/web/vendor/three.module.js", "/api/preflight", "/api/models",
                   "/api/presentation/report.json", "/api/presentation/repo-profile.json",
                   "/api/presentation/pudu-ai-snapshot.json", "/api/presentation/gemma4-e4b-smoke.json",
-                  "/api/presentation/gemma4-vision-input.png", "/api/journey/code", f"/api/manifests/{self.manifest_id}")
+                  "/api/presentation/model-memory.json", "/api/presentation/gemma4-vision-input.png", "/api/journey/code", f"/api/manifests/{self.manifest_id}")
         for route in routes:
             with self.subTest(route=route):
                 response = self.request(route)

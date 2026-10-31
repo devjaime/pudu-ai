@@ -1,0 +1,165 @@
+{
+  "captured": "2026-10-31",
+  "contexts": [
+    4096,
+    32768
+  ],
+  "labels": {
+    "context": "A context above the model's declared window is capped to it. A declared window is not a tested one.",
+    "measurement": "RSS of the llama-server process measured with ps; one load per configuration; system state recorded; re-run on the presentation day after closing heavy apps",
+    "units": "GB are GiB (1024^3 bytes), the same unit as the machine's 16 GB of RAM."
+  },
+  "machine": "Mac mini M4 16 GB",
+  "models": [
+    {
+      "context_length": 32768,
+      "parameter_size": "999.89M",
+      "quantization": "Q4_K_M",
+      "runs": [
+        {
+          "capped": false,
+          "load_seconds": 1.1,
+          "loaded_context": 4096,
+          "num_ctx": 4096,
+          "pressure_level": 1,
+          "processor": "100% GPU",
+          "requested_context": 4096,
+          "rss_gb": 0.91,
+          "status": "ok",
+          "swap_used_gb": 6.63
+        },
+        {
+          "capped": false,
+          "load_seconds": 1.1,
+          "loaded_context": 32768,
+          "num_ctx": 32768,
+          "pressure_level": 1,
+          "processor": "100% GPU",
+          "requested_context": 32768,
+          "rss_gb": 1.03,
+          "status": "ok",
+          "swap_used_gb": 6.63
+        }
+      ],
+      "tag": "gemma3:1b",
+      "thinking": false
+    },
+    {
+      "context_length": 131072,
+      "parameter_size": "7.5B",
+      "quantization": "Q4_K_M",
+      "runs": [
+        {
+          "capped": false,
+          "load_seconds": 9.5,
+          "loaded_context": 4096,
+          "num_ctx": 4096,
+          "pressure_level": 1,
+          "processor": "100% GPU",
+          "requested_context": 4096,
+          "rss_gb": 6.28,
+          "status": "ok",
+          "swap_used_gb": 6.62
+        },
+        {
+          "capped": false,
+          "load_seconds": 3.4,
+          "loaded_context": 32768,
+          "num_ctx": 32768,
+          "pressure_level": 2,
+          "processor": "100% GPU",
+          "requested_context": 32768,
+          "rss_gb": 6.8,
+          "status": "ok",
+          "swap_used_gb": 6.61
+        }
+      ],
+      "tag": "gemma4:e4b",
+      "thinking": true
+    },
+    {
+      "context_length": 262144,
+      "parameter_size": "4.7B",
+      "quantization": "Q4_K_M",
+      "runs": [
+        {
+          "capped": false,
+          "load_seconds": 6.1,
+          "loaded_context": 4096,
+          "num_ctx": 4096,
+          "pressure_level": 1,
+          "processor": "100% GPU",
+          "requested_context": 4096,
+          "rss_gb": 3.76,
+          "status": "ok",
+          "swap_used_gb": 6.61
+        },
+        {
+          "capped": false,
+          "load_seconds": 4.1,
+          "loaded_context": 32768,
+          "num_ctx": 32768,
+          "pressure_level": 1,
+          "processor": "100% GPU",
+          "requested_context": 32768,
+          "rss_gb": 4.73,
+          "status": "ok",
+          "swap_used_gb": 6.61
+        }
+      ],
+      "tag": "qwen3.5:4b",
+      "thinking": true
+    },
+    {
+      "context_length": 40960,
+      "parameter_size": "8.2B",
+      "quantization": "Q4_K_M",
+      "runs": [
+        {
+          "capped": false,
+          "load_seconds": 7.4,
+          "loaded_context": 4096,
+          "num_ctx": 4096,
+          "pressure_level": 1,
+          "processor": "100% GPU",
+          "requested_context": 4096,
+          "rss_gb": 5.45,
+          "status": "ok",
+          "swap_used_gb": 6.61
+        },
+        {
+          "capped": false,
+          "load_seconds": 9.4,
+          "loaded_context": 32768,
+          "num_ctx": 32768,
+          "pressure_level": 4,
+          "processor": "100% GPU",
+          "requested_context": 32768,
+          "rss_gb": 9.06,
+          "status": "ok",
+          "swap_used_gb": 7.64
+        }
+      ],
+      "tag": "qwen3:8b",
+      "thinking": true
+    }
+  ],
+  "ollama_version": "0.30.11",
+  "schema": "pudu.model-memory/v1",
+  "system": {
+    "after": {
+      "pressure": "normal",
+      "pressure_level": 1,
+      "swap_total_gb": 8.0,
+      "swap_used_gb": 7.65,
+      "total_ram_gb": 16.0
+    },
+    "before": {
+      "pressure": "normal",
+      "pressure_level": 1,
+      "swap_total_gb": 8.0,
+      "swap_used_gb": 6.63,
+      "total_ram_gb": 16.0
+    }
+  }
+}

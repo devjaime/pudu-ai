@@ -1380,3 +1380,143 @@ test("the hibrido beats feed the navigation reducer in the 60-minute talk", () =
   assert.equal(model.navigateIn(state, { type: "next" }, counts, visible).chapter, at + 1);
   assert.equal(model.navigateIn({ chapter: at, beat: 0 }, { type: "prev" }, counts, visible).chapter, at - 1);
 });
+
+// ---------------------------------------------------------------- GH-005: measured RAM table in the gemma chapter
+
+const memory = JSON.parse(await readFile(new URL("model-memory.json", EVIDENCE), "utf8"));
+const MEMORY_LABEL = "medido en este equipo · RSS de llama-server";
+const memoryGemma = (data = memory) => model.buildPuduTranscripts(snapshot, profile, smoke, data).gemma;
+const memoryBeat = (data = memory) => memoryGemma(data).beats.find((item) => item.visual?.title === "¿Entra en mi máquina?");
+const gbCell = (run) => `${model.formatNum(run.rss_gb, 2)} GB`;
+const runAt = (item, context) => item.runs.find((run) => run.requested_context === context);
+const memoryBeatText = (item) => [item.note, item.command || "", ...item.lines.map((line) => line.text), leaves(item.visual).join(" ")].join("\n");
+
+test("the memory evidence is a measured document that covers every installed model, not only Gemma 4", () => {
+  assert.equal(memory.schema, model.MEMORY_SCHEMA);
+  assert.equal(model.MEMORY_SCHEMA, "pudu.model-memory/v1");
+  assert.deepEqual(memory.models.map((item) => item.tag), snapshot.models.map((item) => item.tag).concat("gemma4:e4b").sort());
+  for (const item of memory.models) for (const run of item.runs) assert.equal(run.status, "ok", `${item.tag} ${run.requested_context}`);
+  assert.match(memory.labels.measurement, /RSS of the llama-server process measured with ps/);
+  assert.doesNotMatch(JSON.stringify(memory), /\/Users\/|\/Volumes\/|sha256-/);
+});
+
+test("without usable memory evidence the gemma chapter is unchanged and the rest keeps working", () => {
+  const base = model.buildPuduTranscripts(snapshot, profile, smoke);
+  assert.equal(base.gemma.beats.length, 8);
+  const failedOnly = structuredClone(memory);
+  for (const item of failedOnly.models) for (const run of item.runs) { run.status = "failed"; run.rss_gb = null; }
+  const unusable = [null, undefined, {}, { schema: "other" }, { ...memory, models: [] }, { ...memory, models: "x" }, { ...memory, contexts: [] }, failedOnly];
+  for (const data of unusable) {
+    const withData = model.buildPuduTranscripts(snapshot, profile, smoke, data);
+    assert.deepEqual(withData, base);
+    assert.equal(withData.gemma.beats.length, 8);
+  }
+});
+
+test("the memory beat sits right before the practical uses and adds exactly one beat", () => {
+  const gemma = memoryGemma();
+  assert.equal(gemma.beats.length, 9);
+  const at = gemma.beats.findIndex((item) => item.visual?.title === "¿Entra en mi máquina?");
+  assert.equal(at, 7);
+  assert.equal(gemma.beats[8].visual.type, "cards");
+  assert.equal(gemma.beats[at].view, "terminal");
+  const base = model.buildPuduTranscripts(snapshot, profile, smoke).gemma.beats;
+  assert.deepEqual([...gemma.beats.slice(0, 7), gemma.beats[8]], base);
+  assert.equal(model.CHAPTERS.find((chapter) => chapter.id === "gemma").minutes[1], 4);
+});
+
+test("the memory beat feeds the navigation reducer and the other chapters are untouched", () => {
+  const transcripts = { ...model.buildTranscripts(report, profile), ...model.buildPuduTranscripts(snapshot, profile, smoke, memory) };
+  const counts = model.CHAPTERS.map((chapter) => transcripts[chapter.id]?.beats.length ?? 1);
+  const visible = model.visibleChapterIndices("60");
+  const at = model.CHAPTERS.findIndex((chapter) => chapter.id === "gemma");
+  assert.equal(counts[at], 9);
+  let state = { chapter: at, beat: 0 };
+  for (let step = 0; step < 8; step += 1) state = model.navigateIn(state, { type: "next" }, counts, visible);
+  assert.deepEqual(state, { chapter: at, beat: 8 });
+  const base = model.buildPuduTranscripts(snapshot, profile, smoke);
+  const withMemory = model.buildPuduTranscripts(snapshot, profile, smoke, memory);
+  for (const id of Object.keys(base)) if (id !== "gemma") assert.deepEqual(withMemory[id], base[id], id);
+});
+
+test("the memory table is built from the evidence: one row per model, RAM at 4K and 32K, and the processor", () => {
+  const table = memoryBeat().visual;
+  assert.equal(table.type, "table");
+  assert.deepEqual(table.columns, ["Modelo", "RAM a 4K", "RAM a 32K", "Procesador"]);
+  assert.equal(table.rows.length, memory.models.length);
+  memory.models.forEach((item, index) => {
+    assert.deepEqual(table.rows[index], [item.tag, gbCell(runAt(item, 4096)), gbCell(runAt(item, 32768)), runAt(item, 4096).processor]);
+  });
+  assert.equal(table.caption, MEMORY_LABEL);
+  // Every RAM cell is the RSS of a recorded run; none is typed by hand.
+  const recorded = new Set(memory.models.flatMap((item) => item.runs.map(gbCell)));
+  for (const row of table.rows) for (const cell of row.slice(1, 3)) assert.ok(recorded.has(cell), cell);
+});
+
+test("a failed or capped run is shown honestly instead of as a number", () => {
+  const data = structuredClone(memory);
+  const [first, second] = data.models;
+  first.runs[1] = { ...first.runs[1], status: "failed", rss_gb: null, processor: null, error: "boom" };
+  second.runs[0] = { ...second.runs[0], num_ctx: 2048, capped: true };
+  const rows = memoryBeat(data).visual.rows;
+  assert.equal(rows[0][2], "falló");
+  assert.equal(rows[1][1], `${gbCell(second.runs[0])} (tope 2K)`);
+  assert.ok(!memoryBeatText(memoryBeat(data)).includes("null") && !memoryBeatText(memoryBeat(data)).includes("NaN"));
+});
+
+test("the memory notes cover the declared context, one model at a time, the pre-warm and the swap state", () => {
+  const item = memoryBeat();
+  const text = memoryBeatText(item);
+  const gemmaModel = memory.models.find((entry) => entry.tag === smoke.model.tag);
+  // 1. the declared window is not a tested one
+  assert.ok(text.includes(model.formatInt(gemmaModel.context_length)) && text.includes("131.072"));
+  assert.match(text, /declarado, no probado en este equipo/);
+  // 2. one model loaded at a time: the measured sums against the machine RAM
+  const at = (context) => memory.models.map((entry) => runAt(entry, context).rss_gb).sort((a, b) => b - a);
+  const sum = (context) => Math.round((at(context)[0] + at(context)[1]) * 100) / 100;
+  assert.match(text, /un modelo cargado a la vez/);
+  for (const context of [4096, 32768]) assert.ok(text.includes(model.formatNum(sum(context), 2)), `sum at ${context}`);
+  assert.ok(text.includes(`${model.formatNum(memory.system.before.total_ram_gb)} GB de RAM`));
+  // 3. pre-warm, with the measured load seconds of the chapter's model
+  const loads = gemmaModel.runs.map((run) => run.load_seconds);
+  assert.match(text, /precaliente/i);
+  assert.ok(text.includes(`entre ${model.formatNum(Math.min(...loads), 1)} y ${model.formatNum(Math.max(...loads), 1)} s`));
+  // 4. swap at capture time, the memory pressure and the advice to measure again
+  assert.ok(text.includes(`${model.formatNum(memory.system.before.swap_used_gb)} a ${model.formatNum(memory.system.after.swap_used_gb)} GB de ${model.formatNum(memory.system.before.swap_total_gb)} GB`));
+  assert.match(text, /presión de memoria llegó a «crítica» con qwen3:8b a 32K/);
+  assert.match(text, /Vuelva a medir el día de la charla/);
+  assert.ok(text.includes(MEMORY_LABEL));
+  assert.match(item.command, /pudu_agent\.model_memory_probe/);
+  assert.ok(text.includes(`captura del ${memory.captured}`));
+});
+
+test("a calm capture says the pressure stayed normal instead of inventing a warning", () => {
+  const calm = structuredClone(memory);
+  for (const item of calm.models) for (const run of item.runs) run.pressure_level = 1;
+  calm.system.after.pressure_level = 1;
+  const text = memoryBeatText(memoryBeat(calm));
+  assert.match(text, /presión de memoria se mantuvo en «normal»/);
+  assert.ok(!text.includes("crítica"));
+});
+
+test("every number in the memory beat is backed by the evidence or an explicit derivation", () => {
+  const item = memoryBeat();
+  const sums = [4096, 32768].map((context) => {
+    const sorted = memory.models.map((entry) => runAt(entry, context).rss_gb).sort((a, b) => b - a);
+    return sorted[0] + sorted[1];
+  });
+  const derived = [...sums, 4, 32, 4096 / 1024, 32768 / 1024, 2, 3, ...memory.models.map((entry) => entry.context_length)];
+  const known = [...numbersIn(memory), ...derived, 0, 1];
+  const text = memoryBeatText(item);
+  for (const figure of tokensOf(text)) {
+    assert.ok(known.some((value) => Math.abs(value - figure.value) <= 0.5 * 10 ** -figure.decimals + 1e-9), `memory: number ${figure.value} is not backed by the evidence`);
+  }
+  assert.ok(!/https?:/.test(text));
+});
+
+test("the memory beat copy uses usted and never voseo or tuteo", () => {
+  const joined = memoryBeatText(memoryBeat()).toLowerCase();
+  for (const word of ["pulsá", "validá", "mirá", "tenés", "podés", "elegí", "avanzá", "hacé", "seleccioná", "fijate", "tienes", "puedes", "mira ", "cierra ", "vuelve ", "precalienta"]) {
+    assert.ok(!joined.includes(word), word);
+  }
+});

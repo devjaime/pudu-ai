@@ -94,6 +94,18 @@ class PyConJourneyDocumentationTests(unittest.TestCase):
             with self.subTest(required=required):
                 self.assertIn(required, self.runbook)
 
+    def test_runbook_documents_the_memory_table_and_the_pre_talk_memory_checklist(self):
+        gemma_note = next(line for line in self.runbook.splitlines() if line.startswith("| `gemma` | «"))
+        for required in ("¿Entra en mi máquina?", "RSS", "model_memory_probe", "un modelo", "131.072", "declarado, no probado"):
+            with self.subTest(required=required):
+                self.assertIn(required, gemma_note)
+        start = self.runbook.index("### Antes de la charla — memoria")
+        checklist = self.runbook[start:self.runbook.index("### Terminal 1", start)]
+        for required in ("reinicie", "Ollama.app", "11435", "aplicaciones pesadas", "un modelo a la vez",
+                         "PYTHONPATH=python python3 -m pudu_agent.model_memory_probe", "precaliente", "model-memory.json"):
+            with self.subTest(required=required):
+                self.assertIn(required, checklist)
+
     def test_runbook_presenter_notes_keep_the_honesty_rules(self):
         for required in ("Qué decir en cada capítulo", "medido el 2026-09-07", "no se ejecuta en vivo", "bytes, no tokens", "NOT_RUN",
                          "estimado", "medido"):

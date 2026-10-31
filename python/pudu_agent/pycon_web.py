@@ -65,6 +65,7 @@ PRESENTATION_ASSETS = {
     "repo-profile.json": ("docs/demos/pycon-2026/evidence/repo-profile.json", "application/json", 512 * 1024),
     "pudu-ai-snapshot.json": ("docs/demos/pycon-2026/evidence/pudu-ai-snapshot.json", "application/json", 512 * 1024),
     "gemma4-e4b-smoke.json": ("docs/demos/pycon-2026/evidence/gemma4-e4b-smoke.json", "application/json", 256 * 1024),
+    "model-memory.json": ("docs/demos/pycon-2026/evidence/model-memory.json", "application/json", 256 * 1024),
     "gemma4-vision-input.png": ("docs/demos/pycon-2026/evidence/gemma4-vision-input.png", "image/png", 1024 * 1024),
 }
 PRESENTATION_UI_ASSETS = {

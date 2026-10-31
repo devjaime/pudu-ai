@@ -24,3 +24,15 @@ is never stored, only its character count. Regenerate it with:
 ```sh
 PYTHONPATH=python python3 -m pudu_agent.gemma4_smoke --ollama-url http://127.0.0.1:11435 --model gemma4:e4b
 ```
+
+## Model memory evidence
+
+`model-memory.json` (schema `pudu.model-memory/v1`) records the RAM that every installed local model holds when
+loaded at 4096 and 32768 tokens of context (capped to the model's declared window), one model at a time. The figure
+is the RSS of the `llama-server` process measured with `ps`, not the weights size that `ollama ps` shows. It also
+stores the CPU/GPU split, the load seconds, and the swap and memory pressure before, during, and after. It is one
+load per configuration on one machine; re-run it on the presentation day after closing heavy apps:
+
+```sh
+PYTHONPATH=python python3 -m pudu_agent.model_memory_probe --ollama-url http://127.0.0.1:11435
+```

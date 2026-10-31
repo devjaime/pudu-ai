@@ -213,7 +213,7 @@ Una línea por capítulo, coherente con el texto en pantalla. Las reglas que no 
 | `puntaje` | «El puntaje sale de grados por dimensión, puntos por grado y pesos; podemos reproducir la cuenta completa de dos modelos.» |
 | `elegir` | «Con estimados y mediciones por separado ya se puede elegir: recomendaciones por caso de uso y un plan para tareas de código.» |
 | `lanzamiento` | «Estos son los agentes de código detectados en este equipo. El lanzamiento no se ejecuta en esta presentación.» |
-| `gemma` | «Un solo modelo local, varios sentidos: texto, imagen, llamadas a herramientas y razonamiento, medidos en este equipo en una corrida de humo, no en un benchmark. El audio figura como capacidad declarada, pero no se probó. El modelo describió la captura con errores («validación de axiomas», `valida_fixture`): validez estructural no es veracidad. Con tools, el modelo propone y el código ejecuta.» |
+| `gemma` | «Un solo modelo local, varios sentidos: texto, imagen, llamadas a herramientas y razonamiento, medidos en este equipo en una corrida de humo, no en un benchmark. El audio figura como capacidad declarada, pero no se probó. El modelo describió la captura con errores («validación de axiomas», `valida_fixture`): validez estructural no es veracidad. Con tools, el modelo propone y el código ejecuta. Antes de los usos prácticos, la tabla «¿Entra en mi máquina?» muestra la RAM que ocupa cada modelo instalado (RSS de `llama-server`, medido en este equipo con `pudu_agent.model_memory_probe`): conviene tener un modelo a la vez en memoria y precalentarlo antes de mostrarlo. La ventana de 131.072 tokens es un dato declarado, no probado en este equipo, y el swap estaba casi lleno al medir, así que la tabla se vuelve a medir el día de la charla.» |
 | `agentlab` | «Un modelo local no ve un repositorio. Agent Lab le da contexto con búsqueda de texto, búsqueda estructural y un grafo de código. En este equipo ast-grep no está instalado, así que la búsqueda estructural figura como no disponible; es intencional y no se instala nada ahora.» |
 | `trabajador` | «Contexto de solo lectura, un modelo local y una respuesta verificable en su forma, no en su verdad. Se muestra registrado; no se ejecuta en vivo.» |
 | `hibrido` | «Esto es un diseño ilustrativo, no se ejecuta en esta charla: la página sigue siendo solo en este equipo y el cliente rechaza etiquetas de nube. La idea es repartir el trabajo con una política: privacidad, alta frecuencia y falta de red se quedan en local; solo el razonamiento largo sale, como evidencia redactada, nunca el repositorio completo. Lo que vuelve se verifica en local con AST, `rg` y pruebas, y una persona decide: validez estructural no es veracidad. Las únicas cifras son las medidas en local (la llamada a tools de Gemma 4, 32 t/s y 1,6 s); no hay latencias, precios ni pruebas de ningún modelo en la nube.» |
@@ -265,6 +265,25 @@ Durante la charla ejecute solo comandos de lectura: `hardware`, `models`, `recom
 ## Presentación web local — pasos de lanzamiento
 
 Esta interfaz agrega una navegación de navegador al informe determinista y una ejecución opcional con modelos que ya estén instalados. No requiere cambios en el fixture ni en los informes guardados. El servidor web no inicia ni detiene Ollama y tampoco descarga modelos.
+
+### Antes de la charla — memoria
+
+El Mac mini tiene 16 GB y la tabla «¿Entra en mi máquina?» del capítulo `gemma` mostró que `qwen3:8b` con contexto de 32K ocupa más de la mitad de la RAM. Para repetir la medición en condiciones limpias:
+
+1. Reinicie el equipo y no abra nada más que lo necesario.
+2. Cierre Ollama.app: solo debe quedar la instancia aislada del puerto `11435` (Terminal 1). Dos instancias duplican la memoria y falsean la medición.
+3. Cierre las aplicaciones pesadas (navegadores con muchas pestañas, editores, videollamadas).
+4. Use un modelo a la vez: descargue el anterior antes de cargar el siguiente.
+5. Vuelva a medir y compruebe el diff de `docs/demos/pycon-2026/evidence/model-memory.json` (reinicie la web para que sirva el archivo nuevo):
+
+```sh
+PYTHONPATH=python python3 -m pudu_agent.model_memory_probe --ollama-url http://127.0.0.1:11435
+rg -n '/Users|/private|/Volumes|sha256-' docs/demos/pycon-2026/evidence/model-memory.json
+```
+
+6. Por último, precaliente el modelo que va a mostrar con una petición corta, para que la primera carga no ocurra en vivo, y deje `ollama ps` sin otros modelos cargados.
+
+El probe carga cada modelo instalado con contextos de 4096 y 32768 (limitados a la ventana declarada), uno por vez, y registra el RSS del proceso `llama-server` medido con `ps`, el reparto CPU/GPU, los segundos de carga, el swap y la presión de memoria. No mide la cifra de `ollama ps`, que es el tamaño de los pesos.
 
 ### Terminal 1 — Ollama aislado
 
@@ -435,6 +454,7 @@ Con el selector en «60 min» (23 capítulos): se añaden los seis capítulos op
 - [ ] No convertir ubicaciones candidatas en afirmaciones de runtime ni bytes en tokens.
 - [ ] Exportar `PUDU_TRANSFORMERS_FIXTURE` y lanzar la web en `--port 8766` si `8765` está ocupado; hacer una recarga forzada del navegador.
 - [ ] Elegir «30 min» o «60 min» antes de empezar y comprobar que las escenas WebGL se dibujan (o usar «Vista 2D»).
+- [ ] Antes de la charla: reiniciar, cerrar Ollama.app (solo la instancia aislada en `11435`), cerrar las aplicaciones pesadas, un modelo a la vez, volver a ejecutar `pudu_agent.model_memory_probe` y precalentar el modelo.
 - [ ] Cerrar las aplicaciones pesadas antes de la corrida viva; usar `npm run pudu-ai --` (no `npx pudu-ai`) y solo comandos de lectura.
 - [ ] Recordar que ast-grep no está instalado: «no disponible en este equipo» es el resultado esperado.
 
