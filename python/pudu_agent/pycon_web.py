@@ -79,6 +79,7 @@ PRESENTATION_ASSETS = {
     "classify-dataset.json": ("docs/demos/pycon-2026/evidence/classify-dataset.json", "application/json", 256 * 1024),
     "classify-eval.json": ("docs/demos/pycon-2026/evidence/classify-eval.json", "application/json", 256 * 1024),
     "review-watch-run.json": ("docs/demos/pycon-2026/evidence/review-watch-run.json", "application/json", 256 * 1024),
+    "repo-agent-run.json": ("docs/demos/pycon-2026/evidence/repo-agent-run.json", "application/json", 256 * 1024),
 }
 PRESENTATION_UI_ASSETS = {
     "/": ("docs/demos/pycon-2026/web/index.html", "text/html; charset=utf-8", MAX_UI_ASSET_BYTES),

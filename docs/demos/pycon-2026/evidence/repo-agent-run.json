@@ -1,0 +1,841 @@
+{
+  "captured": "2026-11-01",
+  "context_attempts": [
+    {
+      "context_used_max": 1602,
+      "num_ctx": 4096,
+      "truncated": false,
+      "verdicts": {
+        "fail": 0,
+        "no_citations": 1,
+        "partial": 1,
+        "pass": 2
+      }
+    }
+  ],
+  "fixture": {
+    "name": "huggingface/transformers",
+    "revision": "18329f1065382e54db698e242cf98bd3f3e5a766",
+    "tag": "v5.20.2"
+  },
+  "index": {
+    "build_seconds": 6.502,
+    "files": 2764,
+    "parse_errors": 0,
+    "source_roots": [
+      "src"
+    ]
+  },
+  "label": "medido en este equipo; fixture transformers v5.20.2; una corrida por pregunta; seed fijo",
+  "machine": "Mac mini M4 16 GB",
+  "model": {
+    "parameter_size": "7.5B",
+    "quantization": "Q4_K_M",
+    "tag": "gemma4:e4b"
+  },
+  "notes": [
+    "La primera pregunta incluye la carga del modelo en memoria; el índice AST del repositorio se construye una vez antes de las preguntas y su tiempo se informa aparte.",
+    "La verdad de referencia se calculó con código (ripgrep y ast), no a mano; el calificador comprueba que cada ruta y línea citada exista y que coincida con una ubicación esperada.",
+    "Una corrida por pregunta, con seed fijo y temperatura 0: no es un benchmark y no mide la variación entre corridas.",
+    "Antes de registrar se hicieron corridas de prueba que no se guardaron; tras ellas se ajustó una vez el formato de cita pedido en el prompt (revisiones: 1) y el calificador aprendió a leer `ruta`:línea con comillas de Markdown. Después de la corrida registrada no se cambió nada.",
+    "Contexto: se usa 4096 tokens y se pasa a 8192 solo si 4096 truncó algún prompt; los intentos quedan en context_attempts."
+  ],
+  "ollama_version": "0.30.11",
+  "prompt": {
+    "revisions": 1,
+    "system": "Usted responde preguntas sobre un repositorio de código grande, y no puede ver los archivos directamente: solo puede usar las herramientas. Busque con las herramientas antes de responder; no adivine nombres de archivo ni números de línea. Cada ubicación que cite debe venir de un resultado de una herramienta. Responda en español, de forma breve. Cite cada ubicación con el formato archivo:línea, con la ruta y el número pegados por dos puntos y sin espacios, por ejemplo src/paquete/modulo.py:123; no escriba el archivo y la línea por separado. Use las rutas relativas tal como las devolvieron las herramientas. Si no encuentra la respuesta con las herramientas, dígalo en vez de inventar una ubicación.",
+    "tuned_per_question": false
+  },
+  "questions": [
+    {
+      "answer": "El método `GenerationMixin.generate` se define en `src/transformers/generation/utils.py:2569`.",
+      "context_used_max": 854,
+      "grade": {
+        "citations": [
+          {
+            "end_line": null,
+            "line": 2569,
+            "matched": 0,
+            "path": "src/transformers/generation/utils.py",
+            "raw": "src/transformers/generation/utils.py:2569",
+            "reason": "expected location",
+            "verdict": "correct"
+          }
+        ],
+        "counts": {
+          "citations": 1,
+          "correct": 1,
+          "file_only": 0,
+          "hallucinated": 0,
+          "wrong": 0
+        },
+        "covered": 1,
+        "expected": 1,
+        "precision": 1.0,
+        "recall": 1.0,
+        "verdict": "pass"
+      },
+      "id": "definicion",
+      "iterations": [
+        {
+          "eval_count": 24,
+          "iteration": 1,
+          "prompt_eval_count": 717,
+          "tokens_per_second": 29.8,
+          "tool_call_count": 1,
+          "wall_seconds": 11.318
+        },
+        {
+          "eval_count": 28,
+          "iteration": 2,
+          "prompt_eval_count": 826,
+          "tokens_per_second": 34.7,
+          "tool_call_count": 0,
+          "wall_seconds": 1.427
+        }
+      ],
+      "status": "completed",
+      "text": "¿Dónde se define el método GenerationMixin.generate? Cite el archivo y la línea.",
+      "timing": {
+        "wall_seconds": 12.747
+      },
+      "tokens": {
+        "eval_count": 52,
+        "eval_duration": 1613035000,
+        "prompt_eval_count": 1543,
+        "tokens_per_second": 32.2
+      },
+      "tool_calls": {
+        "executed": 1,
+        "rejected": 0
+      },
+      "trace": [
+        {
+          "arguments": {
+            "kind": "method",
+            "name": "GenerationMixin.generate"
+          },
+          "index": 1,
+          "iteration": 1,
+          "name": "find_symbol",
+          "ok": true,
+          "state": "executed",
+          "summary": "1 resultados, 1 mostrados",
+          "touched": [
+            "src/transformers/generation/utils.py"
+          ],
+          "wall_seconds": 0.001
+        }
+      ],
+      "truth": {
+        "expected": [
+          {
+            "file": "src/transformers/generation/utils.py",
+            "label": "GenerationMixin.generate",
+            "ranges": [
+              [
+                2568,
+                2583
+              ]
+            ]
+          }
+        ],
+        "kind": "method",
+        "method": "ripgrep finds the class; the ast gives the method header range (decorators through the signature)"
+      }
+    },
+    {
+      "answer": "Los archivos de `src/transformers` que importan el módulo `generation.utils` son:\n\n*   `src/transformers/generation/__init__.py`:196\n*   `src/transformers/models/csm/generation_csm.py`:29\n*   `src/transformers/models/dia/generation_dia.py`:30\n*   `src/transformers/models/higgs_audio_v2/generation_higgs_audio_v2.py`:37\n*   `src/transformers/models/janus/modeling_janus.py`:32\n*   `src/transformers/models/janus/modular_janus.py`:28\n*   `src/transformers/models/rag/modeling_rag.py`:25\n*   `src/transformers/models/unlimited_ocr/generation_unlimited_ocr.py`:25\n*   `src/transformers/models/vibevoice/generation_vibevoice.py`:32",
+      "context_used_max": 1251,
+      "grade": {
+        "citations": [
+          {
+            "end_line": null,
+            "line": 196,
+            "matched": 0,
+            "path": "src/transformers/generation/__init__.py",
+            "raw": "src/transformers/generation/__init__.py`:196",
+            "reason": "expected location",
+            "verdict": "correct"
+          },
+          {
+            "end_line": null,
+            "line": 29,
+            "matched": 1,
+            "path": "src/transformers/models/csm/generation_csm.py",
+            "raw": "src/transformers/models/csm/generation_csm.py`:29",
+            "reason": "expected location",
+            "verdict": "correct"
+          },
+          {
+            "end_line": null,
+            "line": 30,
+            "matched": 2,
+            "path": "src/transformers/models/dia/generation_dia.py",
+            "raw": "src/transformers/models/dia/generation_dia.py`:30",
+            "reason": "expected location",
+            "verdict": "correct"
+          },
+          {
+            "end_line": null,
+            "line": 37,
+            "matched": 3,
+            "path": "src/transformers/models/higgs_audio_v2/generation_higgs_audio_v2.py",
+            "raw": "src/transformers/models/higgs_audio_v2/generation_higgs_audio_v2.py`:37",
+            "reason": "expected location",
+            "verdict": "correct"
+          },
+          {
+            "end_line": null,
+            "line": 32,
+            "matched": 4,
+            "path": "src/transformers/models/janus/modeling_janus.py",
+            "raw": "src/transformers/models/janus/modeling_janus.py`:32",
+            "reason": "expected location",
+            "verdict": "correct"
+          },
+          {
+            "end_line": null,
+            "line": 28,
+            "matched": 5,
+            "path": "src/transformers/models/janus/modular_janus.py",
+            "raw": "src/transformers/models/janus/modular_janus.py`:28",
+            "reason": "expected location",
+            "verdict": "correct"
+          },
+          {
+            "end_line": null,
+            "line": 25,
+            "matched": 6,
+            "path": "src/transformers/models/rag/modeling_rag.py",
+            "raw": "src/transformers/models/rag/modeling_rag.py`:25",
+            "reason": "expected location",
+            "verdict": "correct"
+          },
+          {
+            "end_line": null,
+            "line": 25,
+            "matched": 7,
+            "path": "src/transformers/models/unlimited_ocr/generation_unlimited_ocr.py",
+            "raw": "src/transformers/models/unlimited_ocr/generation_unlimited_ocr.py`:25",
+            "reason": "expected location",
+            "verdict": "correct"
+          },
+          {
+            "end_line": null,
+            "line": 32,
+            "matched": 8,
+            "path": "src/transformers/models/vibevoice/generation_vibevoice.py",
+            "raw": "src/transformers/models/vibevoice/generation_vibevoice.py`:32",
+            "reason": "expected location",
+            "verdict": "correct"
+          }
+        ],
+        "counts": {
+          "citations": 9,
+          "correct": 9,
+          "file_only": 0,
+          "hallucinated": 0,
+          "wrong": 0
+        },
+        "covered": 9,
+        "expected": 9,
+        "precision": 1.0,
+        "recall": 1.0,
+        "verdict": "pass"
+      },
+      "id": "importadores",
+      "iterations": [
+        {
+          "eval_count": 17,
+          "iteration": 1,
+          "prompt_eval_count": 723,
+          "tokens_per_second": 29.3,
+          "tool_call_count": 1,
+          "wall_seconds": 1.041
+        },
+        {
+          "eval_count": 226,
+          "iteration": 2,
+          "prompt_eval_count": 1025,
+          "tokens_per_second": 33.4,
+          "tool_call_count": 0,
+          "wall_seconds": 7.891
+        }
+      ],
+      "status": "completed",
+      "text": "¿Qué archivos de src/transformers importan el módulo generation.utils? Cite cada archivo con la línea del import.",
+      "timing": {
+        "wall_seconds": 8.932
+      },
+      "tokens": {
+        "eval_count": 243,
+        "eval_duration": 7351365000,
+        "prompt_eval_count": 1748,
+        "tokens_per_second": 33.1
+      },
+      "tool_calls": {
+        "executed": 1,
+        "rejected": 0
+      },
+      "trace": [
+        {
+          "arguments": {
+            "module": "generation.utils"
+          },
+          "index": 1,
+          "iteration": 1,
+          "name": "who_imports",
+          "ok": true,
+          "state": "executed",
+          "summary": "9 resultados, 9 mostrados",
+          "touched": [
+            "src/transformers/generation/__init__.py",
+            "src/transformers/models/csm/generation_csm.py",
+            "src/transformers/models/dia/generation_dia.py",
+            "src/transformers/models/higgs_audio_v2/generation_higgs_audio_v2.py",
+            "src/transformers/models/janus/modeling_janus.py",
+            "src/transformers/models/janus/modular_janus.py",
+            "src/transformers/models/rag/modeling_rag.py",
+            "src/transformers/models/unlimited_ocr/generation_unlimited_ocr.py"
+          ],
+          "wall_seconds": 0.0
+        }
+      ],
+      "truth": {
+        "expected": [
+          {
+            "file": "src/transformers/generation/__init__.py",
+            "label": "importa transformers.generation.utils",
+            "ranges": [
+              [
+                196,
+                202
+              ]
+            ]
+          },
+          {
+            "file": "src/transformers/models/csm/generation_csm.py",
+            "label": "importa transformers.generation.utils",
+            "ranges": [
+              [
+                29,
+                29
+              ]
+            ]
+          },
+          {
+            "file": "src/transformers/models/dia/generation_dia.py",
+            "label": "importa transformers.generation.utils",
+            "ranges": [
+              [
+                30,
+                30
+              ]
+            ]
+          },
+          {
+            "file": "src/transformers/models/higgs_audio_v2/generation_higgs_audio_v2.py",
+            "label": "importa transformers.generation.utils",
+            "ranges": [
+              [
+                37,
+                37
+              ]
+            ]
+          },
+          {
+            "file": "src/transformers/models/janus/modeling_janus.py",
+            "label": "importa transformers.generation.utils",
+            "ranges": [
+              [
+                32,
+                32
+              ]
+            ]
+          },
+          {
+            "file": "src/transformers/models/janus/modular_janus.py",
+            "label": "importa transformers.generation.utils",
+            "ranges": [
+              [
+                28,
+                28
+              ]
+            ]
+          },
+          {
+            "file": "src/transformers/models/rag/modeling_rag.py",
+            "label": "importa transformers.generation.utils",
+            "ranges": [
+              [
+                25,
+                25
+              ]
+            ]
+          },
+          {
+            "file": "src/transformers/models/unlimited_ocr/generation_unlimited_ocr.py",
+            "label": "importa transformers.generation.utils",
+            "ranges": [
+              [
+                25,
+                25
+              ]
+            ]
+          },
+          {
+            "file": "src/transformers/models/vibevoice/generation_vibevoice.py",
+            "label": "importa transformers.generation.utils",
+            "ranges": [
+              [
+                32,
+                32
+              ]
+            ]
+          }
+        ],
+        "kind": "importers",
+        "method": "the ast of every Python file; relative imports are resolved against the package of the importing file"
+      }
+    },
+    {
+      "answer": "No se encontraron clases en `src/transformers/models/gemma3/**` que hereden directamente de `GenerationMixin`.",
+      "context_used_max": 1602,
+      "grade": {
+        "citations": [],
+        "counts": {
+          "citations": 0,
+          "correct": 0,
+          "file_only": 0,
+          "hallucinated": 0,
+          "wrong": 0
+        },
+        "covered": 0,
+        "expected": 2,
+        "precision": null,
+        "recall": 0.0,
+        "verdict": "no_citations"
+      },
+      "id": "herencia",
+      "iterations": [
+        {
+          "eval_count": 16,
+          "iteration": 1,
+          "prompt_eval_count": 728,
+          "tokens_per_second": 34.6,
+          "tool_call_count": 1,
+          "wall_seconds": 2.294
+        },
+        {
+          "eval_count": 22,
+          "iteration": 2,
+          "prompt_eval_count": 1350,
+          "tokens_per_second": 29.6,
+          "tool_call_count": 1,
+          "wall_seconds": 2.793
+        },
+        {
+          "eval_count": 36,
+          "iteration": 3,
+          "prompt_eval_count": 1504,
+          "tokens_per_second": 26.0,
+          "tool_call_count": 1,
+          "wall_seconds": 2.094
+        },
+        {
+          "eval_count": 27,
+          "iteration": 4,
+          "prompt_eval_count": 1575,
+          "tokens_per_second": 23.5,
+          "tool_call_count": 0,
+          "wall_seconds": 1.677
+        }
+      ],
+      "status": "completed",
+      "text": "¿Qué clases de src/transformers/models/gemma3 heredan directamente de GenerationMixin? Cite cada clase con archivo:línea.",
+      "timing": {
+        "wall_seconds": 9.35
+      },
+      "tokens": {
+        "eval_count": 101,
+        "eval_duration": 3743052000,
+        "prompt_eval_count": 5157,
+        "tokens_per_second": 27.0
+      },
+      "tool_calls": {
+        "executed": 3,
+        "rejected": 0
+      },
+      "trace": [
+        {
+          "arguments": {
+            "pattern": "GenerationMixin"
+          },
+          "index": 1,
+          "iteration": 1,
+          "name": "search_text",
+          "ok": true,
+          "state": "executed",
+          "summary": "1070 resultados, 10 mostrados (recortado)",
+          "touched": [
+            "benchmark_v2/framework/benchmark_runner.py",
+            "docs/source/ar/llm_tutorial.md",
+            "docs/source/ar/tasks/language_modeling.md",
+            "docs/source/ar/tasks/summarization.md",
+            "docs/source/ar/tasks/translation.md"
+          ],
+          "wall_seconds": 0.462
+        },
+        {
+          "arguments": {
+            "kind": "class",
+            "name": "GenerationMixin"
+          },
+          "index": 2,
+          "iteration": 2,
+          "name": "find_symbol",
+          "ok": true,
+          "state": "executed",
+          "summary": "2 resultados, 2 mostrados",
+          "touched": [
+            "src/transformers/generation/utils.py",
+            "src/transformers/utils/dummy_pt_objects.py"
+          ],
+          "wall_seconds": 0.0
+        },
+        {
+          "arguments": {
+            "path_glob": "src/transformers/models/gemma3/**",
+            "pattern": "class .* : GenerationMixin"
+          },
+          "index": 3,
+          "iteration": 3,
+          "name": "search_text",
+          "ok": true,
+          "state": "executed",
+          "summary": "0 resultados, 0 mostrados",
+          "touched": [],
+          "wall_seconds": 0.03
+        }
+      ],
+      "truth": {
+        "expected": [
+          {
+            "file": "src/transformers/models/gemma3/modeling_gemma3.py",
+            "label": "Gemma3ForCausalLM",
+            "ranges": [
+              [
+                570,
+                571
+              ]
+            ]
+          },
+          {
+            "file": "src/transformers/models/gemma3/modeling_gemma3.py",
+            "label": "Gemma3ForConditionalGeneration",
+            "ranges": [
+              [
+                917,
+                922
+              ]
+            ]
+          }
+        ],
+        "kind": "subclasses",
+        "method": "ripgrep finds candidate files; the ast keeps classes whose direct bases include the name"
+      }
+    },
+    {
+      "answer": "La clase `DynamicCache` se define en `src/transformers/cache_utils.py:1770`.\n\nEn el directorio `src/transformers/generation`, se usa por primera vez en `src/transformers/generation/configuration_utils.py:169`.",
+      "context_used_max": 1240,
+      "grade": {
+        "citations": [
+          {
+            "end_line": null,
+            "line": 1770,
+            "matched": 0,
+            "path": "src/transformers/cache_utils.py",
+            "raw": "src/transformers/cache_utils.py:1770",
+            "reason": "expected location",
+            "verdict": "correct"
+          },
+          {
+            "end_line": null,
+            "line": 169,
+            "matched": null,
+            "path": "src/transformers/generation/configuration_utils.py",
+            "raw": "src/transformers/generation/configuration_utils.py:169",
+            "reason": "not an expected location",
+            "verdict": "wrong"
+          }
+        ],
+        "counts": {
+          "citations": 2,
+          "correct": 1,
+          "file_only": 0,
+          "hallucinated": 0,
+          "wrong": 1
+        },
+        "covered": 1,
+        "expected": 2,
+        "precision": 0.5,
+        "recall": 0.5,
+        "verdict": "partial"
+      },
+      "id": "cache",
+      "iterations": [
+        {
+          "eval_count": 22,
+          "iteration": 1,
+          "prompt_eval_count": 738,
+          "tokens_per_second": 31.8,
+          "tool_call_count": 1,
+          "wall_seconds": 2.534
+        },
+        {
+          "eval_count": 35,
+          "iteration": 2,
+          "prompt_eval_count": 891,
+          "tokens_per_second": 33.8,
+          "tool_call_count": 1,
+          "wall_seconds": 1.734
+        },
+        {
+          "eval_count": 60,
+          "iteration": 3,
+          "prompt_eval_count": 1180,
+          "tokens_per_second": 29.0,
+          "tool_call_count": 0,
+          "wall_seconds": 3.094
+        }
+      ],
+      "status": "completed",
+      "text": "¿Dónde se define la clase DynamicCache (excluya los archivos dummy_*) y en qué archivo de src/transformers/generation se usa por primera vez? Cite archivo:línea.",
+      "timing": {
+        "wall_seconds": 7.383
+      },
+      "tokens": {
+        "eval_count": 117,
+        "eval_duration": 3794366000,
+        "prompt_eval_count": 2809,
+        "tokens_per_second": 30.8
+      },
+      "tool_calls": {
+        "executed": 2,
+        "rejected": 0
+      },
+      "trace": [
+        {
+          "arguments": {
+            "kind": "class",
+            "name": "DynamicCache"
+          },
+          "index": 1,
+          "iteration": 1,
+          "name": "find_symbol",
+          "ok": true,
+          "state": "executed",
+          "summary": "2 resultados, 2 mostrados",
+          "touched": [
+            "src/transformers/cache_utils.py",
+            "src/transformers/utils/dummy_pt_objects.py"
+          ],
+          "wall_seconds": 0.0
+        },
+        {
+          "arguments": {
+            "max_results": 5,
+            "path_glob": "src/transformers/generation/**",
+            "pattern": "DynamicCache"
+          },
+          "index": 2,
+          "iteration": 2,
+          "name": "search_text",
+          "ok": true,
+          "state": "executed",
+          "summary": "10 resultados, 5 mostrados (recortado)",
+          "touched": [
+            "src/transformers/generation/configuration_utils.py",
+            "src/transformers/generation/utils.py"
+          ],
+          "wall_seconds": 0.02
+        }
+      ],
+      "truth": {
+        "expected": [
+          {
+            "file": "src/transformers/cache_utils.py",
+            "label": "DynamicCache",
+            "ranges": [
+              [
+                1770,
+                1770
+              ]
+            ]
+          },
+          {
+            "file": "src/transformers/generation/utils.py",
+            "label": "primer uso",
+            "ranges": []
+          }
+        ],
+        "kind": "definition_and_first_use",
+        "method": "ripgrep and the ast give the class header; the first file in path order whose ast references the name outside imports is the first use"
+      }
+    }
+  ],
+  "schema": "pudu.repo-agent-run/v1",
+  "settings": {
+    "context_truncated": false,
+    "max_iterations": 8,
+    "max_list": 15,
+    "max_result_chars": 2400,
+    "num_ctx": 4096,
+    "seed": 7,
+    "temperature": 0,
+    "think": false
+  },
+  "tools": [
+    {
+      "description": "Busca texto literal (no una expresión regular) en los archivos del repositorio. Devuelve ruta relativa, número de línea y la línea.",
+      "name": "search_text",
+      "parameters": {
+        "properties": {
+          "max_results": {
+            "description": "Máximo de coincidencias (1 a 20).",
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "path_glob": {
+            "description": "Filtro opcional de rutas, por ejemplo src/paquete/**.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "pattern": {
+            "description": "Texto literal a buscar.",
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [
+          "pattern"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "description": "Encuentra dónde se define una clase, función o método por su nombre. Devuelve ruta relativa, línea de inicio y de fin.",
+      "name": "find_symbol",
+      "parameters": {
+        "properties": {
+          "kind": {
+            "description": "Filtro opcional por tipo.",
+            "enum": [
+              "class",
+              "function",
+              "method"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "description": "Nombre de la clase, función o método (puede ser Clase.metodo).",
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "description": "Lista las llamadas a una función o método (por su último nombre): ruta relativa, línea y función que la contiene.",
+      "name": "who_calls",
+      "parameters": {
+        "properties": {
+          "symbol": {
+            "description": "Nombre de la función o método llamado.",
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "description": "Lista los archivos que importan un módulo, por ejemplo generation.utils. Devuelve ruta relativa y línea del import.",
+      "name": "who_imports",
+      "parameters": {
+        "properties": {
+          "module": {
+            "description": "Módulo importado, por ejemplo generation.utils.",
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [
+          "module"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "description": "Lee un rango de líneas de un archivo del repositorio (ruta relativa, como máximo 60 líneas después de start).",
+      "name": "read_lines",
+      "parameters": {
+        "properties": {
+          "end": {
+            "description": "Última línea (como máximo start + 60).",
+            "maximum": 1000000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "path": {
+            "description": "Ruta relativa al repositorio.",
+            "maxLength": 300,
+            "type": "string"
+          },
+          "start": {
+            "description": "Primera línea (desde 1).",
+            "maximum": 1000000,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "path",
+          "start",
+          "end"
+        ],
+        "type": "object"
+      }
+    }
+  ],
+  "totals": {
+    "citations": 12,
+    "correct": 11,
+    "eval_count": 513,
+    "file_only": 0,
+    "hallucinated": 0,
+    "hallucinated_rate": 0.0,
+    "questions": 4,
+    "tokens_per_second": 31.1,
+    "tool_calls_executed": 7,
+    "tool_calls_rejected": 0,
+    "verdicts": {
+      "fail": 0,
+      "no_citations": 1,
+      "partial": 1,
+      "pass": 2
+    },
+    "wall_seconds_mean": 9.603,
+    "wall_seconds_total": 38.412,
+    "wrong": 1
+  }
+}

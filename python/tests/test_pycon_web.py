@@ -156,6 +156,7 @@ class WebApiTests(unittest.TestCase):
             "docs/demos/pycon-2026/evidence/classify-dataset.json": '{"schema":"pudu.classify-dataset/v1"}',
             "docs/demos/pycon-2026/evidence/classify-eval.json": '{"schema":"pudu.classify-eval/v1"}',
             "docs/demos/pycon-2026/evidence/review-watch-run.json": '{"schema":"pudu.review-watch-run/v1"}',
+            "docs/demos/pycon-2026/evidence/repo-agent-run.json": '{"schema":"pudu.repo-agent-run/v1"}',
             "docs/demos/pycon-2026/evidence/report.md": "# Deterministic report\n",
             "docs/demos/pycon-2026/DEMO_RUNBOOK.es.md": "# Guía de demostración\n",
             "docs/demos/pycon-2026/transformers-demo.captions.es.vtt": "WEBVTT\n",
@@ -337,7 +338,7 @@ class WebApiTests(unittest.TestCase):
                 self.request(route)
         routes = ("report.json", "report.md", "runbook.es.md", "captions.es.vtt", "video.mp4", "repo-profile.json",
                   "pudu-ai-snapshot.json", "gemma4-e4b-smoke.json", "gemma4-vision-input.png", "model-memory.json",
-                  "house-runs.json", "classify-dataset.json", "classify-eval.json", "review-watch-run.json")
+                  "house-runs.json", "classify-dataset.json", "classify-eval.json", "review-watch-run.json", "repo-agent-run.json")
         for route in routes:
             with self.subTest(route=route):
                 response = self.request(f"/api/presentation/{route}")
@@ -397,6 +398,13 @@ class WebApiTests(unittest.TestCase):
         self.assertEqual(json.load(response)["schema"], "pudu.review-watch-run/v1")
         self.assertEqual(pycon_web.PRESENTATION_ASSETS["review-watch-run.json"],
                          ("docs/demos/pycon-2026/evidence/review-watch-run.json", "application/json", 256 * 1024))
+
+    def test_repo_agent_run_is_served_from_the_evidence_directory(self):
+        response = self.request("/api/presentation/repo-agent-run.json")
+        self.assertEqual(response.headers.get_content_type(), "application/json")
+        self.assertEqual(json.load(response)["schema"], "pudu.repo-agent-run/v1")
+        self.assertEqual(pycon_web.PRESENTATION_ASSETS["repo-agent-run.json"],
+                         ("docs/demos/pycon-2026/evidence/repo-agent-run.json", "application/json", 256 * 1024))
 
     def test_gemma4_vision_input_is_served_as_a_binary_png(self):
         response = self.request("/api/presentation/gemma4-vision-input.png")
