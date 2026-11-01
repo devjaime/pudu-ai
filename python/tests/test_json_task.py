@@ -185,6 +185,84 @@ class RunJsonTaskTests(unittest.TestCase):
         self.assertIsNone(result["tokens"]["tokens_per_second"])
 
 
+REVIEW_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "risk": {"type": "string", "enum": ["low", "medium", "high"]},
+        "findings": {
+            "type": "array", "maxItems": 2,
+            "items": {"type": "object", "properties": {"line": {"type": "integer"},
+                                                       "kind": {"type": "string", "enum": ["bug", "style"]},
+                                                       "message": {"type": "string", "maxLength": 10}},
+                      "required": ["line", "kind", "message"]},
+        },
+    },
+    "required": ["risk", "findings"],
+}
+
+
+def review(findings, risk="low"):
+    return json.dumps({"risk": risk, "findings": findings})
+
+
+class ArrayFieldTests(unittest.TestCase):
+    def test_a_valid_array_of_objects_is_returned_as_data(self):
+        text = review([{"line": 3, "kind": "bug", "message": "uno"}, {"line": 9, "kind": "style", "message": "dos"}])
+        value, errors = validate_answer(text, REVIEW_SCHEMA)
+        self.assertEqual(errors, [])
+        self.assertEqual(value["findings"][1], {"line": 9, "kind": "style", "message": "dos"})
+        self.assertEqual(validate_answer(review([]), REVIEW_SCHEMA)[1], [])
+
+    def test_item_problems_carry_an_indexed_field_path(self):
+        text = review([{"line": 3, "kind": "bug", "message": "uno"}, {"line": "9", "kind": "oops", "message": "x" * 11}])
+        value, errors = validate_answer(text, REVIEW_SCHEMA)
+        self.assertIsNone(value)
+        self.assertEqual(sorted((e["kind"], e["field"]) for e in errors),
+                         [("enum_violation", "findings[1].kind"), ("too_long", "findings[1].message"),
+                          ("wrong_type", "findings[1].line")])
+
+    def test_item_keys_are_exact(self):
+        _, errors = validate_answer(review([{"line": 3, "kind": "bug"}, {"line": 1, "kind": "bug", "message": "a", "x": 1}]),
+                                    REVIEW_SCHEMA)
+        self.assertEqual(sorted((e["kind"], e["field"]) for e in errors),
+                         [("missing_key", "findings[0].message"), ("unexpected_key", "findings[1].x")])
+
+    def test_array_length_and_item_type_are_enforced(self):
+        full = {"line": 1, "kind": "bug", "message": "a"}
+        _, long = validate_answer(review([full, full, full]), REVIEW_SCHEMA)
+        self.assertEqual([(e["kind"], e["field"]) for e in long], [("too_many_items", "findings")])
+        _, scalar = validate_answer(review(["bug"]), REVIEW_SCHEMA)
+        self.assertEqual([(e["kind"], e["field"]) for e in scalar], [("wrong_type", "findings[0]")])
+        _, notlist = validate_answer(json.dumps({"risk": "low", "findings": {"a": 1}}), REVIEW_SCHEMA)
+        self.assertEqual([(e["kind"], e["field"]) for e in notlist], [("wrong_type", "findings")])
+        minimum = copy.deepcopy(REVIEW_SCHEMA)
+        minimum["properties"]["findings"]["minItems"] = 1
+        self.assertEqual([e["kind"] for e in validate_answer(review([]), minimum)[1]], ["too_few_items"])
+
+    def test_the_array_schema_must_be_well_formed(self):
+        def with_findings(**spec):
+            return {"type": "object", "properties": {"findings": spec}, "required": ["findings"]}
+
+        item = {"type": "object", "properties": {"a": {"type": "string"}}, "required": ["a"]}
+        for bad in (with_findings(type="array"),
+                    with_findings(type="array", items={"type": "string"}),
+                    with_findings(type="array", items=item, maxItems=-1),
+                    with_findings(type="array", items=item, minItems=3, maxItems=2),
+                    with_findings(type="array", items=item, enum=[[]]),
+                    with_findings(type="array", items={"type": "object", "properties": {"b": {"type": "array", "items": item}}}),
+                    with_findings(type="array", items={"type": "object", "properties": {"b": {"type": "string", "pattern": "x"}}}),
+                    {"type": "object", "properties": {"s": {"type": "string", "maxItems": 2}}}):
+            with self.subTest(schema=bad), self.assertRaises(ValueError):
+                validate_answer("{}", bad)
+
+    def test_run_json_task_sends_the_array_schema_and_reports_the_indexed_error(self):
+        chat = FakeChat([reply(review([{"line": 3, "kind": "oops", "message": "uno"}]))])
+        result = run_json_task(chat, "gemma4:e4b", MESSAGES, REVIEW_SCHEMA)
+        self.assertEqual(chat.sent[0]["format"], REVIEW_SCHEMA)
+        self.assertFalse(result["valid"])
+        self.assertEqual(result["errors"][0]["field"], "findings[0].kind")
+
+
 class BuildChatTests(unittest.TestCase):
     def test_build_chat_is_loopback_only_and_carries_seed_temperature_and_context(self):
         sent = []

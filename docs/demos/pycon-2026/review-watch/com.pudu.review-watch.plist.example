@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  EXAMPLE ONLY - NOT INSTALLED. Nothing in this repository copies it to ~/Library/LaunchAgents or loads it.
+  Replace every /ABSOLUTE/PATH/TO value before use. See README.md in this folder.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.pudu.review-watch</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/bin/python3</string>
+    <string>-m</string>
+    <string>pudu_agent.review_watch</string>
+    <string>--repo</string>
+    <string>/ABSOLUTE/PATH/TO/repository-to-watch</string>
+    <string>--state-dir</string>
+    <string>/ABSOLUTE/PATH/TO/review-watch-state</string>
+    <string>--interval</string>
+    <string>300</string>
+    <string>--max-commits</string>
+    <string>10</string>
+    <string>--model</string>
+    <string>gemma4:e4b</string>
+    <string>--ollama-url</string>
+    <string>http://127.0.0.1:11435</string>
+  </array>
+
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PYTHONPATH</key>
+    <string>/ABSOLUTE/PATH/TO/pudu-ai/python</string>
+  </dict>
+
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>30</integer>
+  <key>ProcessType</key>
+  <string>Background</string>
+  <key>Nice</key>
+  <integer>10</integer>
+
+  <key>StandardOutPath</key>
+  <string>/ABSOLUTE/PATH/TO/review-watch-state/launchd.out.log</string>
+  <key>StandardErrorPath</key>
+  <string>/ABSOLUTE/PATH/TO/review-watch-state/launchd.err.log</string>
+</dict>
+</plist>
