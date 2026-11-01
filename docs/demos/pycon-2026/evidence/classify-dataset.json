@@ -1,0 +1,180 @@
+{
+  "items": [
+    {
+      "gold": "bugfix",
+      "id": "c01",
+      "module": "src/transformers/generation/stopping_criteria.py",
+      "text": "Corrige el desbordamiento de índice en StopStringCriteria cuando la cadena de parada es más larga que la secuencia"
+    },
+    {
+      "gold": "feature",
+      "id": "c02",
+      "module": "src/transformers/generation/candidate_generator.py",
+      "text": "Agrega soporte para generación asistida con un modelo borrador cuantizado en CandidateGenerator"
+    },
+    {
+      "gold": "docs",
+      "id": "c03",
+      "module": "docs/source/en/cache_explanation.md",
+      "text": "Documenta cómo usar la caché estática en la guía de explicación de caché"
+    },
+    {
+      "gold": "refactor",
+      "id": "c04",
+      "module": "src/transformers/generation/utils.py",
+      "text": "Extrae la validación de argumentos de generate a una función auxiliar"
+    },
+    {
+      "gold": "tests",
+      "id": "c05",
+      "module": "tests/generation/test_logits_process.py",
+      "text": "Añade pruebas para los casos límite de TemperatureLogitsWarper"
+    },
+    {
+      "gold": "performance",
+      "id": "c06",
+      "module": "src/transformers/generation/logits_process.py",
+      "text": "Acelera la penalización por repetición vectorizando el cálculo con torch.gather"
+    },
+    {
+      "gold": "feature",
+      "id": "c07",
+      "module": "src/transformers/pipelines/text_classification.py",
+      "text": "Agrega una opción para devolver las puntuaciones de todas las etiquetas en el pipeline de text_classification"
+    },
+    {
+      "gold": "bugfix",
+      "id": "c08",
+      "module": "src/transformers/generation/streamers.py",
+      "text": "Arregla TextStreamer, que no vaciaba el último fragmento al terminar la generación"
+    },
+    {
+      "gold": "docs",
+      "id": "c09",
+      "module": "docs/source/en/assisted_decoding.md",
+      "text": "Aclara en la guía de decodificación asistida cuándo no conviene usar un modelo borrador"
+    },
+    {
+      "ambiguous": true,
+      "gold": "performance",
+      "id": "c10",
+      "module": "src/transformers/cache_utils.py",
+      "rationale": "Reducir copias es una mejora de rendimiento, pero también reorganiza cómo se concatena la caché: podría leerse como refactor.",
+      "text": "Reduce el uso de memoria de DynamicCache evitando copias al concatenar"
+    },
+    {
+      "gold": "tests",
+      "id": "c11",
+      "module": "tests/generation/test_streamers.py",
+      "text": "Amplía las pruebas de TextIteratorStreamer con un caso de múltiples hilos"
+    },
+    {
+      "gold": "refactor",
+      "id": "c12",
+      "module": "src/transformers/image_transforms.py",
+      "text": "Renombra variables internas en image_transforms para seguir la convención del proyecto"
+    },
+    {
+      "gold": "bugfix",
+      "id": "c13",
+      "module": "src/transformers/modeling_rope_utils.py",
+      "text": "Corrige el cálculo de la frecuencia base en modeling_rope_utils para el escalado dinámico"
+    },
+    {
+      "gold": "feature",
+      "id": "c14",
+      "module": "src/transformers/generation/logits_process.py",
+      "text": "Incorpora un procesador de logits que penaliza la repetición de n-gramas largos"
+    },
+    {
+      "ambiguous": true,
+      "gold": "docs",
+      "id": "c15",
+      "module": "docs/source/en/chat_templating.md",
+      "rationale": "El verbo «corrige» invita a leerlo como bugfix, pero solo cambia documentación.",
+      "text": "Corrige errores tipográficos y enlaces rotos en la guía de plantillas de chat"
+    },
+    {
+      "gold": "performance",
+      "id": "c16",
+      "module": "src/transformers/generation/utils.py",
+      "text": "Evita recomputar la máscara de atención en cada paso de generate"
+    },
+    {
+      "gold": "refactor",
+      "id": "c17",
+      "module": "src/transformers/activations.py",
+      "text": "Simplifica la selección de activaciones en activations.py sin cambiar el comportamiento"
+    },
+    {
+      "ambiguous": true,
+      "gold": "tests",
+      "id": "c18",
+      "module": "tests/generation/test_stopping_criteria.py",
+      "rationale": "Una prueba de regresión nace de un bug, pero el cambio vive solo en tests; podría leerse como bugfix.",
+      "text": "Agrega una prueba de regresión para StopStringCriteria con cadenas Unicode"
+    },
+    {
+      "gold": "bugfix",
+      "id": "c19",
+      "module": "src/transformers/trainer_callback.py",
+      "text": "Evita el error al guardar un checkpoint cuando trainer_callback recibe un estado vacío"
+    },
+    {
+      "gold": "feature",
+      "id": "c20",
+      "module": "src/transformers/generation/watermarking.py",
+      "text": "Permite configurar el marcador de agua con una clave distinta por lote"
+    },
+    {
+      "gold": "docs",
+      "id": "c21",
+      "module": "docs/source/en/_toctree.yml",
+      "text": "Añade un ejemplo de zero_shot_classification a la documentación de pipelines"
+    },
+    {
+      "ambiguous": true,
+      "gold": "tests",
+      "id": "c22",
+      "module": "tests/generation/test_watermarking.py",
+      "rationale": "Arregla una prueba inestable: es una corrección, pero el cambio queda en tests.",
+      "text": "Estabiliza la prueba de watermarking que fallaba de forma intermitente"
+    },
+    {
+      "gold": "refactor",
+      "id": "c23",
+      "module": "src/transformers/cache_utils.py",
+      "text": "Reorganiza las clases de cache_utils en secciones más pequeñas"
+    },
+    {
+      "gold": "performance",
+      "id": "c24",
+      "module": "src/transformers/tokenization_utils_base.py",
+      "text": "Acelera la tokenización por lotes con una caché de resultados intermedios"
+    }
+  ],
+  "label": "conjunto etiquetado a mano para esta charla; no es un benchmark público",
+  "label_definitions": {
+    "bugfix": "corrige un error de comportamiento",
+    "docs": "cambia solo documentación",
+    "feature": "agrega una capacidad nueva",
+    "performance": "reduce tiempo o memoria",
+    "refactor": "reorganiza el código sin cambiar su comportamiento",
+    "tests": "cambia solo pruebas"
+  },
+  "labeled_by": "las etiquetas de referencia las escribió una persona (no un modelo)",
+  "labels": [
+    "bugfix",
+    "feature",
+    "docs",
+    "refactor",
+    "tests",
+    "performance"
+  ],
+  "schema": "pudu.classify-dataset/v1",
+  "source": {
+    "note": "Títulos redactados para esta charla a partir de nombres reales de módulos de src/transformers; no son commits reales del repositorio.",
+    "repository": "huggingface/transformers",
+    "tag": "v5.20.2"
+  }
+}

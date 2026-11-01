@@ -242,8 +242,11 @@ class ChatTransport:
             options["temperature"] = self.temperature
         return options
 
-    def chat(self, model, messages, tools=None, think=False):
-        """Send one non-streaming chat turn and return Ollama's reply object."""
+    def chat(self, model, messages, tools=None, think=False, format=None):
+        """Send one non-streaming chat turn and return Ollama's reply object.
+
+        `format` is optional structured-output control: the string "json" or a JSON schema object.
+        """
         validate_model(model)
         if not isinstance(messages, list) or not messages:
             raise ValueError("messages must be a non-empty list")
@@ -251,6 +254,8 @@ class ChatTransport:
                    "options": self._options()}
         if tools:
             payload["tools"] = tools
+        if format is not None:
+            payload["format"] = format
         if self.keep_alive is not None:
             payload["keep_alive"] = self.keep_alive
         return self._post("/api/chat", payload)

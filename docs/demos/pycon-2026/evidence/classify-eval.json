@@ -1,0 +1,1398 @@
+{
+  "captured": "2026-11-01",
+  "dataset": {
+    "ambiguous": 4,
+    "file": "classify-dataset.json",
+    "items": 24,
+    "labels": [
+      "bugfix",
+      "feature",
+      "docs",
+      "refactor",
+      "tests",
+      "performance"
+    ],
+    "schema": "pudu.classify-dataset/v1"
+  },
+  "label": "medido en este equipo; conjunto pequeño etiquetado a mano; 24 ítems × 3 repeticiones",
+  "machine": "Mac mini M4 16 GB",
+  "models": [
+    {
+      "accuracy": {
+        "all": 0.9583,
+        "unambiguous": 1.0,
+        "valid": 0.9583
+      },
+      "accuracy_by_condition": {
+        "different_seed": 0.9583,
+        "greedy": 0.9583,
+        "same_seed": 0.9583
+      },
+      "calls": 216,
+      "confusion": {
+        "invalid": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "labels": [
+          "bugfix",
+          "feature",
+          "docs",
+          "refactor",
+          "tests",
+          "performance"
+        ],
+        "matrix": [
+          [
+            4,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            4,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            4,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            4,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            0,
+            0,
+            3,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            4
+          ]
+        ]
+      },
+      "latency": {
+        "count": 216,
+        "mean": 1.153,
+        "p50": 1.144,
+        "p95": 1.261
+      },
+      "parameter_size": "7.5B",
+      "per_class": [
+        {
+          "label": "bugfix",
+          "precision": 0.8,
+          "predicted": 5,
+          "recall": 1.0,
+          "support": 4
+        },
+        {
+          "label": "feature",
+          "precision": 1.0,
+          "predicted": 4,
+          "recall": 1.0,
+          "support": 4
+        },
+        {
+          "label": "docs",
+          "precision": 1.0,
+          "predicted": 4,
+          "recall": 1.0,
+          "support": 4
+        },
+        {
+          "label": "refactor",
+          "precision": 1.0,
+          "predicted": 4,
+          "recall": 1.0,
+          "support": 4
+        },
+        {
+          "label": "tests",
+          "precision": 1.0,
+          "predicted": 3,
+          "recall": 0.75,
+          "support": 4
+        },
+        {
+          "label": "performance",
+          "precision": 1.0,
+          "predicted": 4,
+          "recall": 1.0,
+          "support": 4
+        }
+      ],
+      "predictions": [
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ],
+          "gold": "bugfix",
+          "greedy": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ],
+          "id": "c01",
+          "raw": "{\n  \"label\": \"bugfix\"\n}",
+          "same_seed": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "feature",
+            "feature",
+            "feature"
+          ],
+          "gold": "feature",
+          "greedy": [
+            "feature",
+            "feature",
+            "feature"
+          ],
+          "id": "c02",
+          "raw": "{\n  \"label\": \"feature\"\n}",
+          "same_seed": [
+            "feature",
+            "feature",
+            "feature"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "docs",
+            "docs",
+            "docs"
+          ],
+          "gold": "docs",
+          "greedy": [
+            "docs",
+            "docs",
+            "docs"
+          ],
+          "id": "c03",
+          "raw": "{\n  \"label\": \"docs\"\n}",
+          "same_seed": [
+            "docs",
+            "docs",
+            "docs"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "refactor",
+            "refactor",
+            "refactor"
+          ],
+          "gold": "refactor",
+          "greedy": [
+            "refactor",
+            "refactor",
+            "refactor"
+          ],
+          "id": "c04",
+          "raw": "{\n  \"label\": \"refactor\"\n}",
+          "same_seed": [
+            "refactor",
+            "refactor",
+            "refactor"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "tests",
+            "tests",
+            "tests"
+          ],
+          "gold": "tests",
+          "greedy": [
+            "tests",
+            "tests",
+            "tests"
+          ],
+          "id": "c05",
+          "raw": "{\n  \"label\": \"tests\"\n}",
+          "same_seed": [
+            "tests",
+            "tests",
+            "tests"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "performance",
+            "performance",
+            "performance"
+          ],
+          "gold": "performance",
+          "greedy": [
+            "performance",
+            "performance",
+            "performance"
+          ],
+          "id": "c06",
+          "raw": "{\n  \"label\": \"performance\"\n}",
+          "same_seed": [
+            "performance",
+            "performance",
+            "performance"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "feature",
+            "feature",
+            "feature"
+          ],
+          "gold": "feature",
+          "greedy": [
+            "feature",
+            "feature",
+            "feature"
+          ],
+          "id": "c07",
+          "raw": "{\n  \"label\": \"feature\"\n}",
+          "same_seed": [
+            "feature",
+            "feature",
+            "feature"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ],
+          "gold": "bugfix",
+          "greedy": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ],
+          "id": "c08",
+          "raw": "{\n  \"label\": \"bugfix\"\n}",
+          "same_seed": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "docs",
+            "docs",
+            "docs"
+          ],
+          "gold": "docs",
+          "greedy": [
+            "docs",
+            "docs",
+            "docs"
+          ],
+          "id": "c09",
+          "raw": "{\n  \"label\": \"docs\"\n}",
+          "same_seed": [
+            "docs",
+            "docs",
+            "docs"
+          ]
+        },
+        {
+          "ambiguous": true,
+          "different_seed": [
+            "performance",
+            "performance",
+            "performance"
+          ],
+          "gold": "performance",
+          "greedy": [
+            "performance",
+            "performance",
+            "performance"
+          ],
+          "id": "c10",
+          "raw": "{\n  \"label\": \"performance\"\n}",
+          "same_seed": [
+            "performance",
+            "performance",
+            "performance"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "tests",
+            "tests",
+            "tests"
+          ],
+          "gold": "tests",
+          "greedy": [
+            "tests",
+            "tests",
+            "tests"
+          ],
+          "id": "c11",
+          "raw": "{\n  \"label\": \"tests\"\n}",
+          "same_seed": [
+            "tests",
+            "tests",
+            "tests"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "refactor",
+            "refactor",
+            "refactor"
+          ],
+          "gold": "refactor",
+          "greedy": [
+            "refactor",
+            "refactor",
+            "refactor"
+          ],
+          "id": "c12",
+          "raw": "{\n  \"label\": \"refactor\"\n}",
+          "same_seed": [
+            "refactor",
+            "refactor",
+            "refactor"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ],
+          "gold": "bugfix",
+          "greedy": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ],
+          "id": "c13",
+          "raw": "{\n  \"label\": \"bugfix\"\n}",
+          "same_seed": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "feature",
+            "feature",
+            "feature"
+          ],
+          "gold": "feature",
+          "greedy": [
+            "feature",
+            "feature",
+            "feature"
+          ],
+          "id": "c14",
+          "raw": "{\n  \"label\": \"feature\"\n}",
+          "same_seed": [
+            "feature",
+            "feature",
+            "feature"
+          ]
+        },
+        {
+          "ambiguous": true,
+          "different_seed": [
+            "docs",
+            "docs",
+            "docs"
+          ],
+          "gold": "docs",
+          "greedy": [
+            "docs",
+            "docs",
+            "docs"
+          ],
+          "id": "c15",
+          "raw": "{\n  \"label\": \"docs\"\n}",
+          "same_seed": [
+            "docs",
+            "docs",
+            "docs"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "performance",
+            "performance",
+            "performance"
+          ],
+          "gold": "performance",
+          "greedy": [
+            "performance",
+            "performance",
+            "performance"
+          ],
+          "id": "c16",
+          "raw": "{\n  \"label\": \"performance\"\n}",
+          "same_seed": [
+            "performance",
+            "performance",
+            "performance"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "refactor",
+            "refactor",
+            "refactor"
+          ],
+          "gold": "refactor",
+          "greedy": [
+            "refactor",
+            "refactor",
+            "refactor"
+          ],
+          "id": "c17",
+          "raw": "{\n  \"label\": \"refactor\"\n}",
+          "same_seed": [
+            "refactor",
+            "refactor",
+            "refactor"
+          ]
+        },
+        {
+          "ambiguous": true,
+          "different_seed": [
+            "tests",
+            "tests",
+            "tests"
+          ],
+          "gold": "tests",
+          "greedy": [
+            "tests",
+            "tests",
+            "tests"
+          ],
+          "id": "c18",
+          "raw": "{\n  \"label\": \"tests\"\n}",
+          "same_seed": [
+            "tests",
+            "tests",
+            "tests"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ],
+          "gold": "bugfix",
+          "greedy": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ],
+          "id": "c19",
+          "raw": "{\n  \"label\": \"bugfix\"\n}",
+          "same_seed": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "feature",
+            "feature",
+            "feature"
+          ],
+          "gold": "feature",
+          "greedy": [
+            "feature",
+            "feature",
+            "feature"
+          ],
+          "id": "c20",
+          "raw": "{\n  \"label\": \"feature\"\n}",
+          "same_seed": [
+            "feature",
+            "feature",
+            "feature"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "docs",
+            "docs",
+            "docs"
+          ],
+          "gold": "docs",
+          "greedy": [
+            "docs",
+            "docs",
+            "docs"
+          ],
+          "id": "c21",
+          "raw": "{\n  \"label\": \"docs\"\n}",
+          "same_seed": [
+            "docs",
+            "docs",
+            "docs"
+          ]
+        },
+        {
+          "ambiguous": true,
+          "different_seed": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ],
+          "gold": "tests",
+          "greedy": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ],
+          "id": "c22",
+          "raw": "{\n  \"label\": \"bugfix\"\n}",
+          "same_seed": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "refactor",
+            "refactor",
+            "refactor"
+          ],
+          "gold": "refactor",
+          "greedy": [
+            "refactor",
+            "refactor",
+            "refactor"
+          ],
+          "id": "c23",
+          "raw": "{\n  \"label\": \"refactor\"\n}",
+          "same_seed": [
+            "refactor",
+            "refactor",
+            "refactor"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "performance",
+            "performance",
+            "performance"
+          ],
+          "gold": "performance",
+          "greedy": [
+            "performance",
+            "performance",
+            "performance"
+          ],
+          "id": "c24",
+          "raw": "{\n  \"label\": \"performance\"\n}",
+          "same_seed": [
+            "performance",
+            "performance",
+            "performance"
+          ]
+        }
+      ],
+      "quantization": "Q4_K_M",
+      "repeatability": {
+        "different_seed": {
+          "identical": 24,
+          "share": 1.0,
+          "total": 24
+        },
+        "greedy": {
+          "identical": 24,
+          "share": 1.0,
+          "total": 24
+        },
+        "same_seed": {
+          "identical": 24,
+          "share": 1.0,
+          "total": 24
+        }
+      },
+      "tag": "gemma4:e4b",
+      "throughput": {
+        "eval_tokens": 2673,
+        "tokens_per_second": 34.3
+      },
+      "valid": {
+        "count": 24,
+        "rate": 1.0,
+        "total": 24
+      },
+      "wall_seconds_total": 260.597,
+      "warmup_seconds": 11.583
+    },
+    {
+      "accuracy": {
+        "all": 0.5417,
+        "unambiguous": 0.6,
+        "valid": 0.5417
+      },
+      "accuracy_by_condition": {
+        "different_seed": 0.5278,
+        "greedy": 0.5417,
+        "same_seed": 0.4583
+      },
+      "calls": 216,
+      "confusion": {
+        "invalid": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "labels": [
+          "bugfix",
+          "feature",
+          "docs",
+          "refactor",
+          "tests",
+          "performance"
+        ],
+        "matrix": [
+          [
+            4,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            3,
+            1,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            3,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            2,
+            2,
+            0,
+            0,
+            0
+          ],
+          [
+            2,
+            1,
+            1,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            1,
+            0,
+            0,
+            3
+          ]
+        ]
+      },
+      "latency": {
+        "count": 216,
+        "mean": 0.429,
+        "p50": 0.421,
+        "p95": 0.493
+      },
+      "parameter_size": "999.89M",
+      "per_class": [
+        {
+          "label": "bugfix",
+          "precision": 0.5714,
+          "predicted": 7,
+          "recall": 1.0,
+          "support": 4
+        },
+        {
+          "label": "feature",
+          "precision": 0.5,
+          "predicted": 6,
+          "recall": 0.75,
+          "support": 4
+        },
+        {
+          "label": "docs",
+          "precision": 0.375,
+          "predicted": 8,
+          "recall": 0.75,
+          "support": 4
+        },
+        {
+          "label": "refactor",
+          "precision": null,
+          "predicted": 0,
+          "recall": 0.0,
+          "support": 4
+        },
+        {
+          "label": "tests",
+          "precision": null,
+          "predicted": 0,
+          "recall": 0.0,
+          "support": 4
+        },
+        {
+          "label": "performance",
+          "precision": 1.0,
+          "predicted": 3,
+          "recall": 0.75,
+          "support": 4
+        }
+      ],
+      "predictions": [
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ],
+          "gold": "bugfix",
+          "greedy": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ],
+          "id": "c01",
+          "raw": "{\n  \"label\": \"bugfix\"\n}",
+          "same_seed": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "feature",
+            "feature",
+            "feature"
+          ],
+          "gold": "feature",
+          "greedy": [
+            "feature",
+            "feature",
+            "feature"
+          ],
+          "id": "c02",
+          "raw": "{\"label\": \"feature\"}",
+          "same_seed": [
+            "feature",
+            "feature",
+            "feature"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "docs",
+            "docs",
+            "docs"
+          ],
+          "gold": "docs",
+          "greedy": [
+            "docs",
+            "docs",
+            "docs"
+          ],
+          "id": "c03",
+          "raw": "{\"label\": \"docs\"}",
+          "same_seed": [
+            "docs",
+            "docs",
+            "docs"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "feature",
+            "docs",
+            "docs"
+          ],
+          "gold": "refactor",
+          "greedy": [
+            "docs",
+            "docs",
+            "docs"
+          ],
+          "id": "c04",
+          "raw": "{\"label\": \"docs\"}",
+          "same_seed": [
+            "feature",
+            "feature",
+            "feature"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "performance",
+            "docs",
+            "docs"
+          ],
+          "gold": "tests",
+          "greedy": [
+            "docs",
+            "docs",
+            "docs"
+          ],
+          "id": "c05",
+          "raw": "{\"label\": \"docs\"}",
+          "same_seed": [
+            "performance",
+            "performance",
+            "performance"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "feature",
+            "performance",
+            "performance"
+          ],
+          "gold": "performance",
+          "greedy": [
+            "performance",
+            "performance",
+            "performance"
+          ],
+          "id": "c06",
+          "raw": "{\"label\": \"performance\"}",
+          "same_seed": [
+            "feature",
+            "feature",
+            "feature"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "feature",
+            "feature",
+            "feature"
+          ],
+          "gold": "feature",
+          "greedy": [
+            "feature",
+            "feature",
+            "feature"
+          ],
+          "id": "c07",
+          "raw": "{\"label\": \"feature\"}",
+          "same_seed": [
+            "feature",
+            "feature",
+            "feature"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ],
+          "gold": "bugfix",
+          "greedy": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ],
+          "id": "c08",
+          "raw": "{\"label\": \"bugfix\"}",
+          "same_seed": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "docs",
+            "docs",
+            "docs"
+          ],
+          "gold": "docs",
+          "greedy": [
+            "docs",
+            "docs",
+            "docs"
+          ],
+          "id": "c09",
+          "raw": "{\"label\": \"docs\"}",
+          "same_seed": [
+            "docs",
+            "docs",
+            "docs"
+          ]
+        },
+        {
+          "ambiguous": true,
+          "different_seed": [
+            "performance",
+            "performance",
+            "performance"
+          ],
+          "gold": "performance",
+          "greedy": [
+            "performance",
+            "performance",
+            "performance"
+          ],
+          "id": "c10",
+          "raw": "{\"label\": \"performance\"}",
+          "same_seed": [
+            "performance",
+            "performance",
+            "performance"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "docs",
+            "feature",
+            "feature"
+          ],
+          "gold": "tests",
+          "greedy": [
+            "feature",
+            "feature",
+            "feature"
+          ],
+          "id": "c11",
+          "raw": "{\"label\": \"feature\"}",
+          "same_seed": [
+            "docs",
+            "docs",
+            "docs"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "feature",
+            "docs",
+            "docs"
+          ],
+          "gold": "refactor",
+          "greedy": [
+            "docs",
+            "docs",
+            "docs"
+          ],
+          "id": "c12",
+          "raw": "{\"label\": \"docs\"}",
+          "same_seed": [
+            "feature",
+            "feature",
+            "feature"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ],
+          "gold": "bugfix",
+          "greedy": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ],
+          "id": "c13",
+          "raw": "{\n  \"label\": \"bugfix\"\n}",
+          "same_seed": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "bugfix",
+            "feature",
+            "feature"
+          ],
+          "gold": "feature",
+          "greedy": [
+            "feature",
+            "feature",
+            "feature"
+          ],
+          "id": "c14",
+          "raw": "{\"label\": \"feature\"}",
+          "same_seed": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ]
+        },
+        {
+          "ambiguous": true,
+          "different_seed": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ],
+          "gold": "docs",
+          "greedy": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ],
+          "id": "c15",
+          "raw": "{\"label\": \"bugfix\"}",
+          "same_seed": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "feature",
+            "docs",
+            "docs"
+          ],
+          "gold": "performance",
+          "greedy": [
+            "docs",
+            "docs",
+            "docs"
+          ],
+          "id": "c16",
+          "raw": "{\"label\": \"docs\"}",
+          "same_seed": [
+            "feature",
+            "feature",
+            "feature"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "docs",
+            "feature",
+            "feature"
+          ],
+          "gold": "refactor",
+          "greedy": [
+            "feature",
+            "feature",
+            "feature"
+          ],
+          "id": "c17",
+          "raw": "{\"label\": \"feature\"}",
+          "same_seed": [
+            "docs",
+            "docs",
+            "docs"
+          ]
+        },
+        {
+          "ambiguous": true,
+          "different_seed": [
+            "tests",
+            "tests",
+            "bugfix"
+          ],
+          "gold": "tests",
+          "greedy": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ],
+          "id": "c18",
+          "raw": "{\"label\": \"bugfix\"}",
+          "same_seed": [
+            "tests",
+            "tests",
+            "tests"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ],
+          "gold": "bugfix",
+          "greedy": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ],
+          "id": "c19",
+          "raw": "{\n  \"label\": \"bugfix\"\n}",
+          "same_seed": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "docs",
+            "docs",
+            "docs"
+          ],
+          "gold": "feature",
+          "greedy": [
+            "docs",
+            "docs",
+            "docs"
+          ],
+          "id": "c20",
+          "raw": "{\"label\": \"docs\"}",
+          "same_seed": [
+            "docs",
+            "docs",
+            "docs"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "docs",
+            "docs",
+            "docs"
+          ],
+          "gold": "docs",
+          "greedy": [
+            "docs",
+            "docs",
+            "docs"
+          ],
+          "id": "c21",
+          "raw": "{\"label\": \"docs\"}",
+          "same_seed": [
+            "docs",
+            "docs",
+            "docs"
+          ]
+        },
+        {
+          "ambiguous": true,
+          "different_seed": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ],
+          "gold": "tests",
+          "greedy": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ],
+          "id": "c22",
+          "raw": "{\"label\": \"bugfix\"}",
+          "same_seed": [
+            "bugfix",
+            "bugfix",
+            "bugfix"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "feature",
+            "feature",
+            "feature"
+          ],
+          "gold": "refactor",
+          "greedy": [
+            "feature",
+            "feature",
+            "feature"
+          ],
+          "id": "c23",
+          "raw": "{\n  \"label\": \"feature\"\n}",
+          "same_seed": [
+            "feature",
+            "feature",
+            "feature"
+          ]
+        },
+        {
+          "ambiguous": false,
+          "different_seed": [
+            "feature",
+            "performance",
+            "performance"
+          ],
+          "gold": "performance",
+          "greedy": [
+            "performance",
+            "performance",
+            "performance"
+          ],
+          "id": "c24",
+          "raw": "{\"label\": \"performance\"}",
+          "same_seed": [
+            "feature",
+            "feature",
+            "feature"
+          ]
+        }
+      ],
+      "quantization": "Q4_K_M",
+      "repeatability": {
+        "different_seed": {
+          "identical": 14,
+          "share": 0.5833,
+          "total": 24
+        },
+        "greedy": {
+          "identical": 24,
+          "share": 1.0,
+          "total": 24
+        },
+        "same_seed": {
+          "identical": 24,
+          "share": 1.0,
+          "total": 24
+        }
+      },
+      "tag": "gemma3:1b",
+      "throughput": {
+        "eval_tokens": 1763,
+        "tokens_per_second": 100.0
+      },
+      "valid": {
+        "count": 24,
+        "rate": 1.0,
+        "total": 24
+      },
+      "wall_seconds_total": 95.01,
+      "warmup_seconds": 2.386
+    }
+  ],
+  "notes": [
+    "Las etiquetas de referencia las escribió una persona; ningún modelo las generó.",
+    "Un solo prompt genérico para todos los modelos; no se ajustó por modelo.",
+    "Las respuestas con formato forzado por esquema siempre son JSON válido: la validez no dice nada de la corrección."
+  ],
+  "ollama_version": "0.30.11",
+  "prompt": {
+    "revisions": 0,
+    "same_for_every_model": true,
+    "system": "Eres un clasificador de cambios de código. Respondes únicamente con un objeto JSON válido.",
+    "user_template": "Clasifica el título de un cambio del repositorio Transformers en exactamente una categoría.\n\nCategorías:\n{categories}\n\nTítulo: {text}\n\nResponde con un objeto JSON que tenga solo la clave \"label\" con el nombre de la categoría.",
+    "version": 1
+  },
+  "schema": "pudu.classify-eval/v1",
+  "settings": {
+    "conditions": [
+      {
+        "id": "greedy",
+        "seed": "fixed",
+        "temperature": 0
+      },
+      {
+        "id": "same_seed",
+        "seed": "fixed",
+        "temperature": "sampling"
+      },
+      {
+        "id": "different_seed",
+        "seed": "per_repeat",
+        "temperature": "sampling"
+      }
+    ],
+    "format": "schema",
+    "metrics_basis": "first greedy run (temperature 0) for validity, accuracy, confusion, precision and recall; repeatability and accuracy_by_condition use every run; latency and throughput use every measured call",
+    "num_ctx": 4096,
+    "repeats": 3,
+    "seed": 7,
+    "temperature_sampling": 0.7,
+    "think": false,
+    "warmup": "one unmeasured greedy call before the measured runs absorbs the model load"
+  }
+}

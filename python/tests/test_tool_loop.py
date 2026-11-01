@@ -586,6 +586,16 @@ class ChatTransportTests(unittest.TestCase):
         self.assertEqual(payload["keep_alive"], "5m")
         self.assertNotIn("tools", payload)
 
+    def test_format_is_sent_only_when_given(self):
+        transport, sent = self.make()
+        schema = {"type": "object", "properties": {"label": {"type": "string", "enum": ["a", "b"]}}, "required": ["label"]}
+        transport.chat("gemma4:e4b", [{"role": "user", "content": "x"}], format=schema)
+        transport.chat("gemma4:e4b", [{"role": "user", "content": "x"}], format="json")
+        transport.chat("gemma4:e4b", [{"role": "user", "content": "x"}])
+        self.assertEqual(sent[0][1]["format"], schema)
+        self.assertEqual(sent[1][1]["format"], "json")
+        self.assertNotIn("format", sent[2][1])
+
     def test_invalid_options_are_rejected(self):
         for kwargs in ({"num_ctx": 0}, {"num_ctx": True}, {"num_ctx": "4096"}, {"seed": -1}, {"seed": 1.5},
                        {"temperature": 3}, {"temperature": True}, {"keep_alive": "forever"}, {"keep_alive": True},
