@@ -36,7 +36,7 @@ class PresentationUiTests(unittest.TestCase):
         self.assertEqual(set(PRESENTATION_UI_ASSETS), {
             "/", "/web/styles.css", "/web/app.js", "/web/run-state.mjs", "/web/journey.js", "/web/journey.css",
             "/web/journey-model.mjs", "/web/house-model.mjs", "/web/house.js", "/web/review-model.mjs",
-            "/web/vendor/three.module.js", "/web/vendor/three.core.js"})
+            "/web/search-model.mjs", "/web/vendor/three.module.js", "/web/vendor/three.core.js"})
         self.assertEqual(PRESENTATION_UI_ASSETS["/"],
                          ("docs/demos/pycon-2026/web/index.html", "text/html; charset=utf-8", 256 * 1024))
         self.assertEqual(PRESENTATION_UI_ASSETS["/web/journey.js"],
@@ -51,6 +51,8 @@ class PresentationUiTests(unittest.TestCase):
                          ("docs/demos/pycon-2026/web/house.js", "text/javascript; charset=utf-8", 256 * 1024))
         self.assertEqual(PRESENTATION_UI_ASSETS["/web/review-model.mjs"],
                          ("docs/demos/pycon-2026/web/review-model.mjs", "text/javascript; charset=utf-8", 256 * 1024))
+        self.assertEqual(PRESENTATION_UI_ASSETS["/web/search-model.mjs"],
+                         ("docs/demos/pycon-2026/web/search-model.mjs", "text/javascript; charset=utf-8", 256 * 1024))
         for route in ("/web/vendor/three.module.js", "/web/vendor/three.core.js"):
             relative, content_type, limit = PRESENTATION_UI_ASSETS[route]
             self.assertEqual(relative, "docs/demos/pycon-2026" + route)
@@ -241,7 +243,7 @@ class JourneyShellTests(unittest.TestCase):
     def test_step_chapters_follow_the_journey_order_and_close_with_the_build_recap(self):
         html = (WEB / "index.html").read_text(encoding="utf-8")
         order = ["portada", "maquina", "estimar", "medir", "variacion", "contraste", "puntaje", "elegir",
-                 "lanzamiento", "gemma", "clasificar", "revisar", "agentlab", "trabajador", "hibrido", "repositorio", "impacto", "metodo", "identidad", "ast",
+                 "lanzamiento", "gemma", "clasificar", "revisar", "buscar", "agentlab", "trabajador", "hibrido", "repositorio", "impacto", "metodo", "identidad", "ast",
                  "ubicaciones", "medicion", "estados", "demostracion", "casa", "cierre"]
         self.assertEqual(re.findall(r'<section class="chapter[^"]*"[^>]*data-chapter="([a-z]+)"', html), order)
         for chapter in ("identidad", "ast", "ubicaciones", "medicion", "estados"):
@@ -293,8 +295,8 @@ class JourneyShellTests(unittest.TestCase):
 
 class LocalModelChapterTests(unittest.TestCase):
     NEW = ("maquina", "estimar", "medir", "variacion", "contraste", "puntaje", "elegir", "lanzamiento", "gemma",
-           "clasificar", "revisar", "agentlab", "trabajador", "hibrido")
-    OPTIONAL = ("variacion", "puntaje", "lanzamiento", "gemma", "clasificar", "revisar", "trabajador", "hibrido", "demostracion")
+           "clasificar", "revisar", "buscar", "agentlab", "trabajador", "hibrido")
+    OPTIONAL = ("variacion", "puntaje", "lanzamiento", "gemma", "clasificar", "revisar", "buscar", "trabajador", "hibrido", "demostracion")
 
     def setUp(self):
         self.html = (WEB / "index.html").read_text(encoding="utf-8")
@@ -452,6 +454,30 @@ class LocalModelChapterTests(unittest.TestCase):
                 self.assertIn(phrase, review)
         for forbidden in ("innerHTML", "eval(", "new Function"):
             self.assertNotIn(forbidden, review)
+
+    def test_search_chapter_loads_the_run_evidence_with_a_schema_check_and_merges_its_own_module(self):
+        search = (WEB / "search-model.mjs").read_text(encoding="utf-8")
+        for needle in ("/api/presentation/repo-agent-run.json", "pudu.repo-agent-run/v1", "journeyData.search",
+                       'from "/web/search-model.mjs"', "buildSearchTranscript(data.search, data.profile)",
+                       "buildSearchSpecs(data.search, data.profile)", "No se pudo cargar la evidencia de la búsqueda con herramientas"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, self.script)
+        self.assertIn('from "./journey-model.mjs"', search)
+        self.assertIn("El modelo al volante: buscar en un repositorio gigante", self.html)
+        self.assertIn('data-nav="buscar"', self.html)
+        section = self.html[self.html.index('data-chapter="buscar"'):self.html.index('data-chapter="agentlab"')]
+        self.assertIn('data-optional="true"', section)
+        self.assertIn('aria-labelledby="buscar-title"', section)
+        self.assertIn('id="buscar-title"', section)
+        self.assertIn('data-step-root="buscar"', section)
+        self.assertIn("una corrida registrada", section)
+        self.assertNotRegex(self.html + search, r"https?://")
+        for phrase in ("medido en este equipo; fixture transformers v5.20.2; una corrida por pregunta; seed fijo", "repomap",
+                       "el modelo dijo", "el código comprobó", "alucinadas", "fuera de src"):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, search)
+        for forbidden in ("innerHTML", "eval(", "new Function"):
+            self.assertNotIn(forbidden, search)
 
     def test_committed_classification_evidence_is_labeled_and_redacted(self):
         dataset = json.loads((ROOT / PRESENTATION_ASSETS["classify-dataset.json"][0]).read_text(encoding="utf-8"))

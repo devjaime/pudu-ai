@@ -46,14 +46,14 @@ test("the revisar chapter sits right after clasificar, only in the 60-minute tal
   const ids = journey.CHAPTERS.map((chapter) => chapter.id);
   const at = ids.indexOf("revisar");
   assert.equal(ids[at - 1], "clasificar");
-  assert.equal(ids[at + 1], "agentlab");
+  assert.equal(ids[at + 1], "buscar", "the repository search chapter follows");
   const chapter = journey.CHAPTERS[at];
   assert.deepEqual({ domId: chapter.domId, short: chapter.short, optional: chapter.optional, minutes: chapter.minutes, title: chapter.title },
     { domId: "revisar", short: "Revisor 24/7", optional: true, minutes: [0, 3], title: "Un revisor local 24/7: primero reglas, después el modelo" });
   assert.equal(chapter.anchors[0], "revisar-title");
   assert.ok(!visibleIds("30").includes("revisar") && visibleIds("60").includes("revisar"));
   assert.equal(visibleIds("30").length, 17);
-  assert.equal(visibleIds("60").length, 26);
+  assert.equal(visibleIds("60").length, 27);
   assert.equal(journey.talkPlan("30").total, 30);
   assert.equal(journey.talkPlan("60").total, 60);
   for (const item of journey.talkPlan("60").items) assert.ok(item.minutes >= (item.optional ? 2 : 1), item.id);
@@ -63,7 +63,7 @@ test("the revisar chapter sits right after clasificar, only in the 60-minute tal
 
 test("the minutes come from the chapters that had the most room and the 30-minute talk is untouched", () => {
   const minutes = Object.fromEntries(journey.CHAPTERS.map((entry) => [entry.id, entry.minutes]));
-  for (const [id, expected] of Object.entries({ gemma: [0, 3], hibrido: [0, 3], repositorio: [3, 1], clasificar: [0, 4], casa: [2, 5], demostracion: [0, 2] })) {
+  for (const [id, expected] of Object.entries({ gemma: [0, 2], hibrido: [0, 2], repositorio: [3, 1], clasificar: [0, 3], casa: [2, 5], demostracion: [0, 2] })) {
     assert.deepEqual(minutes[id], expected, id);
   }
   assert.deepEqual(journey.CHAPTERS.filter((entry) => !entry.optional).map((entry) => entry.minutes[0]), [1, 3, 2, 3, 3, 2, 3, 3, 1, 1, 1, 1, 1, 1, 1, 2, 1]);

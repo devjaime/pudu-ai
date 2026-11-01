@@ -41,11 +41,11 @@ test("the clasificar chapter sits right after gemma, only in the 60-minute talk,
   assert.equal(ids[at + 1], "revisar", "the 24/7 review chapter follows");
   const chapter = model.CHAPTERS[at];
   assert.deepEqual({ domId: chapter.domId, short: chapter.short, optional: chapter.optional, minutes: chapter.minutes, title: chapter.title },
-    { domId: "clasificar", short: "Clasificar", optional: true, minutes: [0, 4], title: "Clasificar y evaluar: ¿cuándo confiar en un modelo local?" });
+    { domId: "clasificar", short: "Clasificar", optional: true, minutes: [0, 3], title: "Clasificar y evaluar: ¿cuándo confiar en un modelo local?" });
   assert.equal(chapter.anchors[0], "clasificar-title");
   assert.ok(!visibleIds("30").includes("clasificar") && visibleIds("60").includes("clasificar"));
   assert.equal(visibleIds("30").length, 17);
-  assert.equal(visibleIds("60").length, 26);
+  assert.equal(visibleIds("60").length, 27);
   assert.equal(model.talkPlan("30").total, 30);
   assert.equal(model.talkPlan("60").total, 60);
   for (const item of model.talkPlan("60").items) assert.ok(item.minutes >= (item.optional ? 2 : 1), item.id);

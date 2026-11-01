@@ -97,6 +97,8 @@ PRESENTATION_UI_ASSETS = {
     "/web/house.js": ("docs/demos/pycon-2026/web/house.js", "text/javascript; charset=utf-8", MAX_UI_ASSET_BYTES),
     "/web/review-model.mjs": ("docs/demos/pycon-2026/web/review-model.mjs", "text/javascript; charset=utf-8",
                               MAX_UI_ASSET_BYTES),
+    "/web/search-model.mjs": ("docs/demos/pycon-2026/web/search-model.mjs", "text/javascript; charset=utf-8",
+                              MAX_UI_ASSET_BYTES),
     "/web/vendor/three.module.js": ("docs/demos/pycon-2026/web/vendor/three.module.js",
                                     "text/javascript; charset=utf-8", MAX_VENDOR_ASSET_BYTES),
     "/web/vendor/three.core.js": ("docs/demos/pycon-2026/web/vendor/three.core.js",
@@ -192,6 +194,12 @@ JOURNEY_CODE_SPEC = (
      "start": None, "end": None},
     {"id": "review-cross-check", "title": "La verificación contra el diff la hace el código, no otro modelo",
      "language": "python", "path": "python/pudu_agent/review_watch.py", "function": "cross_check",
+     "start": None, "end": None},
+    {"id": "repo-read-lines", "title": "read_lines: la herramienta no puede salir del repositorio",
+     "language": "python", "path": "python/pudu_agent/repo_agent.py", "function": "confine_path",
+     "start": None, "end": None},
+    {"id": "repo-citation-grader", "title": "El calificador comprueba cada cita: existe, y coincide o no",
+     "language": "python", "path": "python/pudu_agent/repo_agent_eval.py", "function": "_grade_citation",
      "start": None, "end": None},
 )
 

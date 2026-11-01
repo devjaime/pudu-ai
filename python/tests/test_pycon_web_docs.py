@@ -54,17 +54,17 @@ class PyConJourneyDocumentationTests(unittest.TestCase):
 
     def test_registry_is_parsed_completely(self):
         chapters = journey_chapters()
-        self.assertEqual(len(chapters), 26)
+        self.assertEqual(len(chapters), 27)
         self.assertEqual(sum(row[3] for row in chapters), 30)
         self.assertEqual(sum(row[4] for row in chapters), 60)
-        self.assertEqual(sum(1 for row in chapters if row[2]), 9)
+        self.assertEqual(sum(1 for row in chapters if row[2]), 10)
 
     def test_the_classification_chapter_is_optional_after_gemma_and_the_case_chapters_make_room(self):
         chapters = {row[0]: row for row in journey_chapters()}
         order = [row[0] for row in journey_chapters()]
         self.assertEqual(order[order.index("gemma") + 1], "clasificar")
         self.assertTrue(chapters["clasificar"][2])
-        self.assertEqual(chapters["clasificar"][3:], (0, 4))
+        self.assertEqual(chapters["clasificar"][3:], (0, 3))
         self.assertEqual(chapters["clasificar"][1], "Clasificar y evaluar: ¿cuándo confiar en un modelo local?")
         for chapter_id, minutes in {"repositorio": 1, "impacto": 1, "medicion": 1, "estados": 1}.items():
             with self.subTest(chapter=chapter_id):
@@ -85,18 +85,18 @@ class PyConJourneyDocumentationTests(unittest.TestCase):
             with self.subTest(required=required):
                 self.assertIn(required, regeneration)
         sequence = self.runbook[self.runbook.index("## Secuencia completa de charla — 60 minutos"):]
-        self.assertIn("26 capítulos", sequence)
-        self.assertIn("| 27–31 | Opcional: clasificar y evaluar | `clasificar` |", sequence)
+        self.assertIn("27 capítulos", sequence)
+        self.assertIn("| 26–29 | Opcional: clasificar y evaluar | `clasificar` |", sequence)
 
     def test_the_review_chapter_is_optional_after_clasificar_and_takes_its_minutes_from_gemma_hibrido_and_repositorio(self):
         chapters = {row[0]: row for row in journey_chapters()}
         order = [row[0] for row in journey_chapters()]
         self.assertEqual(order[order.index("clasificar") + 1], "revisar")
-        self.assertEqual(order[order.index("revisar") + 1], "agentlab")
+        self.assertEqual(order[order.index("revisar") + 1], "buscar")
         self.assertTrue(chapters["revisar"][2])
         self.assertEqual(chapters["revisar"][3:], (0, 3))
         self.assertEqual(chapters["revisar"][1], "Un revisor local 24/7: primero reglas, después el modelo")
-        for chapter_id, minutes in {"gemma": 3, "hibrido": 3, "repositorio": 1}.items():
+        for chapter_id, minutes in {"gemma": 2, "hibrido": 2, "repositorio": 1}.items():
             with self.subTest(chapter=chapter_id):
                 self.assertEqual(chapters[chapter_id][4], minutes)
 
@@ -116,9 +116,39 @@ class PyConJourneyDocumentationTests(unittest.TestCase):
             with self.subTest(required=required):
                 self.assertIn(required, regeneration)
         sequence = self.runbook[self.runbook.index("## Secuencia completa de charla — 60 minutos"):]
-        self.assertIn("| 31–34 | Opcional: revisor local 24/7 | `revisar` |", sequence)
+        self.assertIn("| 29–32 | Opcional: revisor local 24/7 | `revisar` |", sequence)
         table = self.runbook[self.runbook.index("### Capítulos y minutos"):self.runbook.index("### Qué decir en cada capítulo")]
-        self.assertIn("26 en 60 min", table)
+        self.assertIn("27 en 60 min", table)
+
+    def test_the_search_chapter_is_optional_after_revisar_and_takes_its_minutes_from_three_optional_chapters(self):
+        chapters = {row[0]: row for row in journey_chapters()}
+        order = [row[0] for row in journey_chapters()]
+        self.assertEqual(order[order.index("revisar") + 1], "buscar")
+        self.assertEqual(order[order.index("buscar") + 1], "agentlab")
+        self.assertTrue(chapters["buscar"][2])
+        self.assertEqual(chapters["buscar"][3:], (0, 3))
+        self.assertEqual(chapters["buscar"][1], "El modelo al volante: buscar en un repositorio gigante")
+        for chapter_id, minutes in {"clasificar": 3, "gemma": 2, "hibrido": 2, "casa": 5}.items():
+            with self.subTest(chapter=chapter_id):
+                self.assertEqual(chapters[chapter_id][4], minutes)
+
+    def test_runbook_documents_the_search_chapter_its_generator_and_the_sequence(self):
+        notes = self.runbook[self.runbook.index("Qué decir en cada capítulo"):]
+        row = next(line for line in notes.splitlines() if line.startswith("| `buscar` |"))
+        for required in ("gemma4:e4b", "decide qué buscar", "solo lectura", "acotad", "file:line", "verdad de referencia", "ripgrep",
+                         "una corrida por pregunta", "fixture transformers v5.20.2", "citas alucinadas", "El modelo dijo",
+                         "El código comprobó", "no es un benchmark", "Validez estructural ≠ veracidad"):
+            with self.subTest(required=required):
+                self.assertIn(required, row)
+        start = self.runbook.index("### Regenerar los datos de la charla")
+        regeneration = self.runbook[start:self.runbook.index("### Comandos pudu-ai en vivo", start)]
+        for required in ("PYTHONPATH=python python3 -m pudu_agent.repo_agent_record", "repo-agent-run.json", "pudu_agent.repo_agent_eval",
+                         "un modelo a la vez", "/api/ps", "PUDU_TRANSFORMERS_FIXTURE"):
+            with self.subTest(required=required):
+                self.assertIn(required, regeneration)
+        sequence = self.runbook[self.runbook.index("## Secuencia completa de charla — 60 minutos"):]
+        self.assertIn("| 32–35 | Opcional: buscar en un repositorio gigante | `buscar` |", sequence)
+        self.assertIn("27 capítulos", sequence)
 
     def test_the_house_closes_both_modes_and_replaces_the_live_transformers_run_in_the_short_talk(self):
         chapters = {row[0]: row for row in journey_chapters()}
@@ -213,14 +243,16 @@ class PyConJourneyDocumentationTests(unittest.TestCase):
         self.assertIn("60", self.readme_es)
 
     def test_readmes_count_the_optional_chapters_and_name_the_classification_eval(self):
-        for name, text, needle in (("README.md", self.readme, "adds nine optional chapters"),
-                                   ("README.es.md", self.readme_es, "suma nueve capítulos opcionales")):
+        for name, text, needle in (("README.md", self.readme, "adds ten optional chapters"),
+                                   ("README.es.md", self.readme_es, "suma diez capítulos opcionales")):
             with self.subTest(file=name):
                 self.assertIn(needle, text)
                 self.assertIn("pudu_agent.classify_eval", text)
                 self.assertIn("classify-eval.json", text)
                 self.assertIn("pudu_agent.review_watch", text)
                 self.assertIn("review-watch-run.json", text)
+                self.assertIn("pudu_agent.repo_agent_record", text)
+                self.assertIn("repo-agent-run.json", text)
 
 
 if __name__ == "__main__":

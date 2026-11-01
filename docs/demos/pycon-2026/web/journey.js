@@ -10,6 +10,7 @@ import {
   talkPlan, chapterPosition,
 } from "/web/journey-model.mjs";
 import { buildReviewTranscript, buildReviewSpecs } from "/web/review-model.mjs";
+import { buildSearchTranscript, buildSearchSpecs } from "/web/search-model.mjs";
 import { presentStage } from "/web/run-state.mjs";
 
 const doc = document;
@@ -1913,7 +1914,7 @@ function workerVisual(host, visual, animate) {
 
 // ---------------------------------------------------------------- recorded playback (steps 4 to 8)
 
-const journeyData = { profile: null, report: null, snapshot: null, smoke: null, memory: null, classify: null, review: null, snippets: new Map(), transcripts: null };
+const journeyData = { profile: null, report: null, snapshot: null, smoke: null, memory: null, classify: null, review: null, search: null, snippets: new Map(), transcripts: null };
 
 function astVisual(host, animate) {
   const frame = el("div", "visual-frame");
@@ -2313,9 +2314,11 @@ function buildSteps(data) {
   const puduSteps = data.snapshot ? buildPuduTranscripts(data.snapshot, data.profile, data.smoke, data.memory, data.classify) : null;
   const reviewTranscript = data.review ? buildReviewTranscript(data.review) : null;
   const reviewSpecs = data.review ? buildReviewSpecs(data.review) : null;
+  const searchTranscript = data.search && data.profile ? buildSearchTranscript(data.search, data.profile) : null;
+  const searchSpecs = data.search && data.profile ? buildSearchSpecs(data.search, data.profile) : null;
   const journeySpecs = data.snapshot ? buildSceneSpecs(data.snapshot, data.smoke, data.classify) : null;
-  const specs = journeySpecs || reviewSpecs ? { ...(journeySpecs || {}), ...(reviewSpecs || {}) } : null;
-  const transcripts = { ...(caseSteps || {}), ...(puduSteps || {}), ...(reviewTranscript ? { revisar: reviewTranscript } : {}) };
+  const specs = journeySpecs || reviewSpecs || searchSpecs ? { ...(journeySpecs || {}), ...(reviewSpecs || {}), ...(searchSpecs || {}) } : null;
+  const transcripts = { ...(caseSteps || {}), ...(puduSteps || {}), ...(reviewTranscript ? { revisar: reviewTranscript } : {}), ...(searchTranscript ? { buscar: searchTranscript } : {}) };
   journeyData.transcripts = transcripts;
   CHAPTERS.forEach((chapter, chapterIndex) => {
     const rootEl = chapterEls[chapterIndex]?.querySelector("[data-step-root]");
@@ -2328,7 +2331,9 @@ function buildSteps(data) {
           ? "No se pudo cargar la evidencia de la evaluación de clasificación; esta reproducción no está disponible."
           : chapter.id === "revisar"
             ? "No se pudo cargar la evidencia del revisor local; esta reproducción no está disponible."
-            : "No se pudo cargar el informe, el perfil o los datos locales; esta reproducción no está disponible.";
+            : chapter.id === "buscar"
+              ? "No se pudo cargar la evidencia de la búsqueda con herramientas o el perfil del repositorio; esta reproducción no está disponible."
+              : "No se pudo cargar el informe, el perfil o los datos locales; esta reproducción no está disponible.";
       rootEl.replaceChildren(el("p", "notice error", message));
       return;
     }
@@ -2403,6 +2408,7 @@ async function boot() {
   const classifyDatasetRequest = getJson("/api/presentation/classify-dataset.json");
   const classifyEvalRequest = getJson("/api/presentation/classify-eval.json");
   const reviewRequest = getJson("/api/presentation/review-watch-run.json");
+  const searchRequest = getJson("/api/presentation/repo-agent-run.json");
   setupRepository(profileRequest);
 
   const initial = parseHash(location.hash);
@@ -2416,7 +2422,7 @@ async function boot() {
     : { chapter: 0, beat: 0 };
   show(first, { scrollTo: anchor });
 
-  const [profile, report, code, snapshot, smoke, memory, classifyDataset, classifyEval, reviewRun] = await Promise.allSettled([profileRequest, reportRequest, codeRequest, snapshotRequest, smokeRequest, memoryRequest, classifyDatasetRequest, classifyEvalRequest, reviewRequest]);
+  const [profile, report, code, snapshot, smoke, memory, classifyDataset, classifyEval, reviewRun, searchRun] = await Promise.allSettled([profileRequest, reportRequest, codeRequest, snapshotRequest, smokeRequest, memoryRequest, classifyDatasetRequest, classifyEvalRequest, reviewRequest, searchRequest]);
   journeyData.profile = profile.status === "fulfilled" ? profile.value : null;
   journeyData.report = report.status === "fulfilled" ? report.value : null;
   journeyData.snapshot = snapshot.status === "fulfilled" && snapshot.value?.schema === "pudu.talk-snapshot/v1" ? snapshot.value : null;
@@ -2429,6 +2435,8 @@ async function boot() {
   journeyData.classify = classifyDatasetValue && classifyEvalValue ? { dataset: classifyDatasetValue, evaluation: classifyEvalValue } : null;
   // The review chapter needs only its own run document; when it is missing or on another schema only that chapter is unavailable.
   journeyData.review = reviewRun.status === "fulfilled" && reviewRun.value?.schema === "pudu.review-watch-run/v1" ? reviewRun.value : null;
+  // The search chapter needs its own run document plus the repository profile (the map); when either is missing only that chapter is unavailable.
+  journeyData.search = searchRun.status === "fulfilled" && searchRun.value?.schema === "pudu.repo-agent-run/v1" ? searchRun.value : null;
   const snippets = code.status === "fulfilled" && Array.isArray(code.value?.snippets) ? code.value.snippets : [];
   for (const snippet of snippets) journeyData.snippets.set(snippet.id, snippet);
   buildSteps(journeyData);

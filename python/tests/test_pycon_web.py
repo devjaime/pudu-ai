@@ -145,6 +145,7 @@ class WebApiTests(unittest.TestCase):
             "docs/demos/pycon-2026/web/house-model.mjs": "export const HEADER_LABEL = 'x';",
             "docs/demos/pycon-2026/web/house.js": "export {};",
             "docs/demos/pycon-2026/web/review-model.mjs": "export const REVIEW_SCHEMA = 'x';",
+            "docs/demos/pycon-2026/web/search-model.mjs": "export const SEARCH_SCHEMA = 'x';",
             "docs/demos/pycon-2026/web/vendor/three.module.js": "export const REVISION = '187';",
             "docs/demos/pycon-2026/web/vendor/three.core.js": "export const CORE = true;",
             "docs/demos/pycon-2026/evidence/report.json": '{"schema":"pudu.report/v1"}',
@@ -326,7 +327,7 @@ class WebApiTests(unittest.TestCase):
 
     def test_presentation_asset_routes_use_only_the_fixed_allowlist(self):
         for route in ("/", "/web/styles.css", "/web/app.js", "/web/run-state.mjs", "/web/journey.js",
-                      "/web/journey.css", "/web/journey-model.mjs", "/web/house-model.mjs", "/web/house.js", "/web/review-model.mjs",
+                      "/web/journey.css", "/web/journey-model.mjs", "/web/house-model.mjs", "/web/house.js", "/web/review-model.mjs", "/web/search-model.mjs",
                       "/web/vendor/three.module.js", "/web/vendor/three.core.js"):
             with self.subTest(route=route):
                 response = self.request(route)
@@ -616,7 +617,8 @@ class JourneyCodeSpecTests(unittest.TestCase):
     HOUSE_IDS = ["house-policy-lock", "tool-call-validation"]
     CLASSIFY_IDS = ["json-enum-validation", "classify-accuracy-confusion"]
     REVIEW_IDS = ["review-ast-rules", "review-cross-check"]
-    EXPECTED_IDS = PYTHON_IDS + PUDU_IDS + GEMMA_IDS + HYBRID_IDS + HOUSE_IDS + CLASSIFY_IDS + REVIEW_IDS
+    SEARCH_IDS = ["repo-read-lines", "repo-citation-grader"]
+    EXPECTED_IDS = PYTHON_IDS + PUDU_IDS + GEMMA_IDS + HYBRID_IDS + HOUSE_IDS + CLASSIFY_IDS + REVIEW_IDS + SEARCH_IDS
     ALLOWED_PATHS = {
         "python/pudu_agent/transformers_evidence.py", "python/pudu_agent/transformers_report.py",
         "python/pudu_agent/transformers_repo_profile.py", "python/pudu_agent/transformers_ollama_demo.py",
@@ -625,6 +627,7 @@ class JourneyCodeSpecTests(unittest.TestCase):
         "src/benchmark/score.ts", "src/storage/benchmarks.ts", "python/pudu_agent/gemma4_smoke.py",
         "python/pudu_agent/model_client.py", "python/pudu_agent/house.py", "python/pudu_agent/tool_loop.py",
         "python/pudu_agent/json_task.py", "python/pudu_agent/classify_eval.py", "python/pudu_agent/review_watch.py",
+        "python/pudu_agent/repo_agent.py", "python/pudu_agent/repo_agent_eval.py",
     }
 
     def setUp(self):
@@ -657,7 +660,7 @@ class JourneyCodeSpecTests(unittest.TestCase):
         self.assertEqual([item["language"] for item in self.snippets.values()],
                          ["python"] * len(self.PYTHON_IDS) + ["typescript"] * 5 + ["python"] * 3 + ["python"] * len(self.GEMMA_IDS)
                          + ["python"] * len(self.HYBRID_IDS) + ["python"] * len(self.HOUSE_IDS)
-                         + ["python"] * len(self.CLASSIFY_IDS) + ["python"] * len(self.REVIEW_IDS))
+                         + ["python"] * len(self.CLASSIFY_IDS) + ["python"] * len(self.REVIEW_IDS) + ["python"] * len(self.SEARCH_IDS))
 
     def test_snippets_show_the_code_the_chapters_describe(self):
         expectations = {
@@ -691,6 +694,9 @@ class JourneyCodeSpecTests(unittest.TestCase):
             "review-ast-rules": ("def _call_finding", "eval_exec", "shell_true", "pickle_load", "yaml_unsafe_load", "SafeLoader"),
             "review-cross-check": ("def cross_check", "file_in_diff", "line_in_hunk", "LABEL_OUTSIDE", "LABEL_CORROBORATED",
                                    "SECURITY_RULES"),
+            "repo-read-lines": ("def confine_path", '".."', "resolve(strict=True)", "relative_to(root)", ".git", "is_file()"),
+            "repo-citation-grader": ("def _grade_citation", "hallucinated", "file_only", "line out of range", "path does not exist",
+                                     "_overlaps"),
         }
         for snippet_id, needles in expectations.items():
             for needle in needles:
