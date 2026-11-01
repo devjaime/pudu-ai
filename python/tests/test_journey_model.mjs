@@ -203,8 +203,9 @@ const STEP_IDS = ["identidad", "ast", "ubicaciones", "medicion", "estados"];
 const PUDU_IDS = ["maquina", "estimar", "medir", "variacion", "contraste", "puntaje", "elegir", "lanzamiento", "agentlab", "trabajador"];
 // With the smoke evidence two more chapters exist: gemma after lanzamiento and hibrido after trabajador.
 const PUDU_IDS_WITH_SMOKE = PUDU_IDS.flatMap((id) => (id === "lanzamiento" ? [id, "gemma"] : id === "trabajador" ? [id, "hibrido"] : [id]));
-// The registry also lists clasificar right after gemma; its transcript needs the classification evidence (see test_classify_model.mjs).
-const REGISTRY_IDS = PUDU_IDS_WITH_SMOKE.flatMap((id) => (id === "gemma" ? [id, "clasificar"] : [id]));
+// The registry also lists clasificar right after gemma and revisar after it; their transcripts need their own evidence
+// (see test_classify_model.mjs and test_review_model.mjs).
+const REGISTRY_IDS = PUDU_IDS_WITH_SMOKE.flatMap((id) => (id === "gemma" ? [id, "clasificar", "revisar"] : [id]));
 
 test("the journey has the step chapters between the method and the live model", () => {
   const ids = model.CHAPTERS.map((chapter) => chapter.id);
@@ -355,7 +356,7 @@ test("talk-length modes hide optional chapters in 30 min and keep the registry o
   assert.equal(model.normalizeTalkMode("45"), "30");
   assert.equal(model.normalizeTalkMode(null), "30");
   const optional = model.CHAPTERS.filter((chapter) => chapter.optional).map((chapter) => chapter.id);
-  assert.deepEqual(optional, ["variacion", "puntaje", "lanzamiento", "gemma", "clasificar", "trabajador", "hibrido", "demostracion"]);
+  assert.deepEqual(optional, ["variacion", "puntaje", "lanzamiento", "gemma", "clasificar", "revisar", "trabajador", "hibrido", "demostracion"]);
   assert.equal(visibleIds("60").length, model.CHAPTERS.length);
   assert.equal(visibleIds("30").length, model.CHAPTERS.length - optional.length);
   for (const id of optional) assert.ok(!visibleIds("30").includes(id), id);
@@ -878,11 +879,11 @@ test("the gemma chapter sits after lanzamiento, only in the 60-minute talk, and 
   assert.equal(ids[at + 1], "clasificar");
   const chapter = model.CHAPTERS[at];
   assert.deepEqual({ domId: chapter.domId, short: chapter.short, optional: chapter.optional, minutes: chapter.minutes, title: chapter.title },
-    { domId: "gemma", short: "Gemma 4", optional: true, minutes: [0, 4], title: "Un modelo local, varios sentidos" });
+    { domId: "gemma", short: "Gemma 4", optional: true, minutes: [0, 3], title: "Un modelo local, varios sentidos" });
   assert.equal(chapter.anchors[0], "gemma-title");
   assert.ok(!visibleIds("30").includes("gemma"));
   assert.equal(visibleIds("30").length, 17);
-  assert.equal(visibleIds("60").length, 25);
+  assert.equal(visibleIds("60").length, 26);
   assert.equal(model.talkPlan("30").total, 30);
   assert.equal(model.talkPlan("60").total, 60);
   assert.equal(model.parseHash("#cap-gemma.2", model.CHAPTERS).chapter, at);
@@ -1099,21 +1100,22 @@ test("the hibrido chapter sits between trabajador and repositorio, only in the 6
   assert.equal(ids[at + 1], "repositorio");
   const chapter = model.CHAPTERS[at];
   assert.deepEqual({ domId: chapter.domId, short: chapter.short, optional: chapter.optional, minutes: chapter.minutes, title: chapter.title },
-    { domId: "hibrido", short: "Local + cloud", optional: true, minutes: [0, 4], title: "Local y nube, sin perder el control" });
+    { domId: "hibrido", short: "Local + cloud", optional: true, minutes: [0, 3], title: "Local y nube, sin perder el control" });
   assert.equal(chapter.anchors[0], "hibrido-title");
   assert.ok(!visibleIds("30").includes("hibrido"));
   assert.equal(visibleIds("30").length, 17);
-  assert.equal(visibleIds("60").length, 25);
+  assert.equal(visibleIds("60").length, 26);
   assert.equal(model.talkPlan("30").total, 30);
   assert.equal(model.talkPlan("60").total, 60);
   assert.equal(model.parseHash("#cap-hibrido.3", model.CHAPTERS).chapter, at);
   for (const item of model.talkPlan("60").items) assert.ok(item.minutes >= (item.optional ? 2 : 1), item.id);
   // The 60-minute budgets after the trims (maquina 4 to 3, variacion 3 to 2, puntaje 3 to 2, trabajador 3 to 2), the
   // house finale (demostracion 4 to 2 and optional, identidad/ast/ubicaciones 2 to 1, casa 5) and the classification
-  // chapter (clasificar 4; repositorio 3 to 2 and impacto/medicion/estados 2 to 1 make room).
+  // chapter (clasificar 4; repositorio 3 to 2 and impacto/medicion/estados 2 to 1 make room) and the 24/7 review chapter
+  // (revisar 3; gemma 4 to 3, hibrido 4 to 3 and repositorio 2 to 1 make room).
   assert.deepEqual(Object.fromEntries(model.CHAPTERS.map((entry) => [entry.id, entry.minutes[1]])), {
-    portada: 1, maquina: 3, estimar: 3, medir: 4, variacion: 2, contraste: 4, puntaje: 2, elegir: 3, lanzamiento: 2, gemma: 4,
-    clasificar: 4, agentlab: 4, trabajador: 2, hibrido: 4, repositorio: 2, impacto: 1, metodo: 1, identidad: 1, ast: 1, ubicaciones: 1,
+    portada: 1, maquina: 3, estimar: 3, medir: 4, variacion: 2, contraste: 4, puntaje: 2, elegir: 3, lanzamiento: 2, gemma: 3,
+    clasificar: 4, revisar: 3, agentlab: 4, trabajador: 2, hibrido: 3, repositorio: 1, impacto: 1, metodo: 1, identidad: 1, ast: 1, ubicaciones: 1,
     medicion: 1, estados: 1, demostracion: 2, casa: 5, cierre: 2,
   });
   // The 30-minute budgets are untouched.
@@ -1357,7 +1359,7 @@ test("the memory beat sits right before the practical uses and adds exactly one 
   assert.equal(gemma.beats[at].view, "terminal");
   const base = model.buildPuduTranscripts(snapshot, profile, smoke).gemma.beats;
   assert.deepEqual([...gemma.beats.slice(0, 7), gemma.beats[8]], base);
-  assert.equal(model.CHAPTERS.find((chapter) => chapter.id === "gemma").minutes[1], 4);
+  assert.equal(model.CHAPTERS.find((chapter) => chapter.id === "gemma").minutes[1], 3);
 });
 
 test("the memory beat feeds the navigation reducer and the other chapters are untouched", () => {

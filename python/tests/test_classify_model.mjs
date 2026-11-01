@@ -38,14 +38,14 @@ test("the clasificar chapter sits right after gemma, only in the 60-minute talk,
   const ids = model.CHAPTERS.map((chapter) => chapter.id);
   const at = ids.indexOf("clasificar");
   assert.equal(ids[at - 1], "gemma");
-  assert.equal(ids[at + 1], "agentlab");
+  assert.equal(ids[at + 1], "revisar", "the 24/7 review chapter follows");
   const chapter = model.CHAPTERS[at];
   assert.deepEqual({ domId: chapter.domId, short: chapter.short, optional: chapter.optional, minutes: chapter.minutes, title: chapter.title },
     { domId: "clasificar", short: "Clasificar", optional: true, minutes: [0, 4], title: "Clasificar y evaluar: ¿cuándo confiar en un modelo local?" });
   assert.equal(chapter.anchors[0], "clasificar-title");
   assert.ok(!visibleIds("30").includes("clasificar") && visibleIds("60").includes("clasificar"));
   assert.equal(visibleIds("30").length, 17);
-  assert.equal(visibleIds("60").length, 25);
+  assert.equal(visibleIds("60").length, 26);
   assert.equal(model.talkPlan("30").total, 30);
   assert.equal(model.talkPlan("60").total, 60);
   for (const item of model.talkPlan("60").items) assert.ok(item.minutes >= (item.optional ? 2 : 1), item.id);
@@ -55,7 +55,7 @@ test("the clasificar chapter sits right after gemma, only in the 60-minute talk,
 
 test("the use case condenses the Transformers case chapters and leaves the 30-minute talk untouched", () => {
   const minutes = Object.fromEntries(model.CHAPTERS.map((entry) => [entry.id, entry.minutes]));
-  for (const [id, expected] of Object.entries({ repositorio: [3, 2], impacto: [1, 1], medicion: [1, 1], estados: [1, 1], identidad: [1, 1], ast: [1, 1], ubicaciones: [1, 1] })) {
+  for (const [id, expected] of Object.entries({ repositorio: [3, 1], impacto: [1, 1], medicion: [1, 1], estados: [1, 1], identidad: [1, 1], ast: [1, 1], ubicaciones: [1, 1] })) {
     assert.deepEqual(minutes[id], expected, id);
   }
   assert.deepEqual(model.CHAPTERS.filter((entry) => !entry.optional).map((entry) => entry.minutes[0]), [1, 3, 2, 3, 3, 2, 3, 3, 1, 1, 1, 1, 1, 1, 1, 2, 1]);

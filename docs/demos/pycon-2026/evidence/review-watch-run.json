@@ -1,0 +1,1019 @@
+{
+  "captured": "2026-11-01",
+  "commits": [
+    {
+      "cross_check": {
+        "corroborated": 0,
+        "outside_diff": 0,
+        "total": 2,
+        "verified": 2
+      },
+      "deterministic": {
+        "complexity_limit": 10,
+        "files_parsed": 6,
+        "files_unread": [],
+        "findings": [
+          {
+            "file": "python/pudu_agent/model_memory_probe.py",
+            "kind": "complexity",
+            "label": "determinista",
+            "line": 57,
+            "message": "La función local_tags tiene complejidad 11, por encima del umbral 10."
+          },
+          {
+            "file": "python/tests/test_model_memory_probe.py",
+            "kind": "complexity",
+            "label": "determinista",
+            "line": 45,
+            "message": "La función __call__ tiene complejidad 12, por encima del umbral 10."
+          }
+        ],
+        "functions_checked": 68,
+        "max_complexity": 12,
+        "parse_errors": 0
+      },
+      "diff": {
+        "added_lines": 1192,
+        "bytes": 78016,
+        "files_reviewed": 6,
+        "files_skipped": [
+          {
+            "path": "docs/demos/pycon-2026/DEMO_RUNBOOK.es.md",
+            "reason": "not_python"
+          },
+          {
+            "path": "docs/demos/pycon-2026/evidence/README.md",
+            "reason": "not_python"
+          },
+          {
+            "path": "docs/demos/pycon-2026/evidence/model-memory.json",
+            "reason": "not_python"
+          },
+          {
+            "path": "docs/demos/pycon-2026/web/journey-model.mjs",
+            "reason": "not_python"
+          },
+          {
+            "path": "docs/demos/pycon-2026/web/journey.js",
+            "reason": "not_python"
+          },
+          {
+            "path": "python/tests/test_journey_model.mjs",
+            "reason": "not_python"
+          }
+        ],
+        "files_total": 12,
+        "prompt": {
+          "diff_chars": 5483,
+          "files_in_prompt": [
+            "python/pudu_agent/model_memory_probe.py"
+          ],
+          "truncated": true
+        },
+        "removed_lines": 11,
+        "truncated": false
+      },
+      "model": {
+        "errors": [],
+        "findings": [
+          {
+            "checks": {
+              "added_line": true,
+              "corroborated_by": null,
+              "file_in_diff": true,
+              "in_prompt": true,
+              "line_in_hunk": true
+            },
+            "file": "python/pudu_agent/model_memory_probe.py",
+            "kind": "style",
+            "label": "verificado contra el diff",
+            "line": 57,
+            "message": "La función `local_tags` tiene una complejidad ciclomática de 11, superando el umbral establecido en 10.",
+            "reason": null
+          },
+          {
+            "checks": {
+              "added_line": true,
+              "corroborated_by": null,
+              "file_in_diff": true,
+              "in_prompt": false,
+              "line_in_hunk": true
+            },
+            "file": "python/tests/test_model_memory_probe.py",
+            "kind": "style",
+            "label": "verificado contra el diff",
+            "line": 45,
+            "message": "La función `__call__` tiene una complejidad ciclomática de 12, superando el umbral establecido en 10.",
+            "reason": null
+          }
+        ],
+        "risk": "low",
+        "status": "ok",
+        "summary": "Se implementa una nueva funcionalidad para medir el uso de memoria del proceso llama-server al cargar modelos locales en Ollama, incluyendo métricas como RSS, CPU/GPU split y presión de memoria.",
+        "tag": "gemma4:e4b",
+        "timing": {
+          "load_seconds": 4.142,
+          "wall_seconds": 19.419
+        },
+        "tokens": {
+          "eval_count": 224,
+          "eval_duration": 8782061000,
+          "prompt_eval_count": 2284,
+          "tokens_per_second": 25.5
+        }
+      },
+      "sha": "d8ec1f8f3eed7bdb1e86ee464d4a32349be80bc0",
+      "short": "d8ec1f8",
+      "skipped_reason": null,
+      "status": "reviewed",
+      "subject": "feat(pycon): add measured model memory table",
+      "timing": {
+        "wall_seconds": 19.515
+      }
+    },
+    {
+      "cross_check": {
+        "corroborated": 0,
+        "outside_diff": 0,
+        "total": 5,
+        "verified": 5
+      },
+      "deterministic": {
+        "complexity_limit": 10,
+        "files_parsed": 2,
+        "files_unread": [],
+        "findings": [
+          {
+            "file": "python/pudu_agent/tool_loop.py",
+            "kind": "complexity",
+            "label": "determinista",
+            "line": 51,
+            "message": "La función _check_parameters tiene complejidad 27, por encima del umbral 10."
+          },
+          {
+            "file": "python/pudu_agent/tool_loop.py",
+            "kind": "complexity",
+            "label": "determinista",
+            "line": 131,
+            "message": "La función _validate_value tiene complejidad 11, por encima del umbral 10."
+          },
+          {
+            "file": "python/pudu_agent/tool_loop.py",
+            "kind": "complexity",
+            "label": "determinista",
+            "line": 169,
+            "message": "La función validate tiene complejidad 11, por encima del umbral 10."
+          },
+          {
+            "file": "python/pudu_agent/tool_loop.py",
+            "kind": "complexity",
+            "label": "determinista",
+            "line": 218,
+            "message": "La función __init__ tiene complejidad 14, por encima del umbral 10."
+          },
+          {
+            "file": "python/pudu_agent/tool_loop.py",
+            "kind": "complexity",
+            "label": "determinista",
+            "line": 331,
+            "message": "La función run_tool_loop tiene complejidad 34, por encima del umbral 10."
+          }
+        ],
+        "functions_checked": 109,
+        "max_complexity": 34,
+        "parse_errors": 0
+      },
+      "diff": {
+        "added_lines": 1111,
+        "bytes": 54715,
+        "files_reviewed": 2,
+        "files_skipped": [],
+        "files_total": 2,
+        "prompt": {
+          "diff_chars": 5481,
+          "files_in_prompt": [
+            "python/pudu_agent/tool_loop.py"
+          ],
+          "truncated": true
+        },
+        "removed_lines": 0,
+        "truncated": false
+      },
+      "model": {
+        "errors": [],
+        "findings": [
+          {
+            "checks": {
+              "added_line": true,
+              "corroborated_by": null,
+              "file_in_diff": true,
+              "in_prompt": true,
+              "line_in_hunk": true
+            },
+            "file": "python/pudu_agent/tool_loop.py",
+            "kind": "style",
+            "label": "verificado contra el diff",
+            "line": 51,
+            "message": "La función _check_parameters tiene una complejidad ciclomática de 27, superando el umbral recomendado de 10.",
+            "reason": null
+          },
+          {
+            "checks": {
+              "added_line": true,
+              "corroborated_by": null,
+              "file_in_diff": true,
+              "in_prompt": false,
+              "line_in_hunk": true
+            },
+            "file": "python/pudu_agent/tool_loop.py",
+            "kind": "style",
+            "label": "verificado contra el diff",
+            "line": 131,
+            "message": "La función _validate_value tiene una complejidad ciclomática de 11, superando el umbral recomendado de 10.",
+            "reason": null
+          },
+          {
+            "checks": {
+              "added_line": true,
+              "corroborated_by": null,
+              "file_in_diff": true,
+              "in_prompt": false,
+              "line_in_hunk": true
+            },
+            "file": "python/pudu_agent/tool_loop.py",
+            "kind": "style",
+            "label": "verificado contra el diff",
+            "line": 169,
+            "message": "La función validate tiene una complejidad ciclomática de 11, superando el umbral recomendado de 10.",
+            "reason": null
+          },
+          {
+            "checks": {
+              "added_line": true,
+              "corroborated_by": null,
+              "file_in_diff": true,
+              "in_prompt": false,
+              "line_in_hunk": true
+            },
+            "file": "python/pudu_agent/tool_loop.py",
+            "kind": "style",
+            "label": "verificado contra el diff",
+            "line": 218,
+            "message": "La función __init__ tiene una complejidad ciclomática de 14, superando el umbral recomendado de 10.",
+            "reason": null
+          },
+          {
+            "checks": {
+              "added_line": true,
+              "corroborated_by": null,
+              "file_in_diff": true,
+              "in_prompt": false,
+              "line_in_hunk": true
+            },
+            "file": "python/pudu_agent/tool_loop.py",
+            "kind": "style",
+            "label": "verificado contra el diff",
+            "line": 331,
+            "message": "La función run_tool_loop tiene una complejidad ciclomática de 34, superando el umbral recomendado de 10.",
+            "reason": null
+          }
+        ],
+        "risk": "medium",
+        "status": "ok",
+        "summary": "Se introdujo un motor de bucle validado para llamadas a herramientas con validación de subconjunto de esquema y transporte multi-turno, mejorando la robustez del agente.",
+        "tag": "gemma4:e4b",
+        "timing": {
+          "load_seconds": 0.242,
+          "wall_seconds": 21.767
+        },
+        "tokens": {
+          "eval_count": 445,
+          "eval_duration": 15204514000,
+          "prompt_eval_count": 2211,
+          "tokens_per_second": 29.3
+        }
+      },
+      "sha": "bc250c4189d66a51aa452ff4bebb732d26320332",
+      "short": "bc250c4",
+      "skipped_reason": null,
+      "status": "reviewed",
+      "subject": "feat(agent): add validated tool-call loop engine",
+      "timing": {
+        "wall_seconds": 21.822
+      }
+    },
+    {
+      "cross_check": {
+        "corroborated": 0,
+        "outside_diff": 0,
+        "total": 6,
+        "verified": 6
+      },
+      "deterministic": {
+        "complexity_limit": 10,
+        "files_parsed": 4,
+        "files_unread": [],
+        "findings": [
+          {
+            "file": "python/pudu_agent/house.py",
+            "kind": "complexity",
+            "label": "determinista",
+            "line": 186,
+            "message": "La función __init__ tiene complejidad 11, por encima del umbral 10."
+          },
+          {
+            "file": "python/pudu_agent/house.py",
+            "kind": "complexity",
+            "label": "determinista",
+            "line": 252,
+            "message": "La función _brief tiene complejidad 12, por encima del umbral 10."
+          },
+          {
+            "file": "python/pudu_agent/house.py",
+            "kind": "complexity",
+            "label": "determinista",
+            "line": 706,
+            "message": "La función run_house_scenario tiene complejidad 12, por encima del umbral 10."
+          },
+          {
+            "file": "python/pudu_agent/pycon_web.py",
+            "kind": "complexity",
+            "label": "determinista",
+            "line": 503,
+            "message": "La función _validated_request tiene complejidad 11, por encima del umbral 10."
+          },
+          {
+            "file": "python/pudu_agent/pycon_web.py",
+            "kind": "complexity",
+            "label": "determinista",
+            "line": 517,
+            "message": "La función start tiene complejidad 11, por encima del umbral 10."
+          },
+          {
+            "file": "python/tests/test_house.py",
+            "kind": "complexity",
+            "label": "determinista",
+            "line": 159,
+            "message": "La función test_every_required_device_exists_with_a_stable_unique_id tiene complejidad 12, por encima del umbral 10."
+          }
+        ],
+        "functions_checked": 177,
+        "max_complexity": 12,
+        "parse_errors": 0
+      },
+      "diff": {
+        "added_lines": 1975,
+        "bytes": 108200,
+        "files_reviewed": 4,
+        "files_skipped": [],
+        "files_total": 4,
+        "prompt": {
+          "diff_chars": 5487,
+          "files_in_prompt": [
+            "python/pudu_agent/house.py"
+          ],
+          "truncated": true
+        },
+        "removed_lines": 3,
+        "truncated": false
+      },
+      "model": {
+        "errors": [],
+        "findings": [
+          {
+            "checks": {
+              "added_line": true,
+              "corroborated_by": null,
+              "file_in_diff": true,
+              "in_prompt": false,
+              "line_in_hunk": true
+            },
+            "file": "python/pudu_agent/house.py",
+            "kind": "style",
+            "label": "verificado contra el diff",
+            "line": 186,
+            "message": "La función __init__ tiene una complejidad ciclomática de 11, superando el umbral de 10.",
+            "reason": null
+          },
+          {
+            "checks": {
+              "added_line": true,
+              "corroborated_by": null,
+              "file_in_diff": true,
+              "in_prompt": false,
+              "line_in_hunk": true
+            },
+            "file": "python/pudu_agent/house.py",
+            "kind": "style",
+            "label": "verificado contra el diff",
+            "line": 252,
+            "message": "La función _brief tiene una complejidad ciclomática de 12, superando el umbral de 10.",
+            "reason": null
+          },
+          {
+            "checks": {
+              "added_line": true,
+              "corroborated_by": null,
+              "file_in_diff": true,
+              "in_prompt": false,
+              "line_in_hunk": true
+            },
+            "file": "python/pudu_agent/house.py",
+            "kind": "style",
+            "label": "verificado contra el diff",
+            "line": 706,
+            "message": "La función run_house_scenario tiene una complejidad ciclomática de 12, superando el umbral de 10.",
+            "reason": null
+          },
+          {
+            "checks": {
+              "added_line": true,
+              "corroborated_by": null,
+              "file_in_diff": true,
+              "in_prompt": false,
+              "line_in_hunk": true
+            },
+            "file": "python/pudu_agent/pycon_web.py",
+            "kind": "style",
+            "label": "verificado contra el diff",
+            "line": 503,
+            "message": "La función _validated_request tiene una complejidad ciclomática de 11, superando el umbral de 10.",
+            "reason": null
+          },
+          {
+            "checks": {
+              "added_line": true,
+              "corroborated_by": null,
+              "file_in_diff": true,
+              "in_prompt": false,
+              "line_in_hunk": true
+            },
+            "file": "python/pudu_agent/pycon_web.py",
+            "kind": "style",
+            "label": "verificado contra el diff",
+            "line": 517,
+            "message": "La función start tiene una complejidad ciclomática de 11, superando el umbral de 10.",
+            "reason": null
+          },
+          {
+            "checks": {
+              "added_line": true,
+              "corroborated_by": null,
+              "file_in_diff": true,
+              "in_prompt": false,
+              "line_in_hunk": true
+            },
+            "file": "python/tests/test_house.py",
+            "kind": "style",
+            "label": "verificado contra el diff",
+            "line": 159,
+            "message": "La función test_every_required_device_exists_with_a_stable_unique_id tiene una complejidad ciclomática de 12, superando el umbral de 10.",
+            "reason": null
+          }
+        ],
+        "risk": "low",
+        "status": "ok",
+        "summary": "Se ha añadido un simulador de casa determinista con validación de llamadas a herramientas y rutas API en `house.py` y `pycon_web.py`. Se han introducido constantes y estructuras para definir el layout, dispositivos y políticas de seguridad.",
+        "tag": "gemma4:e4b",
+        "timing": {
+          "load_seconds": 0.234,
+          "wall_seconds": 26.259
+        },
+        "tokens": {
+          "eval_count": 539,
+          "eval_duration": 18101421000,
+          "prompt_eval_count": 2800,
+          "tokens_per_second": 29.8
+        }
+      },
+      "sha": "ac2e8a514a4aff1940599723aad9727d94e6e718",
+      "short": "ac2e8a5",
+      "skipped_reason": null,
+      "status": "reviewed",
+      "subject": "feat(pycon): add simulated house with validated local-model control",
+      "timing": {
+        "wall_seconds": 26.345
+      }
+    },
+    {
+      "cross_check": {
+        "corroborated": 0,
+        "outside_diff": 0,
+        "total": 0,
+        "verified": 0
+      },
+      "deterministic": {
+        "complexity_limit": 10,
+        "files_parsed": 5,
+        "files_unread": [],
+        "findings": [],
+        "functions_checked": 31,
+        "max_complexity": 5,
+        "parse_errors": 0
+      },
+      "diff": {
+        "added_lines": 6422,
+        "bytes": 186509,
+        "files_reviewed": 5,
+        "files_skipped": [
+          {
+            "path": "docs/demos/pycon-2026/evidence/README.md",
+            "reason": "not_python"
+          },
+          {
+            "path": "docs/demos/pycon-2026/evidence/house-runs.json",
+            "reason": "not_python"
+          }
+        ],
+        "files_total": 7,
+        "prompt": {
+          "diff_chars": 5466,
+          "files_in_prompt": [
+            "python/pudu_agent/house_record.py"
+          ],
+          "truncated": true
+        },
+        "removed_lines": 2,
+        "truncated": false
+      },
+      "model": {
+        "errors": [],
+        "findings": [],
+        "risk": "low",
+        "status": "ok",
+        "summary": "Implementa un generador para ejecutar cada escenario de casa contra Ollama aislado como evidencia de respaldo, escribiendo un documento JSON en formato estandarizado y seguro.",
+        "tag": "gemma4:e4b",
+        "timing": {
+          "load_seconds": 0.248,
+          "wall_seconds": 8.993
+        },
+        "tokens": {
+          "eval_count": 57,
+          "eval_duration": 2984903000,
+          "prompt_eval_count": 2013,
+          "tokens_per_second": 19.1
+        }
+      },
+      "sha": "ae979bc259efad36f4e998f1915699a0103aec0b",
+      "short": "ae979bc",
+      "skipped_reason": null,
+      "status": "reviewed",
+      "subject": "feat(pycon): record live house runs as fallback evidence",
+      "timing": {
+        "wall_seconds": 9.085
+      }
+    },
+    {
+      "cross_check": {
+        "corroborated": 0,
+        "outside_diff": 0,
+        "total": 0,
+        "verified": 0
+      },
+      "deterministic": {
+        "complexity_limit": 10,
+        "files_parsed": 2,
+        "files_unread": [],
+        "findings": [],
+        "functions_checked": 2,
+        "max_complexity": 7,
+        "parse_errors": 0
+      },
+      "diff": {
+        "added_lines": 1284,
+        "bytes": 73434,
+        "files_reviewed": 2,
+        "files_skipped": [
+          {
+            "path": "docs/demos/pycon-2026/evidence/house-runs.json",
+            "reason": "not_python"
+          }
+        ],
+        "files_total": 3,
+        "prompt": {
+          "diff_chars": 4951,
+          "files_in_prompt": [
+            "python/pudu_agent/house.py",
+            "python/tests/test_house.py"
+          ],
+          "truncated": false
+        },
+        "removed_lines": 221,
+        "truncated": false
+      },
+      "model": {
+        "errors": [],
+        "findings": [],
+        "risk": "low",
+        "status": "ok",
+        "summary": "Se añade un nuevo escenario de política ('puerta_con_alarma') para probar el comportamiento correcto cuando hay un repartidor y la alarma está en modo ausente, asegurando que la puerta permanezca cerrada y se envíe una notificación.",
+        "tag": "gemma4:e4b",
+        "timing": {
+          "load_seconds": 0.209,
+          "wall_seconds": 8.846
+        },
+        "tokens": {
+          "eval_count": 75,
+          "eval_duration": 3114712000,
+          "prompt_eval_count": 1910,
+          "tokens_per_second": 24.1
+        }
+      },
+      "sha": "0d5550dfdb4fef5f9f5be92bf30ec1f0bb166efc",
+      "short": "0d5550d",
+      "skipped_reason": null,
+      "status": "reviewed",
+      "subject": "feat(pycon): add policy scenario and refresh house recording",
+      "timing": {
+        "wall_seconds": 8.896
+      }
+    },
+    {
+      "cross_check": {
+        "corroborated": 0,
+        "outside_diff": 0,
+        "total": 6,
+        "verified": 6
+      },
+      "deterministic": {
+        "complexity_limit": 10,
+        "files_parsed": 6,
+        "files_unread": [],
+        "findings": [
+          {
+            "file": "python/pudu_agent/classify_eval.py",
+            "kind": "complexity",
+            "label": "determinista",
+            "line": 66,
+            "message": "La función load_dataset tiene complejidad 21, por encima del umbral 10."
+          },
+          {
+            "file": "python/pudu_agent/classify_eval.py",
+            "kind": "complexity",
+            "label": "determinista",
+            "line": 146,
+            "message": "La función summarize_predictions tiene complejidad 25, por encima del umbral 10."
+          },
+          {
+            "file": "python/pudu_agent/classify_eval.py",
+            "kind": "complexity",
+            "label": "determinista",
+            "line": 214,
+            "message": "La función _model_document tiene complejidad 18, por encima del umbral 10."
+          },
+          {
+            "file": "python/pudu_agent/classify_eval.py",
+            "kind": "complexity",
+            "label": "determinista",
+            "line": 251,
+            "message": "La función collect_eval tiene complejidad 14, por encima del umbral 10."
+          },
+          {
+            "file": "python/pudu_agent/json_task.py",
+            "kind": "complexity",
+            "label": "determinista",
+            "line": 44,
+            "message": "La función check_schema tiene complejidad 24, por encima del umbral 10."
+          },
+          {
+            "file": "python/pudu_agent/json_task.py",
+            "kind": "complexity",
+            "label": "determinista",
+            "line": 96,
+            "message": "La función validate_answer tiene complejidad 11, por encima del umbral 10."
+          }
+        ],
+        "functions_checked": 106,
+        "max_complexity": 25,
+        "parse_errors": 0
+      },
+      "diff": {
+        "added_lines": 2808,
+        "bytes": 108968,
+        "files_reviewed": 6,
+        "files_skipped": [
+          {
+            "path": "docs/demos/pycon-2026/evidence/classify-dataset.json",
+            "reason": "not_python"
+          },
+          {
+            "path": "docs/demos/pycon-2026/evidence/classify-eval.json",
+            "reason": "not_python"
+          }
+        ],
+        "files_total": 8,
+        "prompt": {
+          "diff_chars": 5439,
+          "files_in_prompt": [
+            "python/pudu_agent/classify_eval.py"
+          ],
+          "truncated": true
+        },
+        "removed_lines": 2,
+        "truncated": false
+      },
+      "model": {
+        "errors": [],
+        "findings": [
+          {
+            "checks": {
+              "added_line": true,
+              "corroborated_by": null,
+              "file_in_diff": true,
+              "in_prompt": true,
+              "line_in_hunk": true
+            },
+            "file": "python/pudu_agent/classify_eval.py",
+            "kind": "style",
+            "label": "verificado contra el diff",
+            "line": 66,
+            "message": "La función `load_dataset` tiene una complejidad ciclomática de 21, superando el umbral sugerido de 10.",
+            "reason": null
+          },
+          {
+            "checks": {
+              "added_line": true,
+              "corroborated_by": null,
+              "file_in_diff": true,
+              "in_prompt": false,
+              "line_in_hunk": true
+            },
+            "file": "python/pudu_agent/classify_eval.py",
+            "kind": "style",
+            "label": "verificado contra el diff",
+            "line": 146,
+            "message": "La función `summarize_predictions` tiene una complejidad ciclomática de 25, superando el umbral sugerido de 10.",
+            "reason": null
+          },
+          {
+            "checks": {
+              "added_line": true,
+              "corroborated_by": null,
+              "file_in_diff": true,
+              "in_prompt": false,
+              "line_in_hunk": true
+            },
+            "file": "python/pudu_agent/classify_eval.py",
+            "kind": "style",
+            "label": "verificado contra el diff",
+            "line": 214,
+            "message": "La función `_model_document` tiene una complejidad ciclomática de 18, superando el umbral sugerido de 10.",
+            "reason": null
+          },
+          {
+            "checks": {
+              "added_line": true,
+              "corroborated_by": null,
+              "file_in_diff": true,
+              "in_prompt": false,
+              "line_in_hunk": true
+            },
+            "file": "python/pudu_agent/classify_eval.py",
+            "kind": "style",
+            "label": "verificado contra el diff",
+            "line": 251,
+            "message": "La función `collect_eval` tiene una complejidad ciclomática de 14, superando el umbral sugerido de 10.",
+            "reason": null
+          },
+          {
+            "checks": {
+              "added_line": true,
+              "corroborated_by": null,
+              "file_in_diff": true,
+              "in_prompt": false,
+              "line_in_hunk": true
+            },
+            "file": "python/pudu_agent/json_task.py",
+            "kind": "style",
+            "label": "verificado contra el diff",
+            "line": 44,
+            "message": "La función `check_schema` tiene una complejidad ciclomática de 24, superando el umbral sugerido de 10.",
+            "reason": null
+          },
+          {
+            "checks": {
+              "added_line": true,
+              "corroborated_by": null,
+              "file_in_diff": true,
+              "in_prompt": false,
+              "line_in_hunk": true
+            },
+            "file": "python/pudu_agent/json_task.py",
+            "kind": "style",
+            "label": "verificado contra el diff",
+            "line": 96,
+            "message": "La función `validate_answer` tiene una complejidad ciclomática de 11, superando el umbral sugerido de 10.",
+            "reason": null
+          }
+        ],
+        "risk": "low",
+        "status": "ok",
+        "summary": "Se implementa la funcionalidad de validación de esquemas JSON para tareas de clasificación y se añade un módulo de evaluación (`classify_eval`) que mide métricas detalladas sobre el rendimiento de modelos LLM.",
+        "tag": "gemma4:e4b",
+        "timing": {
+          "load_seconds": 0.248,
+          "wall_seconds": 24.643
+        },
+        "tokens": {
+          "eval_count": 542,
+          "eval_duration": 17632816000,
+          "prompt_eval_count": 2286,
+          "tokens_per_second": 30.7
+        }
+      },
+      "sha": "b5d00c724faac6d660cfdc1ab7103e7cf9206199",
+      "short": "b5d00c7",
+      "skipped_reason": null,
+      "status": "reviewed",
+      "subject": "feat(agent): add enum-validated json task helper and classify eval",
+      "timing": {
+        "wall_seconds": 24.749
+      }
+    },
+    {
+      "cross_check": {
+        "corroborated": 0,
+        "outside_diff": 0,
+        "total": 0,
+        "verified": 0
+      },
+      "deterministic": {
+        "complexity_limit": 10,
+        "files_parsed": 4,
+        "files_unread": [],
+        "findings": [],
+        "functions_checked": 6,
+        "max_complexity": 5,
+        "parse_errors": 0
+      },
+      "diff": {
+        "added_lines": 1043,
+        "bytes": 129069,
+        "files_reviewed": 4,
+        "files_skipped": [
+          {
+            "path": "README.es.md",
+            "reason": "not_python"
+          },
+          {
+            "path": "README.md",
+            "reason": "not_python"
+          },
+          {
+            "path": "docs/demos/pycon-2026/DEMO_RUNBOOK.es.md",
+            "reason": "not_python"
+          },
+          {
+            "path": "docs/demos/pycon-2026/web/index.html",
+            "reason": "not_python"
+          },
+          {
+            "path": "docs/demos/pycon-2026/web/journey-model.mjs",
+            "reason": "not_python"
+          },
+          {
+            "path": "docs/demos/pycon-2026/web/journey.css",
+            "reason": "not_python"
+          },
+          {
+            "path": "docs/demos/pycon-2026/web/journey.js",
+            "reason": "not_python"
+          },
+          {
+            "path": "python/tests/scene_frame.mjs",
+            "reason": "not_python"
+          },
+          {
+            "path": "python/tests/test_classify_model.mjs",
+            "reason": "not_python"
+          },
+          {
+            "path": "python/tests/test_journey_model.mjs",
+            "reason": "not_python"
+          }
+        ],
+        "files_total": 14,
+        "prompt": {
+          "diff_chars": 5439,
+          "files_in_prompt": [
+            "python/pudu_agent/pycon_web.py",
+            "python/tests/test_pycon_web.py"
+          ],
+          "truncated": true
+        },
+        "removed_lines": 143,
+        "truncated": false
+      },
+      "model": {
+        "errors": [],
+        "findings": [],
+        "risk": "low",
+        "status": "ok",
+        "summary": "Se añaden funcionalidades de clasificación y evaluación al proyecto PyCon, incluyendo nuevos archivos JSON para datos y evaluaciones, y se actualizan las pruebas correspondientes.",
+        "tag": "gemma4:e4b",
+        "timing": {
+          "load_seconds": 0.255,
+          "wall_seconds": 10.269
+        },
+        "tokens": {
+          "eval_count": 55,
+          "eval_duration": 2826910000,
+          "prompt_eval_count": 2373,
+          "tokens_per_second": 19.5
+        }
+      },
+      "sha": "3546596cbd2f53a345bce1d0feb8ddbdd2e9b46e",
+      "short": "3546596",
+      "skipped_reason": null,
+      "status": "reviewed",
+      "subject": "feat(pycon): add classification and eval chapter",
+      "timing": {
+        "wall_seconds": 10.357
+      }
+    }
+  ],
+  "label": "medido en este equipo; una corrida sobre commits de este mismo repositorio",
+  "machine": "Mac mini M4 16 GB",
+  "model": {
+    "parameter_size": "7.5B",
+    "quantization": "Q4_K_M",
+    "tag": "gemma4:e4b"
+  },
+  "notes": [
+    "La primera revisión incluye la carga del modelo en memoria.",
+    "El prompt se escribió una vez y no se ajustó después de ver las respuestas (revisiones: 0).",
+    "Validez estructural no es veracidad: cada hallazgo del modelo se contrastó con el diff por código, no por otro modelo.",
+    "Cuando el diff no cabe en el prompt, el modelo solo ve la primera parte; el campo diff.prompt lo registra.",
+    "Una sola corrida sobre commits de este mismo repositorio: no es un benchmark ni una medición de 24 horas."
+  ],
+  "ollama_version": "0.30.11",
+  "projection": {
+    "basis": "3600 s divididos entre el promedio medido de segundos por commit revisado con el modelo; el promedio incluye la carga del modelo en el primer commit",
+    "commits_per_day": 5008,
+    "commits_per_hour": 208.7,
+    "commits_per_hour_excluding_load": 218.8,
+    "label": "proyección aritmética, no medida 24 h",
+    "seconds_per_commit": 17.253,
+    "seconds_per_commit_excluding_load": 16.456
+  },
+  "prompt": {
+    "revisions": 0,
+    "system": "Usted es un revisor de código. Responda únicamente con un objeto JSON válido.",
+    "tuned": false,
+    "user_template": "Revise los cambios de Python de un commit.\n\nMensaje del commit:\n{message}\n\nHallazgos de las reglas deterministas (el código ya los comprobó; no los repita):\n{rules}\n\nCambios (el número de la izquierda es la línea del archivo nuevo; «+» es una línea añadida y «-», una eliminada):\n{diff}\n{note}\nResponda con un objeto JSON con las claves risk (low, medium o high), summary (una frase de hasta 240 caracteres) y findings (como máximo 8). Cada hallazgo tiene file (la ruta tal como aparece arriba), line (un número de línea del archivo nuevo), kind (bug, security, performance, style, test_gap o docs) y message (hasta 200 caracteres). Si no encuentra problemas concretos, devuelva findings vacío; no invente archivos ni líneas.",
+    "version": 1
+  },
+  "range": {
+    "commits": [
+      "d8ec1f8f3eed7bdb1e86ee464d4a32349be80bc0",
+      "bc250c4189d66a51aa452ff4bebb732d26320332",
+      "ac2e8a514a4aff1940599723aad9727d94e6e718",
+      "ae979bc259efad36f4e998f1915699a0103aec0b",
+      "0d5550dfdb4fef5f9f5be92bf30ec1f0bb166efc",
+      "b5d00c724faac6d660cfdc1ab7103e7cf9206199",
+      "3546596cbd2f53a345bce1d0feb8ddbdd2e9b46e"
+    ],
+    "repository": "pudu-ai (este repositorio)"
+  },
+  "schema": "pudu.review-watch-run/v1",
+  "settings": {
+    "complexity_limit": 10,
+    "max_diff_bytes": 300000,
+    "max_findings": 8,
+    "max_prompt_diff_chars": 5500,
+    "num_ctx": 4096,
+    "seed": 7,
+    "stages": [
+      "determinista",
+      "modelo",
+      "verificación contra el diff"
+    ],
+    "temperature": 0,
+    "think": false
+  },
+  "totals": {
+    "commits": 7,
+    "commits_reviewed": 7,
+    "commits_skipped": 0,
+    "deterministic_findings": 19,
+    "findings_by_label": {
+      "corroborado por la regla determinista": 0,
+      "determinista": 19,
+      "fuera del diff": 0,
+      "verificado contra el diff": 19
+    },
+    "hallucinated_location_rate": 0.0,
+    "model_calls": 7,
+    "model_findings": 19,
+    "model_invalid": 0,
+    "model_valid": 7,
+    "risk": {
+      "high": 0,
+      "low": 6,
+      "medium": 1
+    },
+    "tokens_per_second": 28.2,
+    "wall_seconds_mean": 17.253,
+    "wall_seconds_total": 120.769
+  }
+}

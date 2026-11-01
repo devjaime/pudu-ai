@@ -144,6 +144,7 @@ class WebApiTests(unittest.TestCase):
             "docs/demos/pycon-2026/web/journey-model.mjs": "export const CHAPTERS = [];",
             "docs/demos/pycon-2026/web/house-model.mjs": "export const HEADER_LABEL = 'x';",
             "docs/demos/pycon-2026/web/house.js": "export {};",
+            "docs/demos/pycon-2026/web/review-model.mjs": "export const REVIEW_SCHEMA = 'x';",
             "docs/demos/pycon-2026/web/vendor/three.module.js": "export const REVISION = '187';",
             "docs/demos/pycon-2026/web/vendor/three.core.js": "export const CORE = true;",
             "docs/demos/pycon-2026/evidence/report.json": '{"schema":"pudu.report/v1"}',
@@ -154,6 +155,7 @@ class WebApiTests(unittest.TestCase):
             "docs/demos/pycon-2026/evidence/house-runs.json": '{"schema":"pudu.house-runs/v1"}',
             "docs/demos/pycon-2026/evidence/classify-dataset.json": '{"schema":"pudu.classify-dataset/v1"}',
             "docs/demos/pycon-2026/evidence/classify-eval.json": '{"schema":"pudu.classify-eval/v1"}',
+            "docs/demos/pycon-2026/evidence/review-watch-run.json": '{"schema":"pudu.review-watch-run/v1"}',
             "docs/demos/pycon-2026/evidence/report.md": "# Deterministic report\n",
             "docs/demos/pycon-2026/DEMO_RUNBOOK.es.md": "# Guía de demostración\n",
             "docs/demos/pycon-2026/transformers-demo.captions.es.vtt": "WEBVTT\n",
@@ -323,7 +325,7 @@ class WebApiTests(unittest.TestCase):
 
     def test_presentation_asset_routes_use_only_the_fixed_allowlist(self):
         for route in ("/", "/web/styles.css", "/web/app.js", "/web/run-state.mjs", "/web/journey.js",
-                      "/web/journey.css", "/web/journey-model.mjs", "/web/house-model.mjs", "/web/house.js",
+                      "/web/journey.css", "/web/journey-model.mjs", "/web/house-model.mjs", "/web/house.js", "/web/review-model.mjs",
                       "/web/vendor/three.module.js", "/web/vendor/three.core.js"):
             with self.subTest(route=route):
                 response = self.request(route)
@@ -335,7 +337,7 @@ class WebApiTests(unittest.TestCase):
                 self.request(route)
         routes = ("report.json", "report.md", "runbook.es.md", "captions.es.vtt", "video.mp4", "repo-profile.json",
                   "pudu-ai-snapshot.json", "gemma4-e4b-smoke.json", "gemma4-vision-input.png", "model-memory.json",
-                  "house-runs.json", "classify-dataset.json", "classify-eval.json")
+                  "house-runs.json", "classify-dataset.json", "classify-eval.json", "review-watch-run.json")
         for route in routes:
             with self.subTest(route=route):
                 response = self.request(f"/api/presentation/{route}")
@@ -388,6 +390,13 @@ class WebApiTests(unittest.TestCase):
                 self.assertEqual(json.load(response)["schema"], schema)
                 self.assertEqual(pycon_web.PRESENTATION_ASSETS[name],
                                  (f"docs/demos/pycon-2026/evidence/{name}", "application/json", 256 * 1024))
+
+    def test_review_watch_run_is_served_from_the_evidence_directory(self):
+        response = self.request("/api/presentation/review-watch-run.json")
+        self.assertEqual(response.headers.get_content_type(), "application/json")
+        self.assertEqual(json.load(response)["schema"], "pudu.review-watch-run/v1")
+        self.assertEqual(pycon_web.PRESENTATION_ASSETS["review-watch-run.json"],
+                         ("docs/demos/pycon-2026/evidence/review-watch-run.json", "application/json", 256 * 1024))
 
     def test_gemma4_vision_input_is_served_as_a_binary_png(self):
         response = self.request("/api/presentation/gemma4-vision-input.png")
@@ -598,7 +607,8 @@ class JourneyCodeSpecTests(unittest.TestCase):
     HYBRID_IDS = ["redaction-scrub", "cloud-tag-guard"]
     HOUSE_IDS = ["house-policy-lock", "tool-call-validation"]
     CLASSIFY_IDS = ["json-enum-validation", "classify-accuracy-confusion"]
-    EXPECTED_IDS = PYTHON_IDS + PUDU_IDS + GEMMA_IDS + HYBRID_IDS + HOUSE_IDS + CLASSIFY_IDS
+    REVIEW_IDS = ["review-ast-rules", "review-cross-check"]
+    EXPECTED_IDS = PYTHON_IDS + PUDU_IDS + GEMMA_IDS + HYBRID_IDS + HOUSE_IDS + CLASSIFY_IDS + REVIEW_IDS
     ALLOWED_PATHS = {
         "python/pudu_agent/transformers_evidence.py", "python/pudu_agent/transformers_report.py",
         "python/pudu_agent/transformers_repo_profile.py", "python/pudu_agent/transformers_ollama_demo.py",
@@ -606,7 +616,7 @@ class JourneyCodeSpecTests(unittest.TestCase):
         "src/compatibility/local.ts", "src/benchmark/engine.ts", "src/benchmark/presets.ts",
         "src/benchmark/score.ts", "src/storage/benchmarks.ts", "python/pudu_agent/gemma4_smoke.py",
         "python/pudu_agent/model_client.py", "python/pudu_agent/house.py", "python/pudu_agent/tool_loop.py",
-        "python/pudu_agent/json_task.py", "python/pudu_agent/classify_eval.py",
+        "python/pudu_agent/json_task.py", "python/pudu_agent/classify_eval.py", "python/pudu_agent/review_watch.py",
     }
 
     def setUp(self):
@@ -639,7 +649,7 @@ class JourneyCodeSpecTests(unittest.TestCase):
         self.assertEqual([item["language"] for item in self.snippets.values()],
                          ["python"] * len(self.PYTHON_IDS) + ["typescript"] * 5 + ["python"] * 3 + ["python"] * len(self.GEMMA_IDS)
                          + ["python"] * len(self.HYBRID_IDS) + ["python"] * len(self.HOUSE_IDS)
-                         + ["python"] * len(self.CLASSIFY_IDS))
+                         + ["python"] * len(self.CLASSIFY_IDS) + ["python"] * len(self.REVIEW_IDS))
 
     def test_snippets_show_the_code_the_chapters_describe(self):
         expectations = {
@@ -670,6 +680,9 @@ class JourneyCodeSpecTests(unittest.TestCase):
                                      "_validate_value"),
             "json-enum-validation": ("def _check_field", "enum_violation", '"enum"', "wrong_type", "too_long"),
             "classify-accuracy-confusion": ("correct", "valid_count", "matrix", "labels.index(predicted)", "invalid"),
+            "review-ast-rules": ("def _call_finding", "eval_exec", "shell_true", "pickle_load", "yaml_unsafe_load", "SafeLoader"),
+            "review-cross-check": ("def cross_check", "file_in_diff", "line_in_hunk", "LABEL_OUTSIDE", "LABEL_CORROBORATED",
+                                   "SECURITY_RULES"),
         }
         for snippet_id, needles in expectations.items():
             for needle in needles:

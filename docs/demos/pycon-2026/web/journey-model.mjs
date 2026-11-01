@@ -17,12 +17,13 @@ export const CHAPTERS = [
   { id: "puntaje", domId: "puntaje", title: "Cómo se calcula el puntaje", short: "Puntaje", anchors: ["score-title"], minutes: [0, 2], optional: true },
   { id: "elegir", domId: "elegir", title: "Elegir un modelo para una tarea", short: "Elegir", anchors: ["choose-title"], minutes: [2, 3] },
   { id: "lanzamiento", domId: "lanzamiento", title: "Agentes y lanzamiento", short: "Agentes", anchors: ["launch-title"], minutes: [0, 2], optional: true },
-  { id: "gemma", domId: "gemma", title: "Un modelo local, varios sentidos", short: "Gemma 4", anchors: ["gemma-title"], minutes: [0, 4], optional: true },
+  { id: "gemma", domId: "gemma", title: "Un modelo local, varios sentidos", short: "Gemma 4", anchors: ["gemma-title"], minutes: [0, 3], optional: true },
   { id: "clasificar", domId: "clasificar", title: "Clasificar y evaluar: ¿cuándo confiar en un modelo local?", short: "Clasificar", anchors: ["clasificar-title"], minutes: [0, 4], optional: true },
+  { id: "revisar", domId: "revisar", title: "Un revisor local 24/7: primero reglas, después el modelo", short: "Revisor 24/7", anchors: ["revisar-title"], minutes: [0, 3], optional: true },
   { id: "agentlab", domId: "agentlab", title: "De modelos a repositorios", short: "Agent Lab", anchors: ["agentlab-title"], minutes: [3, 4] },
   { id: "trabajador", domId: "trabajador", title: "Trabajador local de tareas", short: "Trabajador", anchors: ["worker-title"], minutes: [0, 2], optional: true },
-  { id: "hibrido", domId: "hibrido", title: "Local y nube, sin perder el control", short: "Local + cloud", anchors: ["hibrido-title"], minutes: [0, 4], optional: true },
-  { id: "repositorio", domId: "repositorio", title: "El repositorio", short: "Repositorio", anchors: ["repository-title"], minutes: [3, 2] },
+  { id: "hibrido", domId: "hibrido", title: "Local y nube, sin perder el control", short: "Local + cloud", anchors: ["hibrido-title"], minutes: [0, 3], optional: true },
+  { id: "repositorio", domId: "repositorio", title: "El repositorio", short: "Repositorio", anchors: ["repository-title"], minutes: [3, 1] },
   { id: "impacto", domId: "impacto", title: "La pregunta de cambio", short: "Pregunta", anchors: ["impact-title"], minutes: [1, 1] },
   { id: "metodo", domId: "metodo", title: "Método", short: "Método", anchors: ["method-title"], minutes: [1, 1] },
   { id: "identidad", domId: "identidad", title: "Identidad del fixture", short: "Identidad", anchors: [], minutes: [1, 1] },
@@ -490,10 +491,10 @@ function beat(partial) {
   return { command: null, lines: [], snippet: null, find: [], status: null, visual: null, ...partial };
 }
 
-const out = (text) => ({ kind: "out", text });
-const ok = (text) => ({ kind: "ok", text });
-const warn = (text) => ({ kind: "warn", text });
-const dim = (text) => ({ kind: "dim", text });
+export const out = (text) => ({ kind: "out", text });
+export const ok = (text) => ({ kind: "ok", text });
+export const warn = (text) => ({ kind: "warn", text });
+export const dim = (text) => ({ kind: "dim", text });
 
 export function buildTranscripts(report, profile) {
   const repository = report.repository;
@@ -1183,11 +1184,11 @@ const MEAS_COLOR = "#ffd18b";
 const SWAP_COLOR = "#ff7a59";
 const VOLUME_COLOR = "#9de0bd";
 
-const solid = (id, x, y, z, w, h, d, color, extra = {}) =>
+export const solid = (id, x, y, z, w, h, d, color, extra = {}) =>
   ({ id, kind: "block", x, y, z, w, h, d, color, opacity: 0.88, wire: false, label: "", ...extra });
-const outline = (id, x, y, z, w, h, d, color, extra = {}) =>
+export const outline = (id, x, y, z, w, h, d, color, extra = {}) =>
   ({ id, kind: "volume", x, y, z, w, h, d, color, opacity: 0.12, wire: true, label: "", ...extra });
-const tag = (id, x, y, z, label, extra = {}) =>
+export const tag = (id, x, y, z, label, extra = {}) =>
   ({ id, kind: "tag", x, y, z, w: 0.01, h: 0.01, d: 0.01, color: "#e9f0eb", opacity: 1, wire: false, label, ...extra });
 
 function memorySpecs(snapshot) {
@@ -1616,7 +1617,7 @@ export function classifyFacts(classify) {
   return { dataset, evaluation, labels, items, count: items.length, settings: evaluation.settings, big, small, correctOf };
 }
 
-const spanishList = (names) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} y ${names[names.length - 1]}` : names[0] || "");
+export const spanishList = (names) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} y ${names[names.length - 1]}` : names[0] || "");
 const sizeText = (text) => String(text).replace(".", ",");
 
 // Row labels (gold) run away from the viewer, column labels (what the model answered) run across the front edge.
@@ -1760,11 +1761,11 @@ const dimensionEs = (key) => DIMENSION_ES[key] || key;
 const PUDU = "npm run pudu-ai -- ";
 const NO_NET = "--json --no-network";
 
-function pbeat(partial) {
+export function pbeat(partial) {
   return beat({ view: "terminal", scene: null, ...partial });
 }
 
-const sceneBeat = (kind, step, note) =>
+export const sceneBeat = (kind, step, note) =>
   pbeat({ view: "scene", scene: { kind, step }, note, status: null });
 
 // ---------------------------------------------------------------- measured RAM table (gemma chapter, "¿Entra en mi máquina?")
@@ -2090,9 +2091,9 @@ function buildHybridTranscript(snapshot, smoke) {
 
 // ---------------------------------------------------------------- recorded playback for the classification chapter
 
-const pct = (rate) => `${formatNum(rate * 100, 1)} %`;
-const secondsText = (value) => `${formatNum(value, 2)} s`;
-const ofText = (count, total) => `${formatInt(count)} de ${formatInt(total)}`;
+export const pct = (rate) => `${formatNum(rate * 100, 1)} %`;
+export const secondsText = (value) => `${formatNum(value, 2)} s`;
+export const ofText = (count, total) => `${formatInt(count)} de ${formatInt(total)}`;
 
 // The item the playback shows: one that the bigger model got right and the smaller one got wrong, so the same valid JSON
 // reads as right in one reply and wrong in the other. Unambiguous items go first.

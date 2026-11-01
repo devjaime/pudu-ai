@@ -78,6 +78,7 @@ PRESENTATION_ASSETS = {
     "house-runs.json": ("docs/demos/pycon-2026/evidence/house-runs.json", "application/json", 512 * 1024),
     "classify-dataset.json": ("docs/demos/pycon-2026/evidence/classify-dataset.json", "application/json", 256 * 1024),
     "classify-eval.json": ("docs/demos/pycon-2026/evidence/classify-eval.json", "application/json", 256 * 1024),
+    "review-watch-run.json": ("docs/demos/pycon-2026/evidence/review-watch-run.json", "application/json", 256 * 1024),
 }
 PRESENTATION_UI_ASSETS = {
     "/": ("docs/demos/pycon-2026/web/index.html", "text/html; charset=utf-8", MAX_UI_ASSET_BYTES),
@@ -93,6 +94,8 @@ PRESENTATION_UI_ASSETS = {
     "/web/house-model.mjs": ("docs/demos/pycon-2026/web/house-model.mjs", "text/javascript; charset=utf-8",
                              MAX_UI_ASSET_BYTES),
     "/web/house.js": ("docs/demos/pycon-2026/web/house.js", "text/javascript; charset=utf-8", MAX_UI_ASSET_BYTES),
+    "/web/review-model.mjs": ("docs/demos/pycon-2026/web/review-model.mjs", "text/javascript; charset=utf-8",
+                              MAX_UI_ASSET_BYTES),
     "/web/vendor/three.module.js": ("docs/demos/pycon-2026/web/vendor/three.module.js",
                                     "text/javascript; charset=utf-8", MAX_VENDOR_ASSET_BYTES),
     "/web/vendor/three.core.js": ("docs/demos/pycon-2026/web/vendor/three.core.js",
@@ -183,6 +186,12 @@ JOURNEY_CODE_SPEC = (
     {"id": "classify-accuracy-confusion", "title": "Exactitud y matriz de confusión: un inválido cuenta como error",
      "language": "python", "path": "python/pudu_agent/classify_eval.py", "function": "summarize_predictions",
      "start": "first = [", "end": "per_class = []"},
+    {"id": "review-ast-rules", "title": "Las reglas deterministas: el AST decide antes que el modelo",
+     "language": "python", "path": "python/pudu_agent/review_watch.py", "function": "_call_finding",
+     "start": None, "end": None},
+    {"id": "review-cross-check", "title": "La verificación contra el diff la hace el código, no otro modelo",
+     "language": "python", "path": "python/pudu_agent/review_watch.py", "function": "cross_check",
+     "start": None, "end": None},
 )
 
 

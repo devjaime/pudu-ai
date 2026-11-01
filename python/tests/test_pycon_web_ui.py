@@ -35,7 +35,7 @@ class PresentationUiTests(unittest.TestCase):
     def test_fixed_ui_routes_are_exact_and_traversal_is_not_routed(self):
         self.assertEqual(set(PRESENTATION_UI_ASSETS), {
             "/", "/web/styles.css", "/web/app.js", "/web/run-state.mjs", "/web/journey.js", "/web/journey.css",
-            "/web/journey-model.mjs", "/web/house-model.mjs", "/web/house.js",
+            "/web/journey-model.mjs", "/web/house-model.mjs", "/web/house.js", "/web/review-model.mjs",
             "/web/vendor/three.module.js", "/web/vendor/three.core.js"})
         self.assertEqual(PRESENTATION_UI_ASSETS["/"],
                          ("docs/demos/pycon-2026/web/index.html", "text/html; charset=utf-8", 256 * 1024))
@@ -49,6 +49,8 @@ class PresentationUiTests(unittest.TestCase):
                          ("docs/demos/pycon-2026/web/house-model.mjs", "text/javascript; charset=utf-8", 256 * 1024))
         self.assertEqual(PRESENTATION_UI_ASSETS["/web/house.js"],
                          ("docs/demos/pycon-2026/web/house.js", "text/javascript; charset=utf-8", 256 * 1024))
+        self.assertEqual(PRESENTATION_UI_ASSETS["/web/review-model.mjs"],
+                         ("docs/demos/pycon-2026/web/review-model.mjs", "text/javascript; charset=utf-8", 256 * 1024))
         for route in ("/web/vendor/three.module.js", "/web/vendor/three.core.js"):
             relative, content_type, limit = PRESENTATION_UI_ASSETS[route]
             self.assertEqual(relative, "docs/demos/pycon-2026" + route)
@@ -65,10 +67,11 @@ class PresentationUiTests(unittest.TestCase):
         self.assertEqual(PRESENTATION_ASSETS["house-runs.json"][1], "application/json")
         self.assertEqual(PRESENTATION_ASSETS["classify-dataset.json"][1], "application/json")
         self.assertEqual(PRESENTATION_ASSETS["classify-eval.json"][1], "application/json")
+        self.assertEqual(PRESENTATION_ASSETS["review-watch-run.json"][1], "application/json")
 
     def test_every_committed_presentation_asset_exists_and_fits_its_own_size_cap(self):
         for name in ("gemma4-e4b-smoke.json", "gemma4-vision-input.png", "model-memory.json", "house-runs.json",
-                     "classify-dataset.json", "classify-eval.json"):
+                     "classify-dataset.json", "classify-eval.json", "review-watch-run.json"):
             relative, _content_type, limit = PRESENTATION_ASSETS[name]
             with self.subTest(name=name):
                 path = ROOT / relative
@@ -237,7 +240,7 @@ class JourneyShellTests(unittest.TestCase):
     def test_step_chapters_follow_the_journey_order_and_close_with_the_build_recap(self):
         html = (WEB / "index.html").read_text(encoding="utf-8")
         order = ["portada", "maquina", "estimar", "medir", "variacion", "contraste", "puntaje", "elegir",
-                 "lanzamiento", "gemma", "clasificar", "agentlab", "trabajador", "hibrido", "repositorio", "impacto", "metodo", "identidad", "ast",
+                 "lanzamiento", "gemma", "clasificar", "revisar", "agentlab", "trabajador", "hibrido", "repositorio", "impacto", "metodo", "identidad", "ast",
                  "ubicaciones", "medicion", "estados", "demostracion", "casa", "cierre"]
         self.assertEqual(re.findall(r'<section class="chapter[^"]*"[^>]*data-chapter="([a-z]+)"', html), order)
         for chapter in ("identidad", "ast", "ubicaciones", "medicion", "estados"):
@@ -289,8 +292,8 @@ class JourneyShellTests(unittest.TestCase):
 
 class LocalModelChapterTests(unittest.TestCase):
     NEW = ("maquina", "estimar", "medir", "variacion", "contraste", "puntaje", "elegir", "lanzamiento", "gemma",
-           "clasificar", "agentlab", "trabajador", "hibrido")
-    OPTIONAL = ("variacion", "puntaje", "lanzamiento", "gemma", "clasificar", "trabajador", "hibrido", "demostracion")
+           "clasificar", "revisar", "agentlab", "trabajador", "hibrido")
+    OPTIONAL = ("variacion", "puntaje", "lanzamiento", "gemma", "clasificar", "revisar", "trabajador", "hibrido", "demostracion")
 
     def setUp(self):
         self.html = (WEB / "index.html").read_text(encoding="utf-8")
@@ -423,6 +426,31 @@ class LocalModelChapterTests(unittest.TestCase):
         self.assertIn("No se pudo cargar la evidencia de la evaluación de clasificación", self.script)
         for forbidden in ("innerHTML", "eval(", "new Function"):
             self.assertNotIn(forbidden, self.script)
+
+    def test_review_chapter_loads_the_run_evidence_with_a_schema_check_and_merges_its_own_module(self):
+        review = (WEB / "review-model.mjs").read_text(encoding="utf-8")
+        for needle in ("/api/presentation/review-watch-run.json", "pudu.review-watch-run/v1", "journeyData.review",
+                       'from "/web/review-model.mjs"', "buildReviewTranscript(data.review)", "buildReviewSpecs(data.review)",
+                       "No se pudo cargar la evidencia del revisor local"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, self.script)
+        self.assertIn('from "./journey-model.mjs"', review)
+        self.assertIn("Un revisor local 24/7: primero reglas, después el modelo", self.html)
+        self.assertIn('data-nav="revisar"', self.html)
+        section = self.html[self.html.index('data-chapter="revisar"'):self.html.index('data-chapter="agentlab"')]
+        self.assertIn('data-optional="true"', section)
+        self.assertIn('aria-labelledby="revisar-title"', section)
+        self.assertIn('id="revisar-title"', section)
+        self.assertIn('data-step-root="revisar"', section)
+        self.assertIn("medido en este equipo", section)
+        self.assertNotRegex(self.html + review, r"https?://")
+        for phrase in ("ejemplo documentado, no instalado", "proyección aritmética, no medida 24 h", "pipeline",
+                       "verificado contra el diff", "fuera del diff", "corroborado por la regla determinista",
+                       "Validez estructural ≠ veracidad", "medido en este equipo; una corrida sobre commits de este mismo repositorio"):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, review)
+        for forbidden in ("innerHTML", "eval(", "new Function"):
+            self.assertNotIn(forbidden, review)
 
     def test_committed_classification_evidence_is_labeled_and_redacted(self):
         dataset = json.loads((ROOT / PRESENTATION_ASSETS["classify-dataset.json"][0]).read_text(encoding="utf-8"))
