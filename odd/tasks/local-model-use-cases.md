@@ -68,7 +68,7 @@ Show the PyCon audience how to use local models for concrete tasks, one task at 
   - tool calls drawn as particles from the model to each device
   - live controls with presets and a recorded fallback
   - Route: delegated writer.
-- [ ] UC-004 — Classification and evals:
+- [x] UC-004 — Classification and evals:
   - a JSON task helper with enum validation
   - about 20 labeled Transformers change descriptions
   - `gemma4:e4b` vs `gemma3:1b`: accuracy, valid-JSON vs correct, and seeded repeatability
@@ -127,6 +127,20 @@ Show the PyCon audience how to use local models for concrete tasks, one task at 
   - Chapter `casa` is the finale of both modes (`house-model.mjs` and `house.js`, all assets under the 256 KiB cap; `journey-model.mjs` untouched except the registry). `demostracion` is optional (60 only). Minutes, 30 / 60: `casa` 2 / 5 and `demostracion` 0 / 2; to make room `identidad`, `ast` and `ubicaciones` went from 2 to 1 in the 60 mode. Totals stay exact (30 and 60); 17 chapters in 30 min, 24 in 60 min. UC-008 does the final rebalancing.
   - Browser checks on a throwaway :8777 server (stopped afterwards): 1440x900 and 390x844, one live `fuga_bano_2` run with `gemma4:e4b` (3/3, 6 s), recorded replays of `buenas_noches` and `puerta_con_alarma`, 3D and 2D views, a simulated 503 on POST giving the automatic fallback, no horizontal overflow, no console errors except the favicon. Screenshots in `docs/demos/pycon-2026/.playwright-mcp/` (untracked): `casa-1440-idle2.png`, `casa-1440-live-done.png`, `casa-1440-recorded-mid.png`, `casa-1440-2d.png`, `casa-1440-policy-2d.png`, `casa-390-top.png`.
 
+- 2026-10-31: UC-004 done in `b5d00c7` (`feat(agent): add enum-validated json task helper and classify eval`) and `3546596` (`feat(pycon): add classification and eval chapter`). Route: delegated writer, writer trigger: 2+ non-trivial files (naturally above the ~400-line planning heuristic: two Python modules, the dataset, a 3D scene, chapter wiring, tests, runbook). TDD: RED then GREEN for each module. `json_task` and `classify_eval` failed on `ImportError`, then 18 and 36 tests passed. `ChatTransport.chat(format=...)` failed on an unexpected keyword. The asset allowlist, snippet, runbook, README and UI tests failed before the wiring. The Node tests were written after the model code, and were run RED against the pre-change `journey-model.mjs` (27 of 28 failing), then GREEN. Final: 514 Python tests (3 live skipped) and 145 Node tests.
+  - `pudu_agent.json_task`: `format` is a JSON schema object (verified live on Ollama 0.30.11; `"json"` mode is supported but was not used for the evidence). It validates parse, exact keys, types, enum and string bounds, and returns `{valid, value, errors, raw_bounded, timing, tokens}`.
+  - `classify-dataset.json` has 24 hand-labeled Spanish titles (4 per class, 4 marked ambiguous with a rationale). `classify_eval` runs one generic prompt, one model at a time, with unload confirmed through `/api/ps`. Headline metrics use one greedy run; repeatability uses 3 repeats at temperature 0.7 (same seed 7 versus seed 7+r). The prompt was not revised (revisions 0).
+  - Measured on this machine (`num_ctx` 4096, seed 7, 24 items x 3 repeats, 216 measured calls per model, `/api/ps` empty afterwards):
+
+    | Model | Valid JSON | Accuracy | Same-seed repeatability | Different-seed repeatability | p50 / p95 | tok/s |
+    |---|---|---|---|---|---|---|
+    | `gemma4:e4b` (7.5B) | 24/24 | 23/24 = 95.8% | 24/24 | 24/24 | 1.14 s / 1.26 s | 34.3 |
+    | `gemma3:1b` (999.89M) | 24/24 | 13/24 = 54.2% | 24/24 | 14/24 = 58.3% | 0.42 s / 0.49 s | 100.0 |
+
+    `gemma4:e4b` missed one item (`c22`, ambiguous). `gemma3:1b` never answered `refactor` or `tests`. Both models return 100% valid JSON, which is the "valid is not correct" point.
+  - Chapter `clasificar` (optional, 60-minute only, right after `gemma`): 11 beats and a `confusion` scene with three views (`gemma4:e4b`, `gemma3:1b`, both side by side). Minutes 30 / 60: `clasificar` 0 / 4. To make room, in the 60 mode `repositorio` went from 3 to 2 and `impacto`, `medicion` and `estados` from 2 to 1. Totals stay exact (30 and 60); 17 chapters in 30 min, 25 in 60 min. The scene specs live in `journey-model.mjs` (172.6 KB, under the 256 KiB cap). Two snippets were added (`json-enum-validation`, `classify-accuracy-confusion`) and both evidence files are served through `PRESENTATION_ASSETS`. The shared scene-framing test helper moved to `python/tests/scene_frame.mjs`.
+  - Browser checks on a throwaway :8777 server (stopped afterwards): 1440x900 and 390x844, all 11 beats, no document overflow, no console errors except the favicon. The 5-column tables scroll inside their frame (a `.visual-frame{overflow-x:auto}` fix). Honest limits: the side-by-side view is small on 390 px (the 2D view toggle exists).
+
 ## House JSON contract (for UC-003)
 
 All house JSON is served by `pycon_web` with the same host/Origin checks, strict CSP and `no-store` as the rest of the API. The implementation is `python/pudu_agent/house.py` (simulator, tools, scenarios) and `HouseService` in `python/pudu_agent/pycon_web.py`. Everything is simulated; show the `label` field.
@@ -151,4 +165,4 @@ All house JSON is served by `pycon_web` with the same host/Origin checks, strict
 
 ## Next step
 
-UC-004.
+UC-005.
