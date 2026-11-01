@@ -80,7 +80,7 @@ Show the PyCon audience how to use local models for concrete tasks, one task at 
   - a documented (not installed) launchd example
   - a chapter with a pipeline animation
   - Route: delegated writer.
-- [ ] UC-006 — Model-driven repository search: `gemma4:e4b` uses the pudu-ai search tools through the tool loop on the Transformers fixture. A recorded real run, shown over the existing 3D repository graph. Route: delegated writer.
+- [x] UC-006 — Model-driven repository search: `gemma4:e4b` uses the pudu-ai search tools through the tool loop on the Transformers fixture. A recorded real run, shown over the existing 3D repository graph. Route: delegated writer.
 - [ ] UC-007 — Harness and skills:
   - a real skill in the repo
   - the OpenCode → local model → pudu-ai MCP wiring
@@ -161,6 +161,24 @@ Show the PyCon audience how to use local models for concrete tasks, one task at 
   - Chapter `revisar` (optional, 60-minute only, right after `clasificar`; 9 beats, a `pipeline` scene with 3 views, 2 snippets). Minutes, 30 / 60: `revisar` 0 / 3. To make room: `gemma` 4 to 3, `hibrido` 4 to 3, `repositorio` 2 to 1 (60 mode only). Totals stay exact (30 and 60); 17 chapters in 30 min, 26 in 60 min. Scene and transcript live in the new `web/review-model.mjs` (30.2 KB; `journey-model.mjs` 172.9 KB, only the registry and exports changed); `journey.js` merges them. UC-008 rebalances.
   - Browser checks on a throwaway :8777 server (stopped afterwards): 1440x900 and 390x844, all 9 beats, no document overflow, no console errors. Screenshots in `docs/demos/pycon-2026/.playwright-mcp/` (untracked).
 
+- 2026-11-01: UC-006 done in `81a147e` (`feat(agent): add model-driven repository search agent with graded citations`) and `373b998` (`feat(pycon): add model-driven search chapter`). Route: delegated writer, writer trigger: 2+ non-trivial files (naturally above the ~400-line planning heuristic: tools, grader, recorder, scene and transcript module, tests, docs). TDD: RED then GREEN for every module: `repo_agent` (ImportError, then 37 tests), `repo_agent_eval` (ImportError, then 33 tests; one extra RED for markdown citations such as `path`:line), `repo_agent_record` (ImportError, then 21 tests; the 4 evidence-file tests stayed RED until the recording existed), `search-model.mjs` (ERR_MODULE_NOT_FOUND, then 27 tests), and the allowlist, registry, runbook and README tests (RED before each edit). Final: 723 Python tests with 3 skipped, 200 Node tests. TDD exception: none; the real-fixture ground-truth tests are `skipUnless` the Transformers fixture is mounted.
+  - `pudu_agent.repo_agent`: five read-only tools (`search_text` through the existing `run_rg`, `find_symbol`, `who_calls`, `who_imports` and `read_lines`) registered in the validated `ToolRegistry`, run through `run_tool_loop` (8 iterations). Every result is bounded (15 items, 120 chars per line, 2,400 chars per result) with repository-relative paths. `read_lines` rejects `..`, absolute paths, `.git`, null bytes, binaries and symlinks that leave the repository (resolve, then `relative_to`), and caps the range at start + 60.
+  - Deviation: the AST tools use their own cached `RepoIndex` (stdlib `ast`, parsed once per run, about 6.5 s for the 2,764 files of `src/transformers`) instead of `graph.build_python_graph`, because that function caps at 500 files and 3,000 edges and records neither method qualnames, end lines nor resolved relative imports. `ast_search` was not used (ast-grep is not installed).
+  - Ground truth (`pudu_agent.repo_agent_eval`): computed by code at generation time with ripgrep to find candidate files and the stdlib `ast` (a separate implementation from the tools' index). Four Spanish questions: `definicion` (`GenerationMixin.generate`, header range of `generation/utils.py`), `importadores` (9 files import `generation.utils`, with statement line ranges), `herencia` (direct `GenerationMixin` subclasses in `models/gemma3`: 2; deviation from llama, which has only 1) and `cache` (`DynamicCache` definition in `cache_utils.py:1770`, excluding `dummy_*`, plus the first file in `generation/` that uses it outside imports: `utils.py`). The grader labels each `file:line` citation correct, wrong (real but not expected), hallucinated (nonexistent path or line) or file-only.
+  - Recorded real run (`repo_agent_record`, `evidence/repo-agent-run.json`, 26 KB, `/api/ps` empty afterwards), `gemma4:e4b`, `num_ctx` 4096 (no truncation: at most 1,602 tokens used), seed 7, temperature 0, one run per question, fixture v5.20.2:
+
+    | Question | Tool calls | Correct | Wrong | Hallucinated | Verdict | Wall | tok/s |
+    |---|---:|---:|---:|---:|---|---:|---:|
+    | `definicion` | 1 | 1 | 0 | 0 | correct | 12.7 s | 32.2 |
+    | `importadores` | 1 | 9 | 0 | 0 | correct (9 of 9) | 8.9 s | 33.1 |
+    | `herencia` | 3 | 0 | 0 | 0 | no citations | 9.4 s | 27.0 |
+    | `cache` | 2 | 1 | 1 | 0 | partial | 7.4 s | 30.8 |
+
+    Totals: 4 questions, 7 tool calls (0 rejected), 12 citations (11 correct, 1 wrong, 0 hallucinated, rate 0 %), 9.6 s mean per question, 31.1 tok/s. The first question includes the model load; the index build (6.5 s) is reported apart.
+  - Honest findings: `herencia` is a false negative (the model searched for the regex-looking text `class .* : GenerationMixin` with a fixed-string search and concluded there were no classes, while the code finds 2); `cache` cited the definition correctly but took the first use from a docstring mention in `configuration_utils.py:169`, not from code. Nothing was tuned per question. Before recording there were 5 unrecorded probe runs; they led to two infrastructure changes, both disclosed in the evidence notes: one generic sentence in the system prompt on the `archivo:línea` format (revisions: 1) and the citation extractor accepting `` `path`:line ``. The recorded run was not repeated or edited.
+  - Chapter `buscar` ("El modelo al volante: buscar en un repositorio gigante"; optional, 60-minute only, right after `revisar`; 12 beats, a `repomap` scene with 5 views through the spec-scene system so the 2D fallback and reduced motion come for free, 2 snippets `repo-read-lines` and `repo-citation-grader`). Minutes, 30 / 60: `buscar` 0 / 3. To make room: `clasificar` 4 to 3, `gemma` 3 to 2, `hibrido` 3 to 2 (60 mode only; every optional chapter stays at 2 or more; `casa` keeps 5). Totals stay exact (30 and 60); 17 chapters in 30 min, 27 in 60. New 60-minute sequence: gemma 24-26, clasificar 26-29, revisar 29-32, buscar 32-35, agentlab 35-39, trabajador 39-41, hibrido 41-43, repositorio 43-46.
+  - Browser checks on a throwaway :8777 server (stopped afterwards; :8766 untouched): 1440x900 and 390x844, all 12 beats, no document overflow, no console errors, 2D fallback toggles. Known limit: the 2D fallback of the map is small at 390 px and its labels crowd.
+
 ## House JSON contract (for UC-003)
 
 All house JSON is served by `pycon_web` with the same host/Origin checks, strict CSP and `no-store` as the rest of the API. The implementation is `python/pudu_agent/house.py` (simulator, tools, scenarios) and `HouseService` in `python/pudu_agent/pycon_web.py`. Everything is simulated; show the `label` field.
@@ -185,4 +203,4 @@ All house JSON is served by `pycon_web` with the same host/Origin checks, strict
 
 ## Next step
 
-UC-006.
+UC-007.
