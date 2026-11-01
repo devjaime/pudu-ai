@@ -74,7 +74,7 @@ Show the PyCon audience how to use local models for concrete tasks, one task at 
   - `gemma4:e4b` vs `gemma3:1b`: accuracy, valid-JSON vs correct, and seeded repeatability
   - committed evidence, plus a chapter with a 3D confusion matrix
   - Route: delegated writer.
-- [ ] UC-005 — 24/7 review worker:
+- [x] UC-005 — 24/7 review worker:
   - `pudu_agent.review_watch` loops over git commits: deterministic AST checks first, then a schema-validated local-model review, with telemetry
   - a recorded real run
   - a documented (not installed) launchd example
@@ -141,6 +141,26 @@ Show the PyCon audience how to use local models for concrete tasks, one task at 
   - Chapter `clasificar` (optional, 60-minute only, right after `gemma`): 11 beats and a `confusion` scene with three views (`gemma4:e4b`, `gemma3:1b`, both side by side). Minutes 30 / 60: `clasificar` 0 / 4. To make room, in the 60 mode `repositorio` went from 3 to 2 and `impacto`, `medicion` and `estados` from 2 to 1. Totals stay exact (30 and 60); 17 chapters in 30 min, 25 in 60 min. The scene specs live in `journey-model.mjs` (172.6 KB, under the 256 KiB cap). Two snippets were added (`json-enum-validation`, `classify-accuracy-confusion`) and both evidence files are served through `PRESENTATION_ASSETS`. The shared scene-framing test helper moved to `python/tests/scene_frame.mjs`.
   - Browser checks on a throwaway :8777 server (stopped afterwards): 1440x900 and 390x844, all 11 beats, no document overflow, no console errors except the favicon. The 5-column tables scroll inside their frame (a `.visual-frame{overflow-x:auto}` fix). Honest limits: the side-by-side view is small on 390 px (the 2D view toggle exists).
 
+- 2026-10-31: UC-005 done in `7d76fd3` (`feat(agent): add local 24/7 review watcher with diff cross-checks`) and `b370e6c` (`feat(pycon): add 24/7 review chapter`). Route: delegated writer, writer trigger: 2+ non-trivial files (naturally above the ~400-line planning heuristic: watcher, recorder, scene and transcript module, tests, docs). TDD: RED then GREEN for every module: `json_task` array support (5 of 6 new tests failed, then 24 passed), `review_watch` (ImportError, then 80 tests), `review_record` (ImportError with the module moved aside, then 24 tests; the committed-evidence tests skipped until the run, then failed on the missing allowlist entry before wiring), `review-model.mjs` (module missing, then 28 node tests) and the existing registry, UI, docs and snippet tests (failing before the wiring and the runbook). Final: 628 Python tests (3 live skipped) and 173 Node tests. TDD exceptions: none; two tests of mine had wrong expectations (fixture file names, a hunk range) and were corrected, not the code.
+  - `pudu_agent.review_watch`: read-only git allowlist (`rev-list`, `rev-parse`, `show`, `cat-file`), `cursor.json`, `records.jsonl`, `summary.json`; deterministic rules (ast.parse, eval/exec, `shell=True`, pickle, yaml without SafeLoader, bare except, assert outside tests, complexity over 10) on added lines only; `gemma4:e4b` via `json_task` (schema with an array of findings, `num_ctx` 4096, seed 7, temperature 0); cross-check labels `verificado contra el diff`, `fuera del diff`, `corroborado por la regla determinista`. A model outage stops the cycle without moving the cursor. `json_task` now supports arrays of flat objects.
+  - Documented, not installed: `docs/demos/pycon-2026/review-watch/com.pudu.review-watch.plist.example` and README.
+  - Recorded real run (`review_record`, `evidence/review-watch-run.json`, `/api/ps` empty afterwards, prompt not tuned), 7 commits of this repository that added Python modules, `gemma4:e4b`:
+
+    | Commit | Risk | Deterministic | Model findings | Outside diff | Wall |
+    |---|---|---:|---:|---:|---:|
+    | `d8ec1f8` model memory probe | low | 2 | 2 | 0 | 19.5 s |
+    | `bc250c4` tool loop | medium | 5 | 5 | 0 | 21.8 s |
+    | `ac2e8a5` house | low | 6 | 6 | 0 | 26.3 s |
+    | `ae979bc` house recorder | low | 0 | 0 | 0 | 9.1 s |
+    | `0d5550d` house policy | low | 0 | 0 | 0 | 8.9 s |
+    | `b5d00c7` json_task and classify_eval | low | 6 | 6 | 0 | 24.7 s |
+    | `3546596` classification chapter | low | 0 | 0 | 0 | 10.4 s |
+
+    Totals: 7 commits, 19 deterministic findings (all complexity above 10, no security rule fired), 19 model findings (19 verified, 0 outside the diff, 0 corroborated), hallucinated-location rate 0 %, mean 17.3 s per commit, 28.2 tok/s, JSON valid 7 of 7. Projection (arithmetic, not a 24 h measurement): about 208.7 commits per hour (218.8 without the model load).
+  - Honest finding: all 19 model findings sit on the same file and line as a deterministic finding, so the model added nothing beyond the rules here, and 14 of 19 cite lines that were not in the truncated part of the diff shown in the prompt. The chapter says so; "verificado" only means the location exists.
+  - Chapter `revisar` (optional, 60-minute only, right after `clasificar`; 9 beats, a `pipeline` scene with 3 views, 2 snippets). Minutes, 30 / 60: `revisar` 0 / 3. To make room: `gemma` 4 to 3, `hibrido` 4 to 3, `repositorio` 2 to 1 (60 mode only). Totals stay exact (30 and 60); 17 chapters in 30 min, 26 in 60 min. Scene and transcript live in the new `web/review-model.mjs` (30.2 KB; `journey-model.mjs` 172.9 KB, only the registry and exports changed); `journey.js` merges them. UC-008 rebalances.
+  - Browser checks on a throwaway :8777 server (stopped afterwards): 1440x900 and 390x844, all 9 beats, no document overflow, no console errors. Screenshots in `docs/demos/pycon-2026/.playwright-mcp/` (untracked).
+
 ## House JSON contract (for UC-003)
 
 All house JSON is served by `pycon_web` with the same host/Origin checks, strict CSP and `no-store` as the rest of the API. The implementation is `python/pudu_agent/house.py` (simulator, tools, scenarios) and `HouseService` in `python/pudu_agent/pycon_web.py`. Everything is simulated; show the `label` field.
@@ -165,4 +185,4 @@ All house JSON is served by `pycon_web` with the same host/Origin checks, strict
 
 ## Next step
 
-UC-005.
+UC-006.
