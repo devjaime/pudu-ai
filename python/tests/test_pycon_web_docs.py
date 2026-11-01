@@ -54,10 +54,39 @@ class PyConJourneyDocumentationTests(unittest.TestCase):
 
     def test_registry_is_parsed_completely(self):
         chapters = journey_chapters()
-        self.assertEqual(len(chapters), 24)
+        self.assertEqual(len(chapters), 25)
         self.assertEqual(sum(row[3] for row in chapters), 30)
         self.assertEqual(sum(row[4] for row in chapters), 60)
-        self.assertEqual(sum(1 for row in chapters if row[2]), 7)
+        self.assertEqual(sum(1 for row in chapters if row[2]), 8)
+
+    def test_the_classification_chapter_is_optional_after_gemma_and_the_case_chapters_make_room(self):
+        chapters = {row[0]: row for row in journey_chapters()}
+        order = [row[0] for row in journey_chapters()]
+        self.assertEqual(order[order.index("gemma") + 1], "clasificar")
+        self.assertTrue(chapters["clasificar"][2])
+        self.assertEqual(chapters["clasificar"][3:], (0, 4))
+        self.assertEqual(chapters["clasificar"][1], "Clasificar y evaluar: ¿cuándo confiar en un modelo local?")
+        for chapter_id, minutes in {"repositorio": 2, "impacto": 1, "medicion": 1, "estados": 1}.items():
+            with self.subTest(chapter=chapter_id):
+                self.assertEqual(chapters[chapter_id][4], minutes)
+
+    def test_runbook_documents_the_classification_chapter_and_its_generator(self):
+        notes = self.runbook[self.runbook.index("Qué decir en cada capítulo"):]
+        row = next(line for line in notes.splitlines() if line.startswith("| `clasificar` |"))
+        for required in ("JSON válido", "respuesta correcta", "gemma4:e4b", "gemma3:1b", "conjunto pequeño etiquetado a mano",
+                         "no es un benchmark público", "matriz de confusión", "misma semilla", "semilla distinta",
+                         "Validez estructural ≠ veracidad", "regla determinista"):
+            with self.subTest(required=required):
+                self.assertIn(required, row)
+        start = self.runbook.index("### Regenerar los datos de la charla")
+        regeneration = self.runbook[start:self.runbook.index("### Comandos pudu-ai en vivo", start)]
+        for required in ("PYTHONPATH=python python3 -m pudu_agent.classify_eval", "classify-eval.json", "classify-dataset.json",
+                         "un modelo a la vez", "/api/ps"):
+            with self.subTest(required=required):
+                self.assertIn(required, regeneration)
+        sequence = self.runbook[self.runbook.index("## Secuencia completa de charla — 60 minutos"):]
+        self.assertIn("25 capítulos", sequence)
+        self.assertIn("| 28–32 | Opcional: clasificar y evaluar | `clasificar` |", sequence)
 
     def test_the_house_closes_both_modes_and_replaces_the_live_transformers_run_in_the_short_talk(self):
         chapters = {row[0]: row for row in journey_chapters()}
@@ -150,6 +179,14 @@ class PyConJourneyDocumentationTests(unittest.TestCase):
                     self.assertIn(required, text)
         self.assertIn("30", self.readme_es)
         self.assertIn("60", self.readme_es)
+
+    def test_readmes_count_the_optional_chapters_and_name_the_classification_eval(self):
+        for name, text, needle in (("README.md", self.readme, "adds eight optional chapters"),
+                                   ("README.es.md", self.readme_es, "suma ocho capítulos opcionales")):
+            with self.subTest(file=name):
+                self.assertIn(needle, text)
+                self.assertIn("pudu_agent.classify_eval", text)
+                self.assertIn("classify-eval.json", text)
 
 
 if __name__ == "__main__":

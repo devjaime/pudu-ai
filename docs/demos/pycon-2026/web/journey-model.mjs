@@ -18,17 +18,18 @@ export const CHAPTERS = [
   { id: "elegir", domId: "elegir", title: "Elegir un modelo para una tarea", short: "Elegir", anchors: ["choose-title"], minutes: [2, 3] },
   { id: "lanzamiento", domId: "lanzamiento", title: "Agentes y lanzamiento", short: "Agentes", anchors: ["launch-title"], minutes: [0, 2], optional: true },
   { id: "gemma", domId: "gemma", title: "Un modelo local, varios sentidos", short: "Gemma 4", anchors: ["gemma-title"], minutes: [0, 4], optional: true },
+  { id: "clasificar", domId: "clasificar", title: "Clasificar y evaluar: ¿cuándo confiar en un modelo local?", short: "Clasificar", anchors: ["clasificar-title"], minutes: [0, 4], optional: true },
   { id: "agentlab", domId: "agentlab", title: "De modelos a repositorios", short: "Agent Lab", anchors: ["agentlab-title"], minutes: [3, 4] },
   { id: "trabajador", domId: "trabajador", title: "Trabajador local de tareas", short: "Trabajador", anchors: ["worker-title"], minutes: [0, 2], optional: true },
   { id: "hibrido", domId: "hibrido", title: "Local y nube, sin perder el control", short: "Local + cloud", anchors: ["hibrido-title"], minutes: [0, 4], optional: true },
-  { id: "repositorio", domId: "repositorio", title: "El repositorio", short: "Repositorio", anchors: ["repository-title"], minutes: [3, 3] },
-  { id: "impacto", domId: "impacto", title: "La pregunta de cambio", short: "Pregunta", anchors: ["impact-title"], minutes: [1, 2] },
+  { id: "repositorio", domId: "repositorio", title: "El repositorio", short: "Repositorio", anchors: ["repository-title"], minutes: [3, 2] },
+  { id: "impacto", domId: "impacto", title: "La pregunta de cambio", short: "Pregunta", anchors: ["impact-title"], minutes: [1, 1] },
   { id: "metodo", domId: "metodo", title: "Método", short: "Método", anchors: ["method-title"], minutes: [1, 1] },
   { id: "identidad", domId: "identidad", title: "Identidad del fixture", short: "Identidad", anchors: [], minutes: [1, 1] },
   { id: "ast", domId: "recoleccion", title: "Recolección acotada con AST", short: "AST", anchors: [], minutes: [1, 1] },
   { id: "ubicaciones", domId: "ubicaciones", title: "Ubicaciones candidatas", short: "Ubicaciones", anchors: [], minutes: [1, 1] },
-  { id: "medicion", domId: "medicion", title: "Medición del contexto", short: "Medición", anchors: [], minutes: [1, 2] },
-  { id: "estados", domId: "estados", title: "Estados y límites", short: "Límites", anchors: ["evidencia", "evidence-title"], minutes: [1, 2] },
+  { id: "medicion", domId: "medicion", title: "Medición del contexto", short: "Medición", anchors: [], minutes: [1, 1] },
+  { id: "estados", domId: "estados", title: "Estados y límites", short: "Límites", anchors: ["evidencia", "evidence-title"], minutes: [1, 1] },
   { id: "demostracion", domId: "demostracion", title: "Modelo local en vivo", short: "Modelo local", anchors: ["demo-title"], minutes: [0, 2], optional: true },
   { id: "casa", domId: "casa", title: "Una casa completa, controlada por un modelo local", short: "Casa", anchors: ["casa-title"], minutes: [2, 5] },
   { id: "cierre", domId: "artifacts", title: "Cierre y material", short: "Cierre", anchors: ["artifact-title"], minutes: [1, 2] },
@@ -1569,11 +1570,116 @@ function hybridSpecs(snapshot, smoke) {
   return [anchor, triage, escalation, verification];
 }
 
-export function buildSceneSpecs(snapshot, smoke = null) {
+// ---------------------------------------------------------------- classification evaluation (scene "confusion" and the clasificar chapter)
+
+export const CLASSIFY_DATASET_SCHEMA = "pudu.classify-dataset/v1";
+export const CLASSIFY_EVAL_SCHEMA = "pudu.classify-eval/v1";
+export const CLASSIFY_LABEL = "medido en este equipo · conjunto pequeño etiquetado a mano";
+const CONFUSION_OK_COLOR = "#7fe0a8";
+const CONFUSION_ERROR_COLOR = "#ff7a59";
+const CONFUSION = { pitch: 2.2, bar: 1.5, unit: 0.9, gap: 4 };
+const CLASSIFY_CONDITIONS = ["greedy", "same_seed", "different_seed"];
+
+// "7.5B" and "999.89M" as billions of parameters, so the chapter can tell the bigger model from the smaller one.
+function sizeInBillions(text) {
+  const match = /^([\d.]+)\s*([MB])$/i.exec(String(text ?? ""));
+  return match ? Number(match[1]) / (match[2].toUpperCase() === "M" ? 1000 : 1) : Number.NaN;
+}
+
+const usableEvaluation = (entry, labels, items) => {
+  if (!entry || typeof entry.tag !== "string" || !Array.isArray(entry.predictions) || entry.predictions.length !== items.length) return false;
+  const confusion = entry.confusion;
+  const square = Array.isArray(confusion?.matrix) && confusion.matrix.length === labels.length
+    && confusion.matrix.every((row) => Array.isArray(row) && row.length === labels.length && row.every(Number.isFinite));
+  if (!square || confusion.labels?.join("|") !== labels.join("|") || !Array.isArray(entry.per_class) || entry.per_class.length !== labels.length) return false;
+  if (!entry.predictions.every((item, index) => item.id === items[index].id && item.gold === items[index].gold && Array.isArray(item.greedy) && typeof item.raw === "string")) return false;
+  const numbers = [entry.valid?.count, entry.valid?.total, entry.valid?.rate, entry.accuracy?.valid, entry.accuracy?.all, entry.latency?.p50, entry.latency?.p95,
+    entry.throughput?.tokens_per_second, entry.warmup_seconds, entry.wall_seconds_total, entry.calls, sizeInBillions(entry.parameter_size),
+    ...CLASSIFY_CONDITIONS.flatMap((key) => [entry.repeatability?.[key]?.identical, entry.repeatability?.[key]?.total, entry.repeatability?.[key]?.share])];
+  return numbers.every(Number.isFinite);
+};
+
+// Everything the classification chapter shows, derived once from the two evidence documents; null when they are unusable.
+export function classifyFacts(classify) {
+  const dataset = classify?.dataset;
+  const evaluation = classify?.evaluation;
+  if (dataset?.schema !== CLASSIFY_DATASET_SCHEMA || evaluation?.schema !== CLASSIFY_EVAL_SCHEMA) return null;
+  const { labels, items } = dataset;
+  if (!Array.isArray(labels) || labels.length < 2 || !Array.isArray(items) || !items.length || !Array.isArray(evaluation.models)) return null;
+  if (!Number.isFinite(evaluation.settings?.repeats) || !Number.isFinite(evaluation.settings?.temperature_sampling) || !Number.isFinite(evaluation.settings?.seed)) return null;
+  const models = evaluation.models.filter((entry) => usableEvaluation(entry, labels, items));
+  if (models.length < 2) return null;
+  const bySize = [...models].sort((a, b) => sizeInBillions(b.parameter_size) - sizeInBillions(a.parameter_size));
+  const [big, small] = [bySize[0], bySize[bySize.length - 1]];
+  if (!(sizeInBillions(big.parameter_size) > sizeInBillions(small.parameter_size))) return null;
+  const correctOf = (entry) => labels.reduce((sum, _, index) => sum + entry.confusion.matrix[index][index], 0);
+  return { dataset, evaluation, labels, items, count: items.length, settings: evaluation.settings, big, small, correctOf };
+}
+
+const spanishList = (names) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} y ${names[names.length - 1]}` : names[0] || "");
+const sizeText = (text) => String(text).replace(".", ",");
+
+// Row labels (gold) run away from the viewer, column labels (what the model answered) run across the front edge.
+function confusionGrid(entry, labels, centerX, { rowLabels, count, correct }) {
+  const { pitch, bar, unit } = CONFUSION;
+  const n = labels.length;
+  const half = (n - 1) / 2;
+  const front = -(n / 2) * pitch - 0.9;
+  const boxes = [solid(`floor:${entry.tag}`, centerX, -0.1, 0, n * pitch, 0.2, n * pitch, "#35504d", { opacity: 0.5 })];
+  labels.forEach((gold, row) => labels.forEach((predicted, column) => {
+    const total = entry.confusion.matrix[row][column];
+    if (!total) return;
+    const height = total * unit;
+    boxes.push(solid(`cell:${entry.tag}:${gold}:${predicted}`, centerX + (column - half) * pitch, height / 2, (half - row) * pitch, bar, height, bar,
+      row === column ? CONFUSION_OK_COLOR : CONFUSION_ERROR_COLOR, { label: String(total) }));
+  }));
+  labels.forEach((name, column) => boxes.push(tag(`col:${entry.tag}:${name}`, centerX + (column - half) * pitch, 0, front - (column % 2) * 1.3, name)));
+  if (rowLabels) {
+    labels.forEach((name, row) => boxes.push(tag(`row:${entry.tag}:${name}`, centerX - (n / 2) * pitch - 0.5, 0, (half - row) * pitch, name, { anchor: "end" })));
+    boxes.push(tag(`axis-rows:${entry.tag}`, centerX - (n / 2) * pitch - 0.5, 0, (n / 2) * pitch + 0.9, "etiqueta de referencia ↓", { anchor: "end" }));
+  }
+  boxes.push(tag(`axis-columns:${entry.tag}`, centerX, 0, front - 3.2, "respuesta del modelo →"));
+  boxes.push(tag(`title:${entry.tag}`, centerX, 0, (n / 2) * pitch + 3.2, `${entry.tag} · ${correct} de ${count}`));
+  return boxes;
+}
+
+function confusionSummary(entry, labels, count, correct) {
+  const matrix = entry.confusion.matrix;
+  const errors = count - correct;
+  const never = entry.per_class.filter((item) => item.predicted === 0).map((item) => item.label);
+  const top = entry.per_class.reduce((best, item) => (item.predicted > best.predicted ? item : best), entry.per_class[0]);
+  const neverText = never.length ? ` Nunca respondió ${spanishList(never)}.` : "";
+  return `${entry.tag}: ${correct} de ${count} títulos caen en la diagonal (acierto, verde); ${errors === 1 ? "el otro es una confusión" : `los otros ${errors} son confusiones`} (naranja).${neverText} La categoría más respondida fue ${top.label} (${top.predicted} respuestas) (${CLASSIFY_LABEL}).`;
+}
+
+function confusionSpecs(classify) {
+  const facts = classifyFacts(classify);
+  if (!facts) return null;
+  const { labels, count, big, small, correctOf } = facts;
+  const legend = [{ color: CONFUSION_OK_COLOR, label: "acierto (diagonal)" }, { color: CONFUSION_ERROR_COLOR, label: "confusión (fuera de la diagonal)" }];
+  const camera = { yaw: -0.18, pitch: 0.95, span: 20, center: [0, 0, 0] };
+  const single = (entry) => ({
+    camera, legend,
+    boxes: confusionGrid(entry, labels, 0, { rowLabels: true, count, correct: correctOf(entry) }),
+    streams: [], caption: confusionSummary(entry, labels, count, correctOf(entry)),
+  });
+  const side = (labels.length * CONFUSION.pitch) / 2 + CONFUSION.gap / 2;
+  const both = {
+    camera: { yaw: -0.15, pitch: 1.0, span: 34, center: [0, 0, 0] }, legend,
+    boxes: [...confusionGrid(big, labels, -side, { rowLabels: true, count, correct: correctOf(big) }),
+      ...confusionGrid(small, labels, side, { rowLabels: false, count, correct: correctOf(small) })],
+    streams: [],
+    caption: `Mismas filas y misma escala: ${big.tag} acierta ${correctOf(big)} de ${count} y ${small.tag}, ${correctOf(small)} de ${count}. Compare cuánto verde hay en la diagonal (${CLASSIFY_LABEL}).`,
+  };
+  return [single(big), single(small), both];
+}
+
+export function buildSceneSpecs(snapshot, smoke = null, classify = null) {
   const specs = { memory: memorySpecs(snapshot), stream: streamSpecs(snapshot), compare: compareSpecs(snapshot) };
   const senses = smoke ? sensesSpecs(snapshot, smoke) : null;
   const hybrid = smoke ? hybridSpecs(snapshot, smoke) : null;
-  return { ...specs, ...(senses ? { senses } : {}), ...(hybrid ? { hybrid } : {}) };
+  const confusion = classify ? confusionSpecs(classify) : null;
+  return { ...specs, ...(senses ? { senses } : {}), ...(hybrid ? { hybrid } : {}), ...(confusion ? { confusion } : {}) };
 }
 
 // amount in [-1, 1]: negative darkens toward black, positive lightens toward white.
@@ -1982,7 +2088,221 @@ function buildHybridTranscript(snapshot, smoke) {
   };
 }
 
-export function buildPuduTranscripts(snapshot, profile = null, smoke = null, memory = null) {
+// ---------------------------------------------------------------- recorded playback for the classification chapter
+
+const pct = (rate) => `${formatNum(rate * 100, 1)} %`;
+const secondsText = (value) => `${formatNum(value, 2)} s`;
+const ofText = (count, total) => `${formatInt(count)} de ${formatInt(total)}`;
+
+// The item the playback shows: one that the bigger model got right and the smaller one got wrong, so the same valid JSON
+// reads as right in one reply and wrong in the other. Unambiguous items go first.
+function playbackIndex(facts) {
+  const { items, big, small } = facts;
+  const differs = (item, index) => big.predictions[index].greedy[0] === item.gold && small.predictions[index].greedy[0] !== item.gold;
+  const index = items.findIndex((item, at) => !item.ambiguous && differs(item, at));
+  const fallback = items.findIndex(differs);
+  return index >= 0 ? index : Math.max(fallback, 0);
+}
+
+function buildClassifyTranscript(classify) {
+  const facts = classifyFacts(classify);
+  if (!facts) return null;
+  const { dataset, evaluation, labels, items, count, settings, big, small, correctOf } = facts;
+  const pair = [big, small];
+  const repeats = settings.repeats;
+  const perClass = Math.round(count / labels.length);
+  const ambiguous = items.filter((item) => item.ambiguous);
+  const model = (entry) => `${entry.tag} (${sizeText(entry.parameter_size)})`;
+  const accuracy = (entry) => `${ofText(correctOf(entry), count)} correctas (${pct(correctOf(entry) / count)})`;
+  const validity = (entry) => `${ofText(entry.valid.count, entry.valid.total)} con JSON válido`;
+  const index = playbackIndex(facts);
+  const item = items[index];
+  const schemaText = JSON.stringify({ type: "object", properties: { label: { type: "string", enum: labels } }, required: ["label"] });
+  const verdict = (entry) => {
+    const guess = entry.predictions[index].greedy[0];
+    const right = guess === item.gold;
+    return { guess, right, text: guess === null ? "JSON inválido" : right ? "JSON válido ✓ · respuesta correcta ✓" : `JSON válido ✓ · respuesta incorrecta ✗ (respondió ${guess}; la referencia es ${item.gold})` };
+  };
+  const never = (entry) => entry.per_class.filter((row) => row.predicted === 0).map((row) => row.label);
+  const lowest = small.per_class.filter((row) => row.recall !== null).reduce((a, b) => (b.recall < a.recall ? b : a));
+  const misses = big.predictions.filter((entry) => entry.greedy[0] !== entry.gold);
+  const missText = (entry) => {
+    const source = items.find((candidate) => candidate.id === entry.id);
+    return `${entry.id} «${source.text}»: la referencia es ${entry.gold} y ${big.tag} respondió ${entry.greedy[0]}${source.ambiguous ? " (ítem marcado como ambiguo)" : ""}`;
+  };
+  const cell = (value) => (value === null ? "sin respuestas" : pct(value));
+  const shareText = (entry, key) => `${ofText(entry.repeatability[key].identical, entry.repeatability[key].total)} (${pct(entry.repeatability[key].share)})`;
+  const changed = (entry, key) => entry.repeatability[key].total - entry.repeatability[key].identical;
+
+  const transcript = {
+    id: "clasificar",
+    title: "Clasificar y evaluar: ¿cuándo confiar en un modelo local?",
+    concept: {
+      title: "Medir antes de confiar",
+      text: `Un modelo local puede clasificar texto, pero cuánto confiar en él se mide: se compara cada respuesta con una etiqueta de referencia escrita por una persona. Aquí se mide con ${count} títulos, ${repeats} repeticiones y dos modelos de este equipo.`,
+    },
+    snippets: ["json-enum-validation", "classify-accuracy-confusion"],
+    beats: [
+      pbeat({
+        command: `PYTHONPATH=python python3 -m pudu_agent.classify_eval --models ${evaluation.models.map((entry) => entry.tag).join(",")} --repeats ${repeats} --seed ${settings.seed}`,
+        lines: [
+          dim(`captura del ${evaluation.captured} · ${evaluation.machine} · Ollama ${evaluation.ollama_version}`),
+          out(`tarea: clasificar el título de un cambio de Transformers en una de ${labels.length} categorías`),
+          out(labels.join(" · ")),
+          out(`${count} títulos, ${perClass} por categoría, con la etiqueta de referencia escrita a mano`),
+          out(`modelos: ${pair.map(model).join(" · ")}`),
+          warn(`${ofText(ambiguous.length, count)} títulos son ambiguos: admiten otra lectura y la etiqueta es la que decidió una persona`),
+          dim(CLASSIFY_LABEL),
+        ],
+        visual: {
+          type: "table",
+          title: "Las categorías y su definición",
+          columns: ["Categoría", "Definición", "Títulos"],
+          rows: labels.map((name) => [name, dataset.label_definitions[name], String(items.filter((entry) => entry.gold === name).length)]),
+          caption: CLASSIFY_LABEL,
+        },
+        status: { state: "ok", text: "tarea y conjunto etiquetado" },
+        note: `La tarea es pequeña a propósito: ${count} títulos de cambios, redactados para esta charla a partir de módulos reales de Transformers, con ${perClass} por categoría. Es un conjunto etiquetado a mano; no es un benchmark público y las etiquetas no las generó un modelo.`,
+      }),
+      pbeat({
+        lines: [
+          out(`format (esquema JSON): ${schemaText}`),
+          ok("el esquema permite una sola clave, label, con uno de los seis valores"),
+          out(`num_ctx ${settings.num_ctx} · seed ${settings.seed} · un solo prompt genérico para ambos modelos`),
+          warn("aun así el código vuelve a comprobar la respuesta: que parsee, que tenga exactamente las claves esperadas, el tipo y que el valor esté dentro del enum"),
+          dim("sin esquema, una respuesta bien formada podría usar otra clave o un valor fuera del enum"),
+        ],
+        snippet: "json-enum-validation", find: ["enum_violation", '"enum"'],
+        status: { state: "ok", text: "esquema con enum, validado en código" },
+        note: "El esquema le dice al modelo la forma y los valores permitidos, y Ollama restringe la generación a esa forma. El código no se apoya en eso: comprueba claves, tipo, enum y largo. El verificador estructural del repositorio solo miraba tipos; el enum es lo que añade esta comprobación.",
+      }),
+      pbeat({
+        lines: [
+          dim(`ítem ${item.id} · ${item.module}`),
+          out(`título: ${item.text}`),
+          out(`referencia (escrita por una persona): ${item.gold}`),
+          ...pair.map((entry) => out(`${entry.tag} → ${entry.predictions[index].raw}`)),
+          ...pair.map((entry) => (verdict(entry).right ? ok : warn)(`${entry.tag}: ${verdict(entry).text}`)),
+          warn(pair.every((entry) => verdict(entry).guess !== null)
+            ? "los dos devolvieron JSON válido; la validez no dice cuál tiene razón"
+            : "al menos una respuesta no fue JSON válido"),
+          dim(CLASSIFY_LABEL),
+        ],
+        status: { state: "warn", text: "mismo formato, distinta respuesta" },
+        note: `Una corrida real de un ítem, tomada de la evidencia (${CLASSIFY_LABEL}). Las dos respuestas tienen la misma forma y pasan la validación; la diferencia solo aparece al compararlas con la etiqueta de referencia.`,
+      }),
+      pbeat({
+        lines: [
+          ...pair.map((entry) => out(`${model(entry)}: ${validity(entry)} · ${accuracy(entry)}`)),
+          warn(`exactitud sobre las válidas: ${pair.map((entry) => `${entry.tag} ${pct(entry.accuracy.valid)}`).join(" · ")}`),
+          warn(`exactitud sobre todas (un inválido cuenta como error): ${pair.map((entry) => `${entry.tag} ${pct(entry.accuracy.all)}`).join(" · ")}`),
+          warn("Validez estructural ≠ veracidad: un JSON válido no es una respuesta correcta"),
+          dim(CLASSIFY_LABEL),
+        ],
+        visual: {
+          type: "table",
+          title: "JSON válido frente a respuesta correcta",
+          columns: ["Modelo", "JSON válido", "Correctas", "Exactitud sobre válidas", "Exactitud sobre todas"],
+          rows: pair.map((entry) => [entry.tag, ofText(entry.valid.count, entry.valid.total), ofText(correctOf(entry), count), pct(entry.accuracy.valid), pct(entry.accuracy.all)]),
+          caption: CLASSIFY_LABEL,
+        },
+        snippet: "classify-accuracy-confusion", find: ["valid_count", "correct"],
+        status: { state: "warn", text: "válido no es lo mismo que correcto" },
+        note: `${small.tag} devolvió ${validity(small)} y aun así acertó ${accuracy(small)}. Con ${big.tag} fueron ${validity(big)} y ${accuracy(big)}. La validez estructural mide la forma; la exactitud se mide contra etiquetas de referencia. Si hubiera respuestas inválidas, la exactitud sobre todas las contaría como error.`,
+      }),
+      sceneBeat("confusion", 0,
+        `Cada barra es un conteo de la matriz de confusión de ${big.tag}: las filas son la etiqueta de referencia y las columnas, lo que respondió el modelo. Verde: acierto, en la diagonal. Naranja: confusión (${CLASSIFY_LABEL}).`),
+      sceneBeat("confusion", 1,
+        `La misma matriz para ${small.tag}. ${never(small).length ? `Las columnas ${spanishList(never(small))} quedan vacías: nunca respondió esas categorías, por eso sus filas se reparten en otras. ` : ""}(${CLASSIFY_LABEL}).`),
+      sceneBeat("confusion", 2,
+        `Los dos modelos lado a lado, con la misma escala: ${big.tag} concentra ${correctOf(big)} de ${count} en la diagonal y ${small.tag}, ${correctOf(small)} de ${count} (${CLASSIFY_LABEL}).`),
+      pbeat({
+        lines: [
+          ...pair.map((entry) => out(`${entry.tag}: peor recall ${entry.per_class.filter((row) => row.recall !== null).reduce((a, b) => (b.recall < a.recall ? b : a)).label}`)),
+          ...(never(small).length ? [warn(`${small.tag} nunca respondió ${spanishList(never(small))}: recall 0 y precisión sin definir`)] : []),
+          ...(misses.length
+            ? misses.map((entry) => warn(`${misses.length === 1 ? "único error de" : "error de"} ${big.tag}: ${missText(entry)}`))
+            : [ok(`${big.tag} no falló ningún título`)]),
+          dim("precisión: de lo que respondió con esa categoría, cuánto era correcto · recall: de los títulos de esa categoría, cuántos encontró"),
+        ],
+        visual: {
+          type: "table",
+          title: "Precisión y recall por categoría",
+          columns: ["Categoría", `${big.tag} precisión`, `${big.tag} recall`, `${small.tag} precisión`, `${small.tag} recall`],
+          rows: labels.map((name, at) => [name, cell(big.per_class[at].precision), cell(big.per_class[at].recall), cell(small.per_class[at].precision), cell(small.per_class[at].recall)]),
+          caption: CLASSIFY_LABEL,
+        },
+        status: { state: "warn", text: "dónde se equivoca cada modelo" },
+        note: `El promedio esconde dónde falla cada modelo. ${small.tag} encuentra ${pct(lowest.recall)} o menos en ${spanishList(small.per_class.filter((row) => row.recall <= lowest.recall).map((row) => row.label))}. ${misses.length === 1 ? `El único fallo de ${big.tag} es un ítem ${items.find((entry) => entry.id === misses[0].id).ambiguous ? "que se marcó como ambiguo" : "no ambiguo"}.` : ""}`,
+      }),
+      pbeat({
+        lines: [
+          dim(`temperatura ${formatNum(settings.temperature_sampling)} en las dos condiciones con muestreo · ${repeats} repeticiones por ítem · semilla ${settings.seed}`),
+          ...pair.map((entry) => out(`${entry.tag}: misma semilla ${shareText(entry, "same_seed")} · semilla distinta ${shareText(entry, "different_seed")}`)),
+          ...pair.map((entry) => (changed(entry, "different_seed") ? warn : ok)(
+            changed(entry, "different_seed")
+              ? `${entry.tag}: con otra semilla, ${changed(entry, "different_seed")} ítems cambiaron de etiqueta entre repeticiones`
+              : `${entry.tag}: con otra semilla, ningún ítem cambió de etiqueta`)),
+          dim(`temperatura 0: ${pair.map((entry) => `${entry.tag} ${ofText(entry.repeatability.greedy.identical, entry.repeatability.greedy.total)}`).join(" · ")} ítems idénticos`),
+          warn(`repetible no es correcto: ${small.tag} repitió su etiqueta en ${shareText(small, "same_seed")} con la misma semilla y acertó ${accuracy(small)}`),
+        ],
+        visual: {
+          type: "table",
+          title: "Ítems con la misma etiqueta en todas las repeticiones",
+          columns: ["Modelo", "Misma semilla", "Semilla distinta", "Temperatura 0"],
+          rows: pair.map((entry) => [entry.tag, shareText(entry, "same_seed"), shareText(entry, "different_seed"), shareText(entry, "greedy")]),
+          caption: CLASSIFY_LABEL,
+        },
+        status: { state: "warn", text: "misma semilla, otra semilla" },
+        note: `Con la misma semilla las respuestas se repiten; con una semilla distinta por repetición, la estabilidad depende del modelo (${CLASSIFY_LABEL}). Repetir una respuesta no la hace correcta: la repetibilidad y la exactitud son dos medidas distintas.`,
+      }),
+      pbeat({
+        lines: [
+          ...pair.map((entry) => out(`${entry.tag}: p50 ${secondsText(entry.latency.p50)} · p95 ${secondsText(entry.latency.p95)} · ${formatNum(entry.throughput.tokens_per_second, 1)} t/s`)),
+          ...pair.map((entry) => dim(`${entry.tag}: ${formatInt(entry.calls)} llamadas medidas en ${formatNum(entry.wall_seconds_total, 0)} s, con la carga del modelo (${secondsText(entry.warmup_seconds)}) aparte`)),
+          warn("la latencia de una etiqueta incluye leer el prompt; los t/s miden solo la generación"),
+          dim(CLASSIFY_LABEL),
+        ],
+        visual: {
+          type: "table",
+          title: "Latencia por clasificación y velocidad de generación",
+          columns: ["Modelo", "Latencia p50", "Latencia p95", "Tokens por segundo", "Tiempo total"],
+          rows: pair.map((entry) => [entry.tag, secondsText(entry.latency.p50), secondsText(entry.latency.p95), `${formatNum(entry.throughput.tokens_per_second, 1)} t/s`, `${formatNum(entry.wall_seconds_total, 0)} s`]),
+          caption: CLASSIFY_LABEL,
+        },
+        status: { state: "ok", text: "latencia y t/s medidos" },
+        note: `Tiempos de pared por llamada, medidos en este equipo: ${small.tag} responde en ${secondsText(small.latency.p50)} (p50) y ${big.tag} en ${secondsText(big.latency.p50)}. Una etiqueta son pocos tokens, así que el costo de cada llamada lo domina leer el prompt; los t/s son la velocidad de generación.`,
+      }),
+      pbeat({
+        lines: [
+          ok(`${small.tag}: ${secondsText(small.latency.p50)} por respuesta, pero ${accuracy(small)} → borrador o filtro rápido, con revisión humana`),
+          ok(`${big.tag}: ${accuracy(big)} y ${secondsText(big.latency.p50)} por respuesta → cuando la etiqueta importa`),
+          ok("regla determinista: cuando la categoría sale de datos exactos (ruta, extensión, prefijo), el código basta"),
+          warn(`${count} títulos son una muestra pequeña: mida con su propio conjunto etiquetado antes de confiar`),
+        ],
+        visual: {
+          type: "cards",
+          title: "Cuándo confiar en cada opción",
+          cards: [
+            { title: "Modelo pequeño", badge: small.tag, text: `Responde en ${secondsText(small.latency.p50)} (p50) y genera a ${formatNum(small.throughput.tokens_per_second, 1)} t/s, pero acertó ${accuracy(small)} y nunca respondió ${spanishList(never(small)) || "una categoría"}. Útil como borrador o filtro rápido con revisión humana, no para decidir.` },
+            { title: "Modelo local más grande", badge: big.tag, text: `Acertó ${accuracy(big)} y mantuvo sus etiquetas con otra semilla (${shareText(big, "different_seed")}), a ${secondsText(big.latency.p50)} (p50). Es la opción cuando la etiqueta importa y existe un conjunto propio con el que volver a medir.` },
+            { title: "Regla determinista", badge: "código", text: "Si la categoría sale de datos exactos, como la ruta de un archivo o un prefijo, una regla es reproducible y no necesita modelo. Es un criterio, no una medición de esta charla: aquí no se midió ninguna regla." },
+            { title: "Antes de confiar", badge: "evaluar", text: `Mida con sus propios títulos y etiquetas: ${count} ítems son una muestra pequeña hecha para esta charla, no un benchmark. Revise también las confusiones, no solo el promedio.` },
+          ],
+        },
+        status: { state: "warn", text: "criterio respaldado por estas cifras" },
+        note: `La regla práctica se apoya solo en estas cifras (${CLASSIFY_LABEL}): ${small.tag} es más rápido pero falla, ${big.tag} acierta casi todo a mayor costo de tiempo, y cuando la categoría sale de datos exactos el código no necesita ningún modelo.`,
+      }),
+    ],
+    concepts: [
+      { title: "Validez estructural ≠ veracidad", text: "Que la respuesta sea un JSON bien formado, con las claves y el enum correctos, no significa que sea la etiqueta correcta. Eso solo se sabe comparando con etiquetas de referencia." },
+      { title: "Qué mide esta evaluación", text: `${count} títulos etiquetados a mano, ${repeats} repeticiones por ítem y condición, un solo prompt genérico para ambos modelos. Es una medición de este equipo con un conjunto pequeño, no un benchmark público.` },
+    ],
+  };
+  return transcript;
+}
+
+export function buildPuduTranscripts(snapshot, profile = null, smoke = null, memory = null, classify = null) {
   const machine = snapshot.machine;
   const totalGb = machine.memoryGb;
   const volume = memoryVolume(snapshot);
@@ -2447,6 +2767,7 @@ export function buildPuduTranscripts(snapshot, profile = null, smoke = null, mem
   // ------------------------------------------------ Gemma 4: un modelo local, varios sentidos (opcional)
   const gemma4 = buildGemmaTranscript(snapshot, smoke, memory);
   const hibrido = buildHybridTranscript(snapshot, smoke);
+  const clasificar = classify ? buildClassifyTranscript(classify) : null;
 
   // ------------------------------------------------ De modelos a repositorios (Agent Lab)
   const lab = snapshot.agent_lab;
@@ -2586,7 +2907,7 @@ export function buildPuduTranscripts(snapshot, profile = null, smoke = null, mem
     ],
   };
 
-  const all = { maquina, estimar, medir, variacion, contraste, puntaje, elegir, lanzamiento, ...(gemma4 ? { gemma: gemma4 } : {}), agentlab, trabajador, ...(hibrido ? { hibrido } : {}) };
+  const all = { maquina, estimar, medir, variacion, contraste, puntaje, elegir, lanzamiento, ...(gemma4 ? { gemma: gemma4 } : {}), ...(clasificar ? { clasificar } : {}), agentlab, trabajador, ...(hibrido ? { hibrido } : {}) };
   for (const item of Object.values(all)) {
     item.disclaimer = DISCLAIMER;
     item.concepts = item.concepts || [item.concept];

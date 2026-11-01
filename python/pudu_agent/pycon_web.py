@@ -76,6 +76,8 @@ PRESENTATION_ASSETS = {
     "model-memory.json": ("docs/demos/pycon-2026/evidence/model-memory.json", "application/json", 256 * 1024),
     "gemma4-vision-input.png": ("docs/demos/pycon-2026/evidence/gemma4-vision-input.png", "image/png", 1024 * 1024),
     "house-runs.json": ("docs/demos/pycon-2026/evidence/house-runs.json", "application/json", 512 * 1024),
+    "classify-dataset.json": ("docs/demos/pycon-2026/evidence/classify-dataset.json", "application/json", 256 * 1024),
+    "classify-eval.json": ("docs/demos/pycon-2026/evidence/classify-eval.json", "application/json", 256 * 1024),
 }
 PRESENTATION_UI_ASSETS = {
     "/": ("docs/demos/pycon-2026/web/index.html", "text/html; charset=utf-8", MAX_UI_ASSET_BYTES),
@@ -175,6 +177,12 @@ JOURNEY_CODE_SPEC = (
     {"id": "tool-call-validation", "title": "El registro valida cada llamada antes de ejecutarla",
      "language": "python", "path": "python/pudu_agent/tool_loop.py", "function": "validate", "nested": True,
      "start": None, "end": None},
+    {"id": "json-enum-validation", "title": "Un JSON válido puede estar fuera del enum: el código lo comprueba",
+     "language": "python", "path": "python/pudu_agent/json_task.py", "function": "_check_field",
+     "start": None, "end": None},
+    {"id": "classify-accuracy-confusion", "title": "Exactitud y matriz de confusión: un inválido cuenta como error",
+     "language": "python", "path": "python/pudu_agent/classify_eval.py", "function": "summarize_predictions",
+     "start": "first = [", "end": "per_class = []"},
 )
 
 

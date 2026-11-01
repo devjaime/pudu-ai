@@ -138,7 +138,7 @@ Medición registrada: **3.682 / 816.502 bytes**, 13 archivos citados, **99,55 %*
 
 ## Recorrido web de la charla
 
-La página local es un recorrido por capítulos, no una sola pantalla: primero modelos locales medidos con pudu-ai, después Agent Lab y por último el caso de Transformers. Todo lo que muestra sale de dos instantáneas versionadas (`evidence/pudu-ai-snapshot.json` y `evidence/repo-profile.json`) y del informe determinista; la página no hace solicitudes a la red ni recalcula nada, salvo la corrida opcional con Ollama del capítulo `demostracion` y el final `casa`, donde un modelo local controla una casa con dispositivos simulados (con una grabación de respaldo).
+La página local es un recorrido por capítulos, no una sola pantalla: primero modelos locales medidos con pudu-ai, después Agent Lab y por último el caso de Transformers; en el modo de 60 minutos, el capítulo opcional `clasificar` mide una tarea de clasificación con etiquetas escritas a mano. Todo lo que muestra sale de dos instantáneas versionadas (`evidence/pudu-ai-snapshot.json` y `evidence/repo-profile.json`) y del informe determinista; la página no hace solicitudes a la red ni recalcula nada, salvo la corrida opcional con Ollama del capítulo `demostracion` y el final `casa`, donde un modelo local controla una casa con dispositivos simulados (con una grabación de respaldo).
 
 ### Lanzamiento
 
@@ -183,21 +183,22 @@ Los minutos salen del registro de capítulos de `web/journey-model.mjs` (`CHAPTE
 | 8 | `elegir` | Elegir un modelo para una tarea | 2 | 3 | |
 | 9 | `lanzamiento` | Agentes y lanzamiento | — | 2 | solo en 60 min (opcional) |
 | 10 | `gemma` | Un modelo local, varios sentidos | — | 4 | solo en 60 min (opcional); Gemma 4 E4B, una corrida de humo |
-| 11 | `agentlab` | De modelos a repositorios | 3 | 4 | |
-| 12 | `trabajador` | Trabajador local de tareas | — | 2 | solo en 60 min (opcional) |
-| 13 | `hibrido` | Local y nube, sin perder el control | — | 4 | solo en 60 min (opcional); diseño ilustrativo, no se ejecuta |
-| 14 | `repositorio` | El repositorio | 3 | 3 | |
-| 15 | `impacto` | La pregunta de cambio | 1 | 2 | |
-| 16 | `metodo` | Método | 1 | 1 | |
-| 17 | `identidad` | Identidad del fixture | 1 | 1 | |
-| 18 | `ast` | Recolección acotada con AST | 1 | 1 | |
-| 19 | `ubicaciones` | Ubicaciones candidatas | 1 | 1 | |
-| 20 | `medicion` | Medición del contexto | 1 | 2 | |
-| 21 | `estados` | Estados y límites | 1 | 2 | |
-| 22 | `demostracion` | Modelo local en vivo | — | 2 | solo en 60 min (opcional); requiere Ollama y un modelo instalados |
-| 23 | `casa` | Una casa completa, controlada por un modelo local | 2 | 5 | el gran final de ambos modos; dispositivos simulados |
-| 24 | `cierre` | Cierre y material | 1 | 2 | |
-| | | **Total** | **30** | **60** | 17 capítulos en 30 min; 24 en 60 min |
+| 11 | `clasificar` | Clasificar y evaluar: ¿cuándo confiar en un modelo local? | — | 4 | solo en 60 min (opcional); `gemma4:e4b` frente a `gemma3:1b`, conjunto pequeño etiquetado a mano |
+| 12 | `agentlab` | De modelos a repositorios | 3 | 4 | |
+| 13 | `trabajador` | Trabajador local de tareas | — | 2 | solo en 60 min (opcional) |
+| 14 | `hibrido` | Local y nube, sin perder el control | — | 4 | solo en 60 min (opcional); diseño ilustrativo, no se ejecuta |
+| 15 | `repositorio` | El repositorio | 3 | 2 | |
+| 16 | `impacto` | La pregunta de cambio | 1 | 1 | |
+| 17 | `metodo` | Método | 1 | 1 | |
+| 18 | `identidad` | Identidad del fixture | 1 | 1 | |
+| 19 | `ast` | Recolección acotada con AST | 1 | 1 | |
+| 20 | `ubicaciones` | Ubicaciones candidatas | 1 | 1 | |
+| 21 | `medicion` | Medición del contexto | 1 | 1 | |
+| 22 | `estados` | Estados y límites | 1 | 1 | |
+| 23 | `demostracion` | Modelo local en vivo | — | 2 | solo en 60 min (opcional); requiere Ollama y un modelo instalados |
+| 24 | `casa` | Una casa completa, controlada por un modelo local | 2 | 5 | el gran final de ambos modos; dispositivos simulados |
+| 25 | `cierre` | Cierre y material | 1 | 2 | |
+| | | **Total** | **30** | **60** | 17 capítulos en 30 min; 25 en 60 min |
 
 ### Qué decir en cada capítulo
 
@@ -215,6 +216,7 @@ Una línea por capítulo, coherente con el texto en pantalla. Las reglas que no 
 | `elegir` | «Con estimados y mediciones por separado ya se puede elegir: recomendaciones por caso de uso y un plan para tareas de código.» |
 | `lanzamiento` | «Estos son los agentes de código detectados en este equipo. El lanzamiento no se ejecuta en esta presentación.» |
 | `gemma` | «Un solo modelo local, varios sentidos: texto, imagen, llamadas a herramientas y razonamiento, medidos en este equipo en una corrida de humo, no en un benchmark. El audio figura como capacidad declarada, pero no se probó. El modelo describió la captura con errores («validación de axiomas», `valida_fixture`): validez estructural no es veracidad. Con tools, el modelo propone y el código ejecuta. Antes de los usos prácticos, la tabla «¿Entra en mi máquina?» muestra la RAM que ocupa cada modelo instalado (RSS de `llama-server`, medido en este equipo con `pudu_agent.model_memory_probe`): conviene tener un modelo a la vez en memoria y precalentarlo antes de mostrarlo. La ventana de 131.072 tokens es un dato declarado, no probado en este equipo, y el swap estaba casi lleno al medir, así que la tabla se vuelve a medir el día de la charla.» |
+| `clasificar` | «Una tarea real, medida: clasificar el título de un cambio de Transformers en seis categorías, con 24 títulos y etiquetas que escribió una persona; es un conjunto pequeño etiquetado a mano, no es un benchmark público. Se piden respuestas en JSON con un esquema y un enum, y el código vuelve a validar. Los dos modelos, `gemma4:e4b` y `gemma3:1b`, devolvieron JSON válido en 24 de 24 títulos, pero la respuesta correcta fue 23 de 24 (95,8 %) y 13 de 24 (54,2 %): Validez estructural ≠ veracidad. En la matriz de confusión 3D, verde es acierto y naranja es error; `gemma3:1b` nunca respondió `refactor` ni `tests`. Con la misma semilla las dos repiten sus etiquetas (24 de 24); con una semilla distinta `gemma4:e4b` sigue estable y `gemma3:1b` conserva 14 de 24 (58,3 %). Latencia p50: 1,14 s frente a 0,42 s, a 34,3 y 100 t/s. La regla práctica: modelo pequeño como borrador con revisión humana, modelo más grande cuando la etiqueta importa y regla determinista cuando la categoría sale de datos exactos; esa última no se midió aquí. Todo es medido en este equipo, con 24 ítems × 3 repeticiones.» |
 | `agentlab` | «Un modelo local no ve un repositorio. Agent Lab le da contexto con búsqueda de texto, búsqueda estructural y un grafo de código. En este equipo ast-grep no está instalado, así que la búsqueda estructural figura como no disponible; es intencional y no se instala nada ahora.» |
 | `trabajador` | «Contexto de solo lectura, un modelo local y una respuesta verificable en su forma, no en su verdad. Se muestra registrado; no se ejecuta en vivo.» |
 | `hibrido` | «Esto es un diseño ilustrativo, no se ejecuta en esta charla: la página sigue siendo solo en este equipo y el cliente rechaza etiquetas de nube. La idea es repartir el trabajo con una política: privacidad, alta frecuencia y falta de red se quedan en local; solo el razonamiento largo sale, como evidencia redactada, nunca el repositorio completo. Lo que vuelve se verifica en local con AST, `rg` y pruebas, y una persona decide: validez estructural no es veracidad. Las únicas cifras son las medidas en local (la llamada a tools de Gemma 4, 32 t/s y 1,6 s); no hay latencias, precios ni pruebas de ningún modelo en la nube.» |
@@ -240,10 +242,17 @@ PYTHONPATH=python python3 -m pudu_agent.transformers_repo_profile "$DEMO_ROOT/tr
 PYTHONPATH=python python3 -m pudu_agent.talk_snapshot
 ```
 
+Con Ollama aislado en marcha (puerto 11435) y los modelos `gemma4:e4b` y `gemma3:1b` instalados, la medición del capítulo `clasificar` se regenera aparte; tarda unos seis minutos y no debe compartir la máquina con otras cargas pesadas:
+
+```sh
+PYTHONPATH=python python3 -m pudu_agent.classify_eval --models gemma4:e4b,gemma3:1b --repeats 3 --seed 7
+```
+
 - `transformers_repo_profile` escribe `docs/demos/pycon-2026/evidence/repo-profile.json`: composición por subpaquete, conteos, aristas de importación, complejidad y herencia de `GenerationMixin`, calculado con `ast`. Es determinista: dos ejecuciones sobre el mismo fixture producen el mismo JSON byte a byte (`--output` cambia el destino).
 - `talk_snapshot` escribe `docs/demos/pycon-2026/evidence/pudu-ai-snapshot.json` (`pudu.talk-snapshot/v1`): hardware, modelos instalados con su cuantización (`ollama show`), el historial de las cinco mediciones del 2026-09-07, estimados, recomendaciones, plan de tareas, un ejemplo de Agent Lab sobre una copia temporal del fixture `python-small` y las fórmulas leídas del código TypeScript.
 - La instantánea solo ejecuta comandos de solo lectura de una lista permitida (`hardware`, `models`, `doctor`, `history`, `recommend`, `tasks --for code`, `repo search`, todos con `--json --no-network`) y nunca ejecuta un benchmark, `setup`, `launch` ni una instalación.
 - El bloque `capture_conditions` registra memoria disponible, presión de memoria y swap en el momento de la captura. Esos valores cambian entre ejecuciones, así que el archivo no es idéntico byte a byte entre equipos ni entre momentos; las mediciones fechadas, en cambio, vienen del historial y se conservan.
+- `classify_eval` escribe `docs/demos/pycon-2026/evidence/classify-eval.json` (`pudu.classify-eval/v1`) a partir de `classify-dataset.json` (`pudu.classify-dataset/v1`, 24 títulos con etiqueta escrita a mano; no es un benchmark público). Ejecuta un modelo a la vez: descarga el anterior y confirma con `/api/ps` que no queda ninguno cargado antes de cargar el siguiente, y lo descarga al terminar. Usa un solo prompt genérico para ambos modelos (sin ajuste por modelo), `num_ctx` 4096 y registra validez de JSON, exactitud, precisión y recall por categoría, matriz de confusión, repetibilidad con la misma semilla y con una semilla distinta, latencia p50/p95 y tokens por segundo. Las cifras cambian algo entre ejecuciones; revise el diff antes de confirmar.
 - Compruebe la redacción antes de confirmar: este comando no debe imprimir nada (ni rutas de usuario, ni digests de blobs).
 
 ```sh
@@ -395,7 +404,7 @@ Con el selector en «30 min» (17 capítulos, sin los opcionales; la casa reempl
 
 ## Secuencia completa de charla — 60 minutos
 
-Con el selector en «60 min» (24 capítulos): se añaden los siete capítulos opcionales y se amplían los demás. Los capítulos opcionales se pueden omitir sin perder el hilo; si falta tiempo, vuelva al modo de 30 minutos. Para dejar sitio a Gemma 4 se recortaron 4 minutos en este modo: `medir` (5 a 4), `repositorio` (4 a 3) y `demostracion` (6 a 4). Para dejar sitio a Local + cloud se recortaron otros 4: `maquina` (4 a 3), `variacion` (3 a 2), `puntaje` (3 a 2) y `trabajador` (3 a 2). Para dejar sitio a la casa (el final de ambos modos) `demostracion` pasó a ser opcional (4 a 2) y se recortó un minuto a `identidad`, `ast` y `ubicaciones` (2 a 1). En el modo de 30 minutos la casa ocupa los 2 minutos que tenía `demostracion`, que ya no se muestra en ese modo.
+Con el selector en «60 min» (25 capítulos): se añaden los ocho capítulos opcionales y se amplían los demás. Los capítulos opcionales se pueden omitir sin perder el hilo; si falta tiempo, vuelva al modo de 30 minutos. Para dejar sitio a Gemma 4 se recortaron 4 minutos en este modo: `medir` (5 a 4), `repositorio` (4 a 3) y `demostracion` (6 a 4). Para dejar sitio a Local + cloud se recortaron otros 4: `maquina` (4 a 3), `variacion` (3 a 2), `puntaje` (3 a 2) y `trabajador` (3 a 2). Para dejar sitio a la casa (el final de ambos modos) `demostracion` pasó a ser opcional (4 a 2) y se recortó un minuto a `identidad`, `ast` y `ubicaciones` (2 a 1). Para dejar sitio a Clasificar y evaluar (4 minutos) se condensó el caso Transformers: `repositorio` (3 a 2), `impacto`, `medicion` y `estados` (2 a 1). En el modo de 30 minutos la casa ocupa los 2 minutos que tenía `demostracion`, que ya no se muestra en ese modo.
 
 | Minutos | Bloque | Capítulos | Objetivo |
 |---|---|---|---|
@@ -407,15 +416,16 @@ Con el selector en «60 min» (24 capítulos): se añaden los siete capítulos o
 | 19–22 | Elegir | `elegir` | Recomendaciones y plan de tareas para código. |
 | 22–24 | Opcional: agentes | `lanzamiento` | Agentes de código detectados; el lanzamiento no se ejecuta en esta presentación. |
 | 24–28 | Opcional: Gemma 4 | `gemma` | Qué hace un modelo multimodal local: texto, imagen, tools y thinking en una corrida de humo; audio declarado, no probado. |
-| 28–32 | De modelos a repositorios | `agentlab` | Búsqueda de texto, estructural y grafo con el fixture pequeño. |
-| 32–34 | Opcional: trabajador | `trabajador` | Cómo se junta todo en una tarea acotada, mostrada como registro. |
-| 34–38 | Opcional: Local + cloud | `hibrido` | Diseño ilustrativo, no se ejecuta: política de ruteo, redacción, paquete mínimo y verificación local. |
-| 38–44 | El caso Transformers | `repositorio`, `impacto`, `metodo` | Escala, pregunta y método. |
-| 44–51 | Evidencia paso a paso | `identidad`, `ast`, `ubicaciones`, `medicion`, `estados` | Cada etapa con tiempo para el código y la terminal registrada; `medicion` y `estados` conservan dos minutos. |
+| 28–32 | Opcional: clasificar y evaluar | `clasificar` | Una tarea medida con etiquetas escritas a mano: JSON válido frente a respuesta correcta, matriz de confusión 3D, repetibilidad y latencia de dos modelos locales. |
+| 32–36 | De modelos a repositorios | `agentlab` | Búsqueda de texto, estructural y grafo con el fixture pequeño. |
+| 36–38 | Opcional: trabajador | `trabajador` | Cómo se junta todo en una tarea acotada, mostrada como registro. |
+| 38–42 | Opcional: Local + cloud | `hibrido` | Diseño ilustrativo, no se ejecuta: política de ruteo, redacción, paquete mínimo y verificación local. |
+| 42–46 | El caso Transformers | `repositorio`, `impacto`, `metodo` | Escala, pregunta y método. |
+| 46–51 | Evidencia paso a paso | `identidad`, `ast`, `ubicaciones`, `medicion`, `estados` | Cada etapa con un minuto para el código y la terminal registrada. |
 | 51–53 | Opcional: modelo local en vivo | `demostracion` | Corrida con Ollama aislado y modelo ya instalado; si falta tiempo, use el respaldo y salte este capítulo. |
 | 53–58 | Gran final: la casa simulada | `casa` | `gemma4:e4b` controla la casa con llamadas validadas; comprobación determinista, política de seguridad y reproducción registrada si Ollama falla. |
 | 58–60 | Cierre | `cierre` | Resumen y materiales. |
-| 0–60 | **Total** | **60** minutos | 24 capítulos |
+| 0–60 | **Total** | **60** minutos | 25 capítulos |
 
 ## Narración por etapa
 

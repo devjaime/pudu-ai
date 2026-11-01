@@ -3,6 +3,7 @@ import test from "node:test";
 import { readFile } from "node:fs/promises";
 
 import * as model from "../../docs/demos/pycon-2026/web/journey-model.mjs";
+import * as frameHelpers from "./scene_frame.mjs";
 
 const EVIDENCE = new URL("../../docs/demos/pycon-2026/evidence/", import.meta.url);
 const profile = JSON.parse(await readFile(new URL("repo-profile.json", EVIDENCE), "utf8"));
@@ -202,10 +203,12 @@ const STEP_IDS = ["identidad", "ast", "ubicaciones", "medicion", "estados"];
 const PUDU_IDS = ["maquina", "estimar", "medir", "variacion", "contraste", "puntaje", "elegir", "lanzamiento", "agentlab", "trabajador"];
 // With the smoke evidence two more chapters exist: gemma after lanzamiento and hibrido after trabajador.
 const PUDU_IDS_WITH_SMOKE = PUDU_IDS.flatMap((id) => (id === "lanzamiento" ? [id, "gemma"] : id === "trabajador" ? [id, "hibrido"] : [id]));
+// The registry also lists clasificar right after gemma; its transcript needs the classification evidence (see test_classify_model.mjs).
+const REGISTRY_IDS = PUDU_IDS_WITH_SMOKE.flatMap((id) => (id === "gemma" ? [id, "clasificar"] : [id]));
 
 test("the journey has the step chapters between the method and the live model", () => {
   const ids = model.CHAPTERS.map((chapter) => chapter.id);
-  assert.deepEqual(ids, ["portada", ...PUDU_IDS_WITH_SMOKE, "repositorio", "impacto", "metodo", ...STEP_IDS, "demostracion", "casa", "cierre"]);
+  assert.deepEqual(ids, ["portada", ...REGISTRY_IDS, "repositorio", "impacto", "metodo", ...STEP_IDS, "demostracion", "casa", "cierre"]);
   assert.equal(model.parseHash("#evidencia", model.CHAPTERS).chapter, ids.indexOf("estados"));
   assert.equal(model.parseHash("#artifacts", model.CHAPTERS).chapter, ids.indexOf("cierre"));
 });
@@ -352,7 +355,7 @@ test("talk-length modes hide optional chapters in 30 min and keep the registry o
   assert.equal(model.normalizeTalkMode("45"), "30");
   assert.equal(model.normalizeTalkMode(null), "30");
   const optional = model.CHAPTERS.filter((chapter) => chapter.optional).map((chapter) => chapter.id);
-  assert.deepEqual(optional, ["variacion", "puntaje", "lanzamiento", "gemma", "trabajador", "hibrido", "demostracion"]);
+  assert.deepEqual(optional, ["variacion", "puntaje", "lanzamiento", "gemma", "clasificar", "trabajador", "hibrido", "demostracion"]);
   assert.equal(visibleIds("60").length, model.CHAPTERS.length);
   assert.equal(visibleIds("30").length, model.CHAPTERS.length - optional.length);
   for (const id of optional) assert.ok(!visibleIds("30").includes(id), id);
@@ -622,77 +625,7 @@ test("camera distance grows with the span and shrinks on wider viewports", () =>
   assert.ok(Number.isFinite(model.cameraDistance(20, 0, 42)));
 });
 
-// Independent re-implementation of the three.js camera used by SpecScene3D (position orbits the target, lookAt target,
-// vertical fov, spec z mirrored into world z) so the framing contract is checked without trusting the fitting code.
-function projectWith(camera, fov, width, height) {
-  const [cx, cy, cz] = camera.center;
-  const target = [cx, cy, -cz];
-  const cosP = Math.cos(camera.pitch);
-  const dir = [Math.sin(camera.yaw) * cosP, Math.sin(camera.pitch), Math.cos(camera.yaw) * cosP];
-  const position = target.map((value, i) => value + dir[i] * camera.distance);
-  const forward = dir.map((value) => -value);
-  const rightRaw = [-forward[2], 0, forward[0]];
-  const rightLen = Math.hypot(...rightRaw);
-  const right = rightRaw.map((value) => value / rightLen);
-  const up = [
-    right[1] * forward[2] - right[2] * forward[1],
-    right[2] * forward[0] - right[0] * forward[2],
-    right[0] * forward[1] - right[1] * forward[0],
-  ];
-  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  const tanV = Math.tan((fov * Math.PI) / 360);
-  const tanH = tanV * (width / height);
-  return (point) => {
-    const rel = point.map((value, i) => value - position[i]);
-    const depth = dot(rel, forward);
-    return { depth, x: (dot(rel, right) / (depth * tanH) * 0.5 + 0.5) * width, y: (-dot(rel, up) / (depth * tanV) * 0.5 + 0.5) * height };
-  };
-}
-
-const FRAME_VIEWPORTS = [
-  { name: "1920x1080", width: 1534, height: 462, charPx: 8.4, linePx: 20 },
-  { name: "1366x768", width: 1244, height: 328, charPx: 8.4, linePx: 20 },
-  { name: "390x844", width: 345, height: 361, charPx: 5.9, linePx: 14 },
-];
-
-function assertScenesFramed(specs) {
-  const fov = 30;
-  for (const viewport of FRAME_VIEWPORTS) {
-    for (const [kind, list] of Object.entries(specs)) {
-      for (const [step, spec] of list.entries()) {
-        const where = `${kind}:${step}@${viewport.name}`;
-        const camera = model.fitCamera(spec, { ...viewport, fov });
-        assert.ok(Number.isFinite(camera.distance) && camera.distance > 0, `${where} distance`);
-        assert.equal(camera.center.length, 3);
-        const project = projectWith(camera, fov, viewport.width, viewport.height);
-        let [minX, maxX, minY, maxY] = [Infinity, -Infinity, Infinity, -Infinity];
-        const take = (x, y) => { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); };
-        for (const box of spec.boxes) {
-          if (box.opacity <= 0.05) continue;
-          for (const dx of [-1, 1]) for (const dy of [-1, 1]) for (const dz of [-1, 1]) {
-            const point = project([box.x + (dx * box.w) / 2, box.y + (dy * box.h) / 2, -(box.z + (dz * box.d) / 2)]);
-            assert.ok(point.depth > 0.1, `${where}:${box.id} in front of the camera`);
-            take(point.x, point.y);
-          }
-          if (box.label) {
-            const anchor = model.labelAnchor(box);
-            const point = project([anchor.point[0], anchor.point[1], -anchor.point[2]]);
-            const textWidth = box.label.length * viewport.charPx;
-            const [left, right] = anchor.align === "end" ? [point.x - textWidth, point.x]
-              : anchor.align === "start" ? [point.x + 6, point.x + 6 + textWidth] : [point.x - textWidth / 2, point.x + textWidth / 2];
-            take(left, point.y - 6 - viewport.linePx);
-            take(right, point.y - 6);
-          }
-        }
-        assert.ok(minX >= 8 && maxX <= viewport.width - 8, `${where} horizontal ${minX.toFixed(0)}..${maxX.toFixed(0)} of ${viewport.width}`);
-        assert.ok(minY >= 8 && maxY <= viewport.height - 8, `${where} vertical ${minY.toFixed(0)}..${maxY.toFixed(0)} of ${viewport.height}`);
-        const fillX = (maxX - minX) / viewport.width;
-        const fillY = (maxY - minY) / viewport.height;
-        assert.ok(Math.max(fillX, fillY) >= 0.6, `${where} is not zoomed out needlessly (fill ${fillX.toFixed(2)}/${fillY.toFixed(2)})`);
-      }
-    }
-  }
-}
+const assertScenesFramed = (specs) => frameHelpers.assertScenesFramed(model, specs);
 
 test("fitCamera frames every box and label of every scene beat inside the canvas at the three target viewports", () => {
   assertScenesFramed(model.buildSceneSpecs(snapshot));
@@ -942,14 +875,14 @@ test("the gemma chapter sits after lanzamiento, only in the 60-minute talk, and 
   const ids = model.CHAPTERS.map((chapter) => chapter.id);
   const at = ids.indexOf("gemma");
   assert.equal(ids[at - 1], "lanzamiento");
-  assert.equal(ids[at + 1], "agentlab");
+  assert.equal(ids[at + 1], "clasificar");
   const chapter = model.CHAPTERS[at];
   assert.deepEqual({ domId: chapter.domId, short: chapter.short, optional: chapter.optional, minutes: chapter.minutes, title: chapter.title },
     { domId: "gemma", short: "Gemma 4", optional: true, minutes: [0, 4], title: "Un modelo local, varios sentidos" });
   assert.equal(chapter.anchors[0], "gemma-title");
   assert.ok(!visibleIds("30").includes("gemma"));
   assert.equal(visibleIds("30").length, 17);
-  assert.equal(visibleIds("60").length, 24);
+  assert.equal(visibleIds("60").length, 25);
   assert.equal(model.talkPlan("30").total, 30);
   assert.equal(model.talkPlan("60").total, 60);
   assert.equal(model.parseHash("#cap-gemma.2", model.CHAPTERS).chapter, at);
@@ -1170,17 +1103,18 @@ test("the hibrido chapter sits between trabajador and repositorio, only in the 6
   assert.equal(chapter.anchors[0], "hibrido-title");
   assert.ok(!visibleIds("30").includes("hibrido"));
   assert.equal(visibleIds("30").length, 17);
-  assert.equal(visibleIds("60").length, 24);
+  assert.equal(visibleIds("60").length, 25);
   assert.equal(model.talkPlan("30").total, 30);
   assert.equal(model.talkPlan("60").total, 60);
   assert.equal(model.parseHash("#cap-hibrido.3", model.CHAPTERS).chapter, at);
   for (const item of model.talkPlan("60").items) assert.ok(item.minutes >= (item.optional ? 2 : 1), item.id);
-  // The 60-minute budgets after the trims (maquina 4 to 3, variacion 3 to 2, puntaje 3 to 2, trabajador 3 to 2) and the
-  // house finale (demostracion 4 to 2 and optional, identidad/ast/ubicaciones 2 to 1, casa 5).
+  // The 60-minute budgets after the trims (maquina 4 to 3, variacion 3 to 2, puntaje 3 to 2, trabajador 3 to 2), the
+  // house finale (demostracion 4 to 2 and optional, identidad/ast/ubicaciones 2 to 1, casa 5) and the classification
+  // chapter (clasificar 4; repositorio 3 to 2 and impacto/medicion/estados 2 to 1 make room).
   assert.deepEqual(Object.fromEntries(model.CHAPTERS.map((entry) => [entry.id, entry.minutes[1]])), {
     portada: 1, maquina: 3, estimar: 3, medir: 4, variacion: 2, contraste: 4, puntaje: 2, elegir: 3, lanzamiento: 2, gemma: 4,
-    agentlab: 4, trabajador: 2, hibrido: 4, repositorio: 3, impacto: 2, metodo: 1, identidad: 1, ast: 1, ubicaciones: 1,
-    medicion: 2, estados: 2, demostracion: 2, casa: 5, cierre: 2,
+    clasificar: 4, agentlab: 4, trabajador: 2, hibrido: 4, repositorio: 2, impacto: 1, metodo: 1, identidad: 1, ast: 1, ubicaciones: 1,
+    medicion: 1, estados: 1, demostracion: 2, casa: 5, cierre: 2,
   });
   // The 30-minute budgets are untouched.
   assert.equal(model.CHAPTERS.filter((entry) => !entry.optional).map((entry) => entry.minutes[0]).join(","), "1,3,2,3,3,2,3,3,1,1,1,1,1,1,1,2,1");

@@ -152,6 +152,8 @@ class WebApiTests(unittest.TestCase):
             "docs/demos/pycon-2026/evidence/gemma4-e4b-smoke.json": '{"schema":"pudu.gemma4-smoke/v1"}',
             "docs/demos/pycon-2026/evidence/model-memory.json": '{"schema":"pudu.model-memory/v1"}',
             "docs/demos/pycon-2026/evidence/house-runs.json": '{"schema":"pudu.house-runs/v1"}',
+            "docs/demos/pycon-2026/evidence/classify-dataset.json": '{"schema":"pudu.classify-dataset/v1"}',
+            "docs/demos/pycon-2026/evidence/classify-eval.json": '{"schema":"pudu.classify-eval/v1"}',
             "docs/demos/pycon-2026/evidence/report.md": "# Deterministic report\n",
             "docs/demos/pycon-2026/DEMO_RUNBOOK.es.md": "# Guía de demostración\n",
             "docs/demos/pycon-2026/transformers-demo.captions.es.vtt": "WEBVTT\n",
@@ -333,7 +335,7 @@ class WebApiTests(unittest.TestCase):
                 self.request(route)
         routes = ("report.json", "report.md", "runbook.es.md", "captions.es.vtt", "video.mp4", "repo-profile.json",
                   "pudu-ai-snapshot.json", "gemma4-e4b-smoke.json", "gemma4-vision-input.png", "model-memory.json",
-                  "house-runs.json")
+                  "house-runs.json", "classify-dataset.json", "classify-eval.json")
         for route in routes:
             with self.subTest(route=route):
                 response = self.request(f"/api/presentation/{route}")
@@ -377,6 +379,15 @@ class WebApiTests(unittest.TestCase):
         self.assertEqual(json.load(response)["schema"], "pudu.house-runs/v1")
         self.assertEqual(pycon_web.PRESENTATION_ASSETS["house-runs.json"],
                          ("docs/demos/pycon-2026/evidence/house-runs.json", "application/json", 512 * 1024))
+
+    def test_classification_dataset_and_eval_are_served_from_the_evidence_directory(self):
+        for name, schema in (("classify-dataset.json", "pudu.classify-dataset/v1"), ("classify-eval.json", "pudu.classify-eval/v1")):
+            with self.subTest(name=name):
+                response = self.request(f"/api/presentation/{name}")
+                self.assertEqual(response.headers.get_content_type(), "application/json")
+                self.assertEqual(json.load(response)["schema"], schema)
+                self.assertEqual(pycon_web.PRESENTATION_ASSETS[name],
+                                 (f"docs/demos/pycon-2026/evidence/{name}", "application/json", 256 * 1024))
 
     def test_gemma4_vision_input_is_served_as_a_binary_png(self):
         response = self.request("/api/presentation/gemma4-vision-input.png")
@@ -586,7 +597,8 @@ class JourneyCodeSpecTests(unittest.TestCase):
     GEMMA_IDS = ["gemma-probe-payload", "gemma-tokens-per-second"]
     HYBRID_IDS = ["redaction-scrub", "cloud-tag-guard"]
     HOUSE_IDS = ["house-policy-lock", "tool-call-validation"]
-    EXPECTED_IDS = PYTHON_IDS + PUDU_IDS + GEMMA_IDS + HYBRID_IDS + HOUSE_IDS
+    CLASSIFY_IDS = ["json-enum-validation", "classify-accuracy-confusion"]
+    EXPECTED_IDS = PYTHON_IDS + PUDU_IDS + GEMMA_IDS + HYBRID_IDS + HOUSE_IDS + CLASSIFY_IDS
     ALLOWED_PATHS = {
         "python/pudu_agent/transformers_evidence.py", "python/pudu_agent/transformers_report.py",
         "python/pudu_agent/transformers_repo_profile.py", "python/pudu_agent/transformers_ollama_demo.py",
@@ -594,6 +606,7 @@ class JourneyCodeSpecTests(unittest.TestCase):
         "src/compatibility/local.ts", "src/benchmark/engine.ts", "src/benchmark/presets.ts",
         "src/benchmark/score.ts", "src/storage/benchmarks.ts", "python/pudu_agent/gemma4_smoke.py",
         "python/pudu_agent/model_client.py", "python/pudu_agent/house.py", "python/pudu_agent/tool_loop.py",
+        "python/pudu_agent/json_task.py", "python/pudu_agent/classify_eval.py",
     }
 
     def setUp(self):
@@ -625,7 +638,8 @@ class JourneyCodeSpecTests(unittest.TestCase):
                 self.assertEqual(item["language"], "typescript" if item["path"].endswith(".ts") else "python")
         self.assertEqual([item["language"] for item in self.snippets.values()],
                          ["python"] * len(self.PYTHON_IDS) + ["typescript"] * 5 + ["python"] * 3 + ["python"] * len(self.GEMMA_IDS)
-                         + ["python"] * len(self.HYBRID_IDS) + ["python"] * len(self.HOUSE_IDS))
+                         + ["python"] * len(self.HYBRID_IDS) + ["python"] * len(self.HOUSE_IDS)
+                         + ["python"] * len(self.CLASSIFY_IDS))
 
     def test_snippets_show_the_code_the_chapters_describe(self):
         expectations = {
@@ -654,6 +668,8 @@ class JourneyCodeSpecTests(unittest.TestCase):
             "house-policy-lock": ("def set_lock", "unlock_blocked_alarm_away", "PolicyViolation", '== "away"'),
             "tool-call-validation": ("def validate", "unknown_tool", "unexpected_argument", "missing_argument",
                                      "_validate_value"),
+            "json-enum-validation": ("def _check_field", "enum_violation", '"enum"', "wrong_type", "too_long"),
+            "classify-accuracy-confusion": ("correct", "valid_count", "matrix", "labels.index(predicted)", "invalid"),
         }
         for snippet_id, needles in expectations.items():
             for needle in needles:

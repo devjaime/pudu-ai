@@ -1912,7 +1912,7 @@ function workerVisual(host, visual, animate) {
 
 // ---------------------------------------------------------------- recorded playback (steps 4 to 8)
 
-const journeyData = { profile: null, report: null, snapshot: null, smoke: null, memory: null, snippets: new Map(), transcripts: null };
+const journeyData = { profile: null, report: null, snapshot: null, smoke: null, memory: null, classify: null, snippets: new Map(), transcripts: null };
 
 function astVisual(host, animate) {
   const frame = el("div", "visual-frame");
@@ -2309,8 +2309,8 @@ function createStepPlayer(chapterIndex, transcript, rootEl, specs = null) {
 
 function buildSteps(data) {
   const caseSteps = data.report && data.profile ? buildTranscripts(data.report, data.profile) : null;
-  const puduSteps = data.snapshot ? buildPuduTranscripts(data.snapshot, data.profile, data.smoke, data.memory) : null;
-  const specs = data.snapshot ? buildSceneSpecs(data.snapshot, data.smoke) : null;
+  const puduSteps = data.snapshot ? buildPuduTranscripts(data.snapshot, data.profile, data.smoke, data.memory, data.classify) : null;
+  const specs = data.snapshot ? buildSceneSpecs(data.snapshot, data.smoke, data.classify) : null;
   const transcripts = { ...(caseSteps || {}), ...(puduSteps || {}) };
   journeyData.transcripts = transcripts;
   CHAPTERS.forEach((chapter, chapterIndex) => {
@@ -2320,7 +2320,9 @@ function buildSteps(data) {
     if (!transcript) {
       const message = chapter.id === "gemma" || chapter.id === "hibrido"
         ? "No se pudo cargar la evidencia de la corrida de humo de Gemma 4; esta reproducción no está disponible."
-        : "No se pudo cargar el informe, el perfil o los datos locales; esta reproducción no está disponible.";
+        : chapter.id === "clasificar"
+          ? "No se pudo cargar la evidencia de la evaluación de clasificación; esta reproducción no está disponible."
+          : "No se pudo cargar el informe, el perfil o los datos locales; esta reproducción no está disponible.";
       rootEl.replaceChildren(el("p", "notice error", message));
       return;
     }
@@ -2392,6 +2394,8 @@ async function boot() {
   const snapshotRequest = getJson("/api/presentation/pudu-ai-snapshot.json");
   const smokeRequest = getJson("/api/presentation/gemma4-e4b-smoke.json");
   const memoryRequest = getJson("/api/presentation/model-memory.json");
+  const classifyDatasetRequest = getJson("/api/presentation/classify-dataset.json");
+  const classifyEvalRequest = getJson("/api/presentation/classify-eval.json");
   setupRepository(profileRequest);
 
   const initial = parseHash(location.hash);
@@ -2405,13 +2409,17 @@ async function boot() {
     : { chapter: 0, beat: 0 };
   show(first, { scrollTo: anchor });
 
-  const [profile, report, code, snapshot, smoke, memory] = await Promise.allSettled([profileRequest, reportRequest, codeRequest, snapshotRequest, smokeRequest, memoryRequest]);
+  const [profile, report, code, snapshot, smoke, memory, classifyDataset, classifyEval] = await Promise.allSettled([profileRequest, reportRequest, codeRequest, snapshotRequest, smokeRequest, memoryRequest, classifyDatasetRequest, classifyEvalRequest]);
   journeyData.profile = profile.status === "fulfilled" ? profile.value : null;
   journeyData.report = report.status === "fulfilled" ? report.value : null;
   journeyData.snapshot = snapshot.status === "fulfilled" && snapshot.value?.schema === "pudu.talk-snapshot/v1" ? snapshot.value : null;
   journeyData.smoke = smoke.status === "fulfilled" && smoke.value?.schema === "pudu.gemma4-smoke/v1" ? smoke.value : null;
   // The RAM table is optional evidence: when it is missing or has another schema only that beat disappears.
   journeyData.memory = memory.status === "fulfilled" && memory.value?.schema === "pudu.model-memory/v1" ? memory.value : null;
+  // The classification chapter needs both documents; with either one missing or on another schema only that chapter is unavailable.
+  const classifyDatasetValue = classifyDataset.status === "fulfilled" && classifyDataset.value?.schema === "pudu.classify-dataset/v1" ? classifyDataset.value : null;
+  const classifyEvalValue = classifyEval.status === "fulfilled" && classifyEval.value?.schema === "pudu.classify-eval/v1" ? classifyEval.value : null;
+  journeyData.classify = classifyDatasetValue && classifyEvalValue ? { dataset: classifyDatasetValue, evaluation: classifyEvalValue } : null;
   const snippets = code.status === "fulfilled" && Array.isArray(code.value?.snippets) ? code.value.snippets : [];
   for (const snippet of snippets) journeyData.snippets.set(snippet.id, snippet);
   buildSteps(journeyData);

@@ -63,9 +63,12 @@ class PresentationUiTests(unittest.TestCase):
         self.assertEqual(PRESENTATION_ASSETS["gemma4-vision-input.png"][1], "image/png")
         self.assertEqual(PRESENTATION_ASSETS["model-memory.json"][1], "application/json")
         self.assertEqual(PRESENTATION_ASSETS["house-runs.json"][1], "application/json")
+        self.assertEqual(PRESENTATION_ASSETS["classify-dataset.json"][1], "application/json")
+        self.assertEqual(PRESENTATION_ASSETS["classify-eval.json"][1], "application/json")
 
     def test_every_committed_presentation_asset_exists_and_fits_its_own_size_cap(self):
-        for name in ("gemma4-e4b-smoke.json", "gemma4-vision-input.png", "model-memory.json", "house-runs.json"):
+        for name in ("gemma4-e4b-smoke.json", "gemma4-vision-input.png", "model-memory.json", "house-runs.json",
+                     "classify-dataset.json", "classify-eval.json"):
             relative, _content_type, limit = PRESENTATION_ASSETS[name]
             with self.subTest(name=name):
                 path = ROOT / relative
@@ -234,7 +237,7 @@ class JourneyShellTests(unittest.TestCase):
     def test_step_chapters_follow_the_journey_order_and_close_with_the_build_recap(self):
         html = (WEB / "index.html").read_text(encoding="utf-8")
         order = ["portada", "maquina", "estimar", "medir", "variacion", "contraste", "puntaje", "elegir",
-                 "lanzamiento", "gemma", "agentlab", "trabajador", "hibrido", "repositorio", "impacto", "metodo", "identidad", "ast",
+                 "lanzamiento", "gemma", "clasificar", "agentlab", "trabajador", "hibrido", "repositorio", "impacto", "metodo", "identidad", "ast",
                  "ubicaciones", "medicion", "estados", "demostracion", "casa", "cierre"]
         self.assertEqual(re.findall(r'<section class="chapter[^"]*"[^>]*data-chapter="([a-z]+)"', html), order)
         for chapter in ("identidad", "ast", "ubicaciones", "medicion", "estados"):
@@ -286,8 +289,8 @@ class JourneyShellTests(unittest.TestCase):
 
 class LocalModelChapterTests(unittest.TestCase):
     NEW = ("maquina", "estimar", "medir", "variacion", "contraste", "puntaje", "elegir", "lanzamiento", "gemma",
-           "agentlab", "trabajador", "hibrido")
-    OPTIONAL = ("variacion", "puntaje", "lanzamiento", "gemma", "trabajador", "hibrido", "demostracion")
+           "clasificar", "agentlab", "trabajador", "hibrido")
+    OPTIONAL = ("variacion", "puntaje", "lanzamiento", "gemma", "clasificar", "trabajador", "hibrido", "demostracion")
 
     def setUp(self):
         self.html = (WEB / "index.html").read_text(encoding="utf-8")
@@ -365,7 +368,7 @@ class LocalModelChapterTests(unittest.TestCase):
         self.assertIn("/api/presentation/model-memory.json", self.script)
         self.assertIn("pudu.model-memory/v1", self.script)
         self.assertIn("journeyData.memory", self.script)
-        self.assertIn("buildPuduTranscripts(data.snapshot, data.profile, data.smoke, data.memory)", self.script)
+        self.assertIn("buildPuduTranscripts(data.snapshot, data.profile, data.smoke, data.memory, data.classify)", self.script)
         # The beat reuses the DOM-built table visual; the evidence is optional, so a failed load only hides that beat.
         self.assertIn("¿Entra en mi máquina?", self.model)
         self.assertIn("medido en este equipo · RSS de llama-server", self.model)
@@ -398,6 +401,37 @@ class LocalModelChapterTests(unittest.TestCase):
                 self.assertIn(phrase, self.model)
         self.assertIn("Un modelo local, varios sentidos", self.html)
         self.assertIn('data-nav="gemma"', self.html)
+
+    def test_classification_chapter_loads_both_evidence_files_with_schema_checks_and_renders_without_unsafe_apis(self):
+        for route in ("/api/presentation/classify-dataset.json", "/api/presentation/classify-eval.json",
+                      "pudu.classify-dataset/v1", "pudu.classify-eval/v1", "journeyData.classify",
+                      "buildPuduTranscripts(data.snapshot, data.profile, data.smoke, data.memory, data.classify)",
+                      "buildSceneSpecs(data.snapshot, data.smoke, data.classify)"):
+            with self.subTest(route=route):
+                self.assertIn(route, self.script)
+        self.assertIn("Clasificar y evaluar: ¿cuándo confiar en un modelo local?", self.html)
+        self.assertIn('data-nav="clasificar"', self.html)
+        section = self.html[self.html.index('data-chapter="clasificar"'):self.html.index('data-chapter="agentlab"')]
+        self.assertIn("conjunto pequeño etiquetado a mano", section)
+        self.assertIn('aria-labelledby="clasificar-title"', section)
+        self.assertIn('id="clasificar-title"', section)
+        self.assertNotRegex(self.html + self.model, r"https?://")
+        for phrase in ("medido en este equipo · conjunto pequeño etiquetado a mano", "Validez estructural ≠ veracidad",
+                       "confusion", "no es un benchmark público"):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, self.model)
+        self.assertIn("No se pudo cargar la evidencia de la evaluación de clasificación", self.script)
+        for forbidden in ("innerHTML", "eval(", "new Function"):
+            self.assertNotIn(forbidden, self.script)
+
+    def test_committed_classification_evidence_is_labeled_and_redacted(self):
+        dataset = json.loads((ROOT / PRESENTATION_ASSETS["classify-dataset.json"][0]).read_text(encoding="utf-8"))
+        evaluation = json.loads((ROOT / PRESENTATION_ASSETS["classify-eval.json"][0]).read_text(encoding="utf-8"))
+        self.assertEqual(dataset["label"], "conjunto etiquetado a mano para esta charla; no es un benchmark público")
+        self.assertEqual(evaluation["dataset"]["items"], len(dataset["items"]))
+        self.assertTrue(evaluation["label"].startswith("medido en este equipo; conjunto pequeño etiquetado a mano; "))
+        for data in (dataset, evaluation):
+            self.assertNotRegex(json.dumps(data), r"/(?:Users|Volumes|private|opt|var)/|sha256-")
 
     def test_hybrid_chapter_is_illustrative_loopback_only_and_renders_without_unsafe_apis(self):
         self.assertIn("Local y nube, sin perder el control", self.html)
